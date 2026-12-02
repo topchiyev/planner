@@ -1,37 +1,46 @@
 {
-  "name": "planner",
-  "version": "0.1.0",
+  "name": "planka",
+  "version": "2.3.1",
   "private": true,
-  "type": "module",
-  "license": "MIT",
-  "packageManager": "npm@11.19.1",
-  "engines": {
-    "node": ">=24 <25",
-    "npm": ">=11 <12"
-  },
-  "workspaces": [
-    "packages/contracts",
-    "apps/backend",
-    "apps/frontend",
-    "tools/cli"
-  ],
   "scripts": {
-    "build": "npm run build --workspaces",
-    "typecheck": "npm run typecheck --workspaces && tsc -p tests/tsconfig.json",
-    "verify": "node tests/run-suite.ts verify",
-    "verify:clean": "node tests/run-suite.ts verify:clean",
-    "test:health": "node tests/run-suite.ts health",
-    "dev": "npm run build --workspace @planner/contracts && npm run dev --workspace @planner/frontend",
-    "test:shell": "node tests/run-suite.ts shell",
-    "test": "node tests/run-suite.ts unit",
-    "test:integration": "node tests/run-suite.ts integration",
-    "test:e2e": "node tests/run-suite.ts e2e"
+    "client:build": "npm run build --prefix client",
+    "client:lint": "npm run lint --prefix client",
+    "client:locales:check": "npm run locales:check --prefix client",
+    "client:start": "npm start --prefix client",
+    "client:test": "npm test --prefix client",
+    "docker:build": "docker build -t planka .",
+    "gv": "npm i --package-lock-only --ignore-scripts && genversion --source . --template server/version-template.ejs server/version.js && genversion --source . --template client/version-template.ejs client/src/version.js",
+    "postinstall": "npm i --prefix server && npm i --prefix client",
+    "lint": "npm run server:lint && npm run client:lint",
+    "prepare": "husky",
+    "server:build": "npm run build --prefix server",
+    "server:console": "npm run console --prefix server",
+    "server:db:clean-orphaned-records": "npm run db:clean-orphaned-records --prefix server",
+    "server:db:create-admin-user": "npm run db:create-admin-user --prefix server",
+    "server:db:init": "npm run db:init --prefix server",
+    "server:db:migrate": "npm run db:migrate --prefix server",
+    "server:db:seed": "npm run db:seed --prefix server",
+    "server:db:upgrade": "npm run db:upgrade --prefix server",
+    "server:lint": "npm run lint --prefix server",
+    "server:start": "npm start --prefix server",
+    "server:start:prod": "npm run start:prod --prefix server",
+    "server:swagger:generate": "npm run swagger:generate --prefix server",
+    "server:test": "npm test --prefix server",
+    "start": "concurrently -n server,client \"npm run server:start\" \"npm run client:start\"",
+    "test": "npm run server:test && npm run client:test"
   },
-  "devDependencies": {
-    "@modelcontextprotocol/client": "2.4.0",
-    "@playwright/test": "1.65.1",
-    "@types/node": "24.19.2",
-    "tsx": "4.23.15",
-    "typescript": "6.0.3"
+  "lint-staged": {
+    "client/src/**/*.{js,jsx}": [
+      "npm run client:lint"
+    ],
+    "server/**/*.js": [
+      "npm run server:lint"
+    ]
+  },
+  "dependencies": {
+    "concurrently": "^10.0.4",
+    "genversion": "^3.2.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0"
   }
 }
