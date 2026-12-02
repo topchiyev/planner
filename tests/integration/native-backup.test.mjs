@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import { hash } from 'bcryptjs';
 import { Binary, Double, Int32, Long } from 'mongodb';
 import { archiveRows, digestRawRows } from '../../apps/backend/dist/application/backup/records.js';
 import { createBackup } from '../../apps/backend/dist/application/backup/capture.js';
@@ -123,6 +124,12 @@ test('captures matched BSON and all-generation pinned media, then replays durabl
     const source = await sourceFixture(root, sourceMongo);
     const { f, store } = source;
     try {
+      const legacyPassword = 'old-short';
+      const legacyKey = { _id: workspaceKey(f.generationId, ids.viewer) };
+      const { email: legacyEmail } = await f.db.collection('users').findOne(legacyKey);
+      await f.db.collection('users').updateOne(legacyKey, { $set: { 'localAuth.passwordVerifier': {
+        version: 'planka-bcrypt-v1', hash: await hash(legacyPassword, 10),
+      }, 'localAuth.credentialsVersion': 2 } });
       const slow = Promise.withResolvers();
       const copying = Promise.withResolvers();
       const capture = source.backup({ ...store, async openBlob(identity) {
@@ -233,6 +240,9 @@ test('captures matched BSON and all-generation pinned media, then replays durabl
             const login = await sessions.login({ identifier: 'admin@planner.invalid', password });
             assert.equal(login.status, 'authenticated');
             assert.equal(login.session.account.id, ids.admin);
+            const legacy = await sessions.login({ identifier: legacyEmail, password: legacyPassword });
+            assert.equal(legacy.status, 'authenticated');
+            assert.equal(legacy.session.account.id, ids.viewer);
           } finally { await gate.closeAndDrain(); }
         });
       } finally { await backup.close(); }

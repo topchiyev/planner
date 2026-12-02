@@ -311,6 +311,21 @@ Run the [native command journal acceptance test](../tests/release/native-journal
 
 Run the [native account approval acceptance test](../tests/release/native-accounts.sh) in a clean offline guest with the signed candidate and its public key at the root of the read-only ISO. It exercises the installed CLI, the protected operator socket and the private browser proxy.
 
+### Adopt existing PLANKA passwords after cutover
+
+`plannerctl migration adopt-passwords` is separate from import. It supports the original writable import of PLANKA Community 2.3.1 from a protected PostgreSQL custom archive. It cannot run on staging, a read-only generation, or a restored installation. Install the trusted PostgreSQL 17 client at `/usr/lib/postgresql/17/bin/pg_restore`. Keep the original protected `manifest.json` and `source.dump` at the saved capture path. Use the run ID, generation ID, and manifest SHA-256 from the independently verified cutover record.
+
+First, take and verify a current Planner backup. During a maintenance window, run the check, then repeat with `--yes` to apply:
+
+```sh
+sudo plannerctl migration adopt-passwords --run RUN_ID --expect-generation GENERATION_ID --expect-manifest MANIFEST_SHA256
+sudo plannerctl migration adopt-passwords --run RUN_ID --expect-generation GENERATION_ID --expect-manifest MANIFEST_SHA256 --yes
+```
+
+Both commands can briefly stop the application to inspect account state under its exclusive writer lock. Output is aggregate counts only. The helper verifies the frozen dump and processes the selected table without executing its SQL or connecting to the source database. It skips disabled accounts, existing or previously changed credentials, identity changes, pending approvals, and unsupported verifiers. It requires a usable native Planner administrator. Retry the exact command after an interruption; it never replaces an installed or reset credential. Check readiness and the native administrator after the operation, then have an authorized user test their existing password without sharing it. Users with source MFA must enroll a fresh factor before receiving a session. Users can explicitly change their password to replace the bcrypt verifier with Planner's current format.
+
+Keep both the original PLANKA rollback and the pre-test Planner backup. Restoring a backup taken before adoption also restores its earlier sign-in state. A backup taken after adoption protects the imported verifiers just like native credentials; never share its contents.
+
 ### Confirm an account change
 
 A signed-in site administrator can request a role change, disablement, reactivation or password reset from Manage accounts. Take the displayed approval ID to the Planner host. Inspect the initiating administrator, target account and exact action, then explicitly confirm:

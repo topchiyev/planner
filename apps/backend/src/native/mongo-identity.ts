@@ -51,6 +51,8 @@ export function mongoClient(endpoint: string, database?: string, username?: stri
     connectTimeoutMS: 2_000,
     serverSelectionTimeoutMS: 2_000,
     socketTimeoutMS: 2_000,
+    // Native commands and services handle credential and backup records. Never serialize Mongo command bodies or replies to logs.
+    mongodbLogComponentSeverities: { default: 'off', command: 'off' },
     maxPoolSize: 1,
   });
 }

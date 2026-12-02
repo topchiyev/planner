@@ -41,7 +41,7 @@ The importer SHALL preserve supported users and their status, memberships, proje
 - **THEN** Planner verifies each supported referenced object's content and makes the imported file available subject to board permissions.
 
 ### Requirement: Re-establish credentials and integrations safely
-Planner SHALL preserve identity and account status while requiring imported users to establish new Planner credentials and enroll MFA again. Source sessions, passwords and hashes, authentication secrets, and integration credentials SHALL remain excluded. Unsupported or inactive integration settings SHALL be identified in the report.
+Planner SHALL preserve identity and account status. The standard import SHALL exclude source sessions, passwords and hashes, MFA secrets, trusted devices, and integration credentials. Unsupported or inactive integration settings SHALL be identified in the report. Planner SHALL require fresh MFA enrollment when it was enabled in the source.
 
 #### Scenario: Source contains active sessions and integrations
 - **WHEN** a source snapshot contains password hashes, sessions, API keys, MFA secrets or configured delivery integrations
@@ -55,6 +55,18 @@ Planner SHALL preserve identity and account status while requiring imported user
 - **GIVEN** a new Planner installation with no usable account and an enabled imported administrator
 - **WHEN** the local operator authorizes that administrator to complete recovery
 - **THEN** the administrator can establish credentials and any required MFA without changing the source identity or opening staging to ordinary users.
+
+### Requirement: Adopt eligible PLANKA passwords after cutover
+An explicitly authorized local operator MAY adopt canonical PLANKA Community 2.3.1 bcrypt verifiers for enabled, unclaimed imported accounts in the selected original writable generation. Normal staging and verification SHALL remain password-blind. Adoption SHALL read only from the exact protected custom-format dump whose checksum is recorded in the expected verified capture manifest, and SHALL exclude source sessions, MFA secrets, trusted devices and integration credentials. New or replaced credentials SHALL use Planner's native password policy and verifier; adoption SHALL keep a usable native administrator and SHALL NOT rehash a password automatically on login.
+
+#### Scenario: Establish sign-in with existing PLANKA passwords after cutover
+- **GIVEN** a writable, active generation from a verified PLANKA import and its independently verified frozen source
+- **WHEN** a local operator explicitly authorizes credential adoption for that exact run and an eligible imported user submits their existing PLANKA password
+- **THEN** Planner verifies the password under the same login restrictions and preserves the user's existing workspace identity and permissions. If source MFA was enabled, no session or consent is issued until fresh enrollment completes. Disabled accounts, unrelated accounts, and accounts that already have Planner credentials are unchanged.
+
+#### Scenario: Reject unsafe credential adoption
+- **WHEN** the operator provides incompatible verifiers, conflicting identity or source evidence, a non-active generation, or unsafe credential input
+- **THEN** Planner refuses or safely reports ineligible accounts, never overwrites newer credentials, does not disclose verifier values, and leaves ordinary sign-in and workspace data intact. An interrupted or repeated adoption does not duplicate state or reactivate a credential replaced by Planner.
 
 ### Requirement: Recover and verify a staged migration
 Planner SHALL stage imports into a new destination, report counts, mappings, exclusions and file integrity, and require successful reconciliation and explicit operator cutover. Repeating or resuming a selected snapshot SHALL prevent duplicates. Failure SHALL leave the source usable and the incomplete destination unavailable to users.

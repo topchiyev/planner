@@ -16,6 +16,8 @@ import { activateRestore, inspectBackup, readActivatedRestore, stageRestore } fr
 import { openPrivateBlobVerifier, openRestoreMedia } from '../application/backup/restore-media.js';
 import { createMediaDecoder } from '../application/media/decoder.js';
 import { activateVerifiedMigration, type MigrationActivationReceipt } from '../application/migration/activation.js';
+import { adoptPlankaPasswords, assertPlankaPasswordTarget } from '../application/migration/adopt-passwords.js';
+import { readPlankaCredentialCapture, runCredentialPgRestore } from '../application/migration/planka-credential-source.js';
 import { enableMigrationWrites, inspectMigrationCutover, rollbackMigration } from '../application/migration/cutover.js';
 import { MigrationError } from '../application/migration/manifest.js';
 import { inspectMigration, migrationPath, parseMigrationInput, withMigrationSnapshot, type MigrationInput } from '../application/migration/preflight.js';
@@ -739,6 +741,42 @@ async function bootstrapMigrationAdmin(input: ReturnType<typeof migrationAdminRe
   });
 }
 
+const adoptPasswordsRequest = z.strictObject({ runId: publicIdSchema, manifestSha256: migrationDigestSchema,
+  generationId: generationIdSchema, apply: z.boolean() });
+
+async function adoptMigrationPasswords(input: z.infer<typeof adoptPasswordsRequest>) {
+  return withInstallationLock(async (owner) => {
+    const config = readInstallationConfig(owner.appGroup);
+    const restore = readRestoreIntent(owner.receipt);
+    verifySetupFiles(config, readSetupIntent(owner.receipt), restore);
+    if (!config || config.mode !== 'import' || restore)
+      throw new MigrationError('target-setup', 'Select the original writable PLANKA import installation.');
+    const client = await connectOwnedDatabase(config, owner.appGroup);
+    try {
+      const directory = await openNativeMigrationDirectory();
+      const application = migrationApplication(config, directory);
+      try {
+        const db = client.db(databaseName);
+        const saved = await readProtectedMigrationRun(db, config.installationId, directory, migrationOwner, input.runId);
+        saved.cursors.assertComplete(saved.run);
+        const report = await readMigrationVerification(directory, migrationOwner, saved.run);
+        if (saved.run.manifestSha256 !== input.manifestSha256 || report.summary.outcome !== 'verified') {
+          throw new MigrationError('credential-adoption', 'The selected manifest is not the verified import capture.');
+        }
+        await assertPlankaPasswordTarget(db, saved.run, input.generationId);
+        const source = await readPlankaCredentialCapture(saved.input.manifest, migrationOwner, saved.run,
+          input.manifestSha256, runCredentialPgRestore);
+        await application.stop();
+        return await withStoppedWriter(async (writer) => {
+          await verifyStorageSchema(db, config.installationId);
+          await assertNativeMfaKey(db, config.installationId, readNativeMfaKey(config.installationId, owner.appGroup));
+          return adoptPlankaPasswords(db, writer, saved.run, input.generationId, source, input.apply);
+        });
+      } finally { try { await application.restore(); } finally { await directory.close(); } }
+    } finally { await client.close(); }
+  });
+}
+
 const activateRequest = z.strictObject({ runId: publicIdSchema, manifestSha256: migrationDigestSchema,
   approvalPath: z.custom<string>(migrationPath).optional() });
 const rollbackRequest = z.strictObject({ generationId: generationIdSchema });
@@ -855,6 +893,12 @@ try {
       : { action: 'rollback', input: rollbackRequest.parse(input) };
     const result = publicCutover(await changeMigrationRoute(request));
     console.log(args[1] === 'json' ? JSON.stringify(result) : `Run ${result.runId} is ${result.state}.`);
+  } else if (action === 'migration-adopt-passwords' && args.length === 2 && (args[1] === 'text' || args[1] === 'json')) {
+    const input = adoptPasswordsRequest.safeParse(JSON.parse(args[0]));
+    if (!input.success) throw new MigrationError('credential-adoption', 'Specify the trusted run, active generation, and expected manifest.');
+    const output = await adoptMigrationPasswords(input.data);
+    if (args[1] === 'json') console.log(JSON.stringify(output));
+    else console.log(`Eligible ${output.eligible}; adopted ${output.adopted}; already configured ${output.alreadyConfigured}; disabled ${output.disabled}; identity changed ${output.identityChanged}; pending approval ${output.pendingApproval}; unsupported verifier ${output.noSupportedPassword}.`);
   } else if (action === 'migration-bootstrap-admin' && args.length === 2 && (args[1] === 'text' || args[1] === 'json')) {
     const result = await bootstrapMigrationAdmin(migrationAdminRequest.parse(JSON.parse(args[0])));
     if (args[1] === 'json') console.log(JSON.stringify(result));

@@ -8,7 +8,7 @@ import { parsePreflightOptions } from '@planner/contracts/native';
 type NativeCommand = 'setup' | 'status' | 'start' | 'stop' | 'restart' | 'verify-storage' | 'account-inspect' | 'account-confirm'
   | 'backup-create' | 'backup-restore' | 'backup-activate' | 'migration-prepare' | 'migration-preflight' | 'migration-verify' | 'migration-report'
   | 'migration-stage' | 'migration-resume' | 'migration-status' | 'migration-bootstrap-admin'
-  | 'migration-activate' | 'migration-enable-writes' | 'migration-rollback';
+  | 'migration-activate' | 'migration-enable-writes' | 'migration-rollback' | 'migration-adopt-passwords';
 const operator = fileURLToPath(new URL('../../../apps/backend/dist/native/operate.js', import.meta.url));
 
 const serviceName = /^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/u;
@@ -79,6 +79,16 @@ export function runNativeCommand(command: NativeCommand, args: string[]) {
       const format = args.includes('--format') ? flagValue(args, '--format') : 'text';
       if (args.length || (format !== 'text' && format !== 'json')) throw new Error('Unexpected migration cutover options.');
       helperArgs = [command, JSON.stringify(input), format];
+    } else if (command === 'migration-adopt-passwords') {
+      const runId = publicIdSchema.parse(flagValue(args, '--run'));
+      const manifestSha256 = flagValue(args, '--expect-manifest');
+      const generationId = generationIdSchema.parse(flagValue(args, '--expect-generation'));
+      const format = args.includes('--format') ? flagValue(args, '--format') : 'text';
+      if (!manifestHash.test(manifestSha256) || (format !== 'text' && format !== 'json')
+          || args.length > 1 || (args.length === 1 && args[0] !== '--yes')) {
+        throw new Error('Use migration adopt-passwords --run ID --expect-manifest SHA256 --expect-generation ID [--yes] [--format json].');
+      }
+      helperArgs = [command, JSON.stringify({ runId, manifestSha256, generationId, apply: args[0] === '--yes' }), format];
     } else if (command === 'migration-verify' || command === 'migration-report') {
       const runId = flagValue(args, '--run');
       publicIdSchema.parse(runId);
@@ -151,10 +161,11 @@ export function runNativeCommand(command: NativeCommand, args: string[]) {
     return 2;
   }
   const connectionOverrides = ['NODE_TLS_REJECT_UNAUTHORIZED', 'NODE_USE_ENV_PROXY', 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'];
-  const env = command.startsWith('migration-') ? Object.fromEntries(Object.entries(process.env).filter(([key]) => {
-    const name = key.toUpperCase();
-    return !name.startsWith('PG') && !connectionOverrides.includes(name);
-  })) : undefined;
+  const env = command === 'migration-adopt-passwords' ? { LANG: 'C.UTF-8', PATH: '/usr/sbin:/usr/bin:/sbin:/bin' }
+    : command.startsWith('migration-') ? Object.fromEntries(Object.entries(process.env).filter(([key]) => {
+      const name = key.toUpperCase();
+      return !name.startsWith('PG') && !connectionOverrides.includes(name);
+    })) : undefined;
   const result = spawnSync(process.execPath, [operator, ...helperArgs], { stdio: 'inherit', env });
   if (result.status === null) console.error('The installed Planner operator command could not complete.');
   return result.status ?? 1;
