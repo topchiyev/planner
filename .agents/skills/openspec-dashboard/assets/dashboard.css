@@ -144,8 +144,9 @@ a:hover { text-decoration-thickness: .13em; }
   padding-block: .35rem;
 }
 
-.theme-switch {
+.segmented-control {
   display: flex;
+  flex-wrap: wrap;
   gap: .15rem;
   min-inline-size: 0;
   margin: 0;
@@ -155,7 +156,7 @@ a:hover { text-decoration-thickness: .13em; }
   background: var(--page);
 }
 
-.theme-switch :is(legend, input) {
+.segmented-control :is(legend, input) {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -163,7 +164,7 @@ a:hover { text-decoration-thickness: .13em; }
   clip-path: inset(50%);
 }
 
-.theme-switch label span {
+.segmented-control label span {
   display: block;
   padding: .3rem .55rem;
   border: 1px solid transparent;
@@ -174,20 +175,24 @@ a:hover { text-decoration-thickness: .13em; }
   cursor: pointer;
 }
 
-.theme-switch input:checked + span {
+.segmented-control input:checked + span {
   border-color: var(--accent);
   background: var(--surface);
   color: var(--accent);
 }
 
-.theme-switch input:focus-visible + span {
+.segmented-control input:focus-visible + span {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 @media (forced-colors: active) {
-  .theme-switch input:checked + span { border-color: Highlight; }
+  .segmented-control input:checked + span { border-color: Highlight; }
 }
+
+.task-filter { width: fit-content; margin-block-start: .75rem; }
+.task-filter-status { margin-block: .5rem 0; color: var(--muted); }
+.task-filter-status:empty { margin: 0; }
 
 main.frame { padding-block: clamp(1.25rem, 4vw, 3rem) 4rem; }
 
@@ -529,6 +534,9 @@ progress { width: 4rem; height: .6rem; accent-color: var(--accent); }
   border-radius: .25rem;
   background: var(--surface);
 }
+
+[data-task-context] > .task-marker,
+[data-task-context] > p > .task-marker { display: none; }
 
 .task-marker-checked { background: var(--task-checked); border-color: var(--task-checked); }
 .task-marker-checked::after {

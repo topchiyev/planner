@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { relative, sep } from 'node:path';
+import { posix, relative, sep } from 'node:path';
 import { isAlias, parseDocument as parseYamlDocument } from 'yaml';
 import { documentId, escapeHtml, fragment, parseDocument, renderDocument } from './markdown.mjs';
 import { outputMarker } from './project.mjs';
@@ -28,6 +28,17 @@ function taskProgress(tasks, label = 'Tasks complete') {
     <span>${completedTasks} / ${totalTasks} tasks complete</span>
     <progress max="${totalTasks}" value="${completedTasks}" aria-label="${escapeHtml(label)}"></progress>
   </div>`;
+}
+
+function taskFilter(id) {
+  const options = ['All', 'Completed', 'Pending'].map((label, index) =>
+    `<label><input type="radio" name="${id}-task-filter" value="${label.toLowerCase()}"${index === 0 ? ' checked' : ''}><span>${label}</span></label>`
+  );
+  return `<fieldset class="segmented-control task-filter" data-task-filter>
+    <legend>Filter tasks</legend>
+    ${options.join('\n')}
+  </fieldset>
+  <p class="task-filter-status" data-task-filter-status role="status"></p>`;
 }
 
 function creationDate(metadata) {
@@ -73,7 +84,7 @@ function changeNavigation(change, pageId, sectionId = pageId) {
     </template>`;
 }
 
-function pageMarkup({ id, title, path, navigation = '', progress = '', content }) {
+function pageMarkup({ id, title, path, navigation = '', controls = '', content }) {
   const escapedPath = path && escapeHtml(path);
   return `
     <article class="document-view" id="${id}" data-document${escapedPath ? ` data-path="${escapedPath}"` : ''}
@@ -81,7 +92,7 @@ function pageMarkup({ id, title, path, navigation = '', progress = '', content }
       ${navigation}
       ${escapedPath ? `<header class="document-header">
         <p class="document-location">${escapedPath}</p>
-        ${progress}
+        ${controls}
       </header>` : ''}
       <div class="markdown">${content}</div>
     </article>`;
@@ -102,7 +113,9 @@ function changeLandingPages(change) {
       id: change.deltaId,
       title: 'Delta specs',
       navigation: changeNavigation(change, change.deltaId),
-      content: `<h1>Delta specs</h1><ul class="delta-spec-list">${change.deltaSpecs.map(spec => linkItem(spec)).join('\n')}</ul>`
+      content: `<h1>Delta specs</h1><ul class="delta-spec-list">${change.deltaSpecs.map(spec =>
+        linkItem({ id: spec.id, title: posix.basename(posix.dirname(spec.path)) })
+      ).join('\n')}</ul>`
     }));
   }
   return pages;
@@ -177,7 +190,7 @@ export function renderDashboard(project, source) {
     return pageMarkup({
       ...document,
       navigation: change ? changeNavigation(change, document.id, sectionId) : '',
-      progress: change?.tasks === document ? taskProgress(document) : '',
+      controls: change?.tasks === document ? taskProgress(document) + taskFilter(document.id) : '',
       content: heading + renderDocument(document, documents, groups, outputPath)
     });
   });
@@ -204,7 +217,7 @@ export function renderDashboard(project, source) {
         <a href="#specifications">Specs</a>
         <a href="#archive">Archive</a>
       </nav>
-      <fieldset class="theme-switch" id="theme-switch">
+      <fieldset class="segmented-control" id="theme-switch">
         <legend>Color theme</legend>
         <label><input type="radio" name="theme" value="auto" checked><span>Auto</span></label>
         <label><input type="radio" name="theme" value="light"><span>Light</span></label>

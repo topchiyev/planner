@@ -75,6 +75,34 @@ function updateView() {
   }
 }
 
+for (const filter of document.querySelectorAll('[data-task-filter]')) {
+  const view = filter.closest('[data-document]');
+  const status = view.querySelector('[data-task-filter-status]');
+  const tasks = Array.from(view.querySelectorAll('[data-task-state]'), task => ({
+    task,
+    parent: task.parentElement.closest('[data-task-state]')
+  })).reverse();
+
+  function updateTaskFilter() {
+    const state = filter.querySelector('input:checked').value;
+    const context = new Set();
+    let matchCount = 0;
+    // Visit children first so a matching subtask keeps its ancestors visible for context.
+    for (const { task, parent } of tasks) {
+      const matches = state === 'all' || task.dataset.taskState === state;
+      const visible = matches || context.has(task);
+      task.hidden = !visible;
+      task.toggleAttribute('data-task-context', visible && !matches);
+      if (matches) matchCount += 1;
+      if (visible && parent) context.add(parent);
+    }
+    status.textContent = state !== 'all' && !matchCount ? `No ${state} tasks.` : '';
+  }
+
+  filter.addEventListener('change', updateTaskFilter);
+  updateTaskFilter();
+}
+
 search.addEventListener('input', updateSearch);
 window.addEventListener('hashchange', updateView);
 new ResizeObserver(updateScrollPadding).observe(topbar);

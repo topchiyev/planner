@@ -85,6 +85,7 @@ export function parseDocument(document) {
     totalTasks += 1;
     completedTasks += Number(checked);
     token.attrJoin('class', 'task-item');
+    token.attrSet('data-task-state', checked ? 'completed' : 'pending');
     const label = checked ? 'Completed task' : 'Open task';
     const state = checked ? ' task-marker-checked' : '';
     inline.content = inline.content.slice(marker[0].length);
