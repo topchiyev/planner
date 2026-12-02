@@ -7,6 +7,8 @@ import { Link, useLoaderData, useRouteLoaderData, type LoaderFunctionArgs } from
 import { PageHeading } from '../../app/page-state.js';
 import { accountError, accountMutation, accountRequest, AccountRequestError } from './account-api.js';
 
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
+
 const profilePath = '/api/v1/me/profile';
 const preferencesPath = '/api/v1/me/preferences';
 
@@ -121,7 +123,7 @@ export function AccountSettingsPage() {
       throw new Error('Use 12 to 128 characters and enter the new password twice.');
     }
     await accountRequest('/api/v1/me/password', { parse: () => undefined }, accountMutation('POST', csrfToken, input.data));
-    window.location.replace('/sign-in');
+    replaceBrowserLocation('/sign-in');
   }
 
   return (

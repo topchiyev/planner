@@ -1,6 +1,7 @@
 import { maximumMediaBytes, mediaMutationSchema, mediaOperations, relationshipCommands, relationshipReads,
   type RelationshipCommand, type RelationshipCommandOutput, type RelationshipRead, type RelationshipReadOutput } from '@planner/contracts';
 import { publicIdSchema } from '@planner/contracts/storage';
+import { browserPath } from '../../app/browser-paths.js';
 import { workspaceResponse, WorkspaceRequestError } from '../workspace/workspace-api.js';
 
 export { relationshipCommand as projectCommand, readAffiliation as readProjectAffiliation };
@@ -34,7 +35,7 @@ export async function readAffiliation<K extends RelationshipRead>(command: K, id
 }
 
 export function projectBackgroundImage(id: string, backgroundId: string, variant: 'small' | 'large' = 'small') {
-  return pathWithId(pathWithId(mediaOperations.backgroundThumbnail.path, ':id', id), ':backgroundId', backgroundId).replace(':variant', variant);
+  return browserPath(pathWithId(pathWithId(mediaOperations.backgroundThumbnail.path, ':id', id), ':backgroundId', backgroundId).replace(':variant', variant));
 }
 
 export async function uploadProjectBackground(id: string, revision: number, file: File, csrf: string, key: string) {

@@ -1,6 +1,7 @@
 import {
   oauthConnectionPageSchema, reauthenticateMfaInputSchema, recoveryCodesOutputSchema, trustedDevicesOutputSchema, type BrowserSession,
 } from '@planner/contracts';
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useState, type FormEvent } from 'react';
 import { useLoaderData, useRouteLoaderData } from 'react-router';
 import { PageHeading } from '../../app/page-state.js';
@@ -24,7 +25,7 @@ export function MfaSettingsPage() {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
-  const signIn = () => window.location.replace('/sign-in');
+  const signIn = () => replaceBrowserLocation('/sign-in');
 
   async function revoke(id: string) {
     if (busy) return;

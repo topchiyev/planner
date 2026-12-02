@@ -1,11 +1,12 @@
 import { redirect } from 'react-router';
+import { browserFetch, replaceBrowserLocation } from '../../app/browser-paths.js';
 
 export class AccountRequestError extends Error {
   constructor(readonly status: number, readonly code: unknown, message: string) { super(message); }
 }
 
 export async function accountRequest<T>(path: string, schema: { parse(input: unknown): T }, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { ...init, cache: 'no-store' });
+  const response = await browserFetch(path, { ...init, cache: 'no-store' });
   if (response.status === 401) throw redirect('/sign-in');
   if (response.status === 204) return schema.parse(undefined);
   const data = await response.json();
@@ -25,6 +26,6 @@ export function accountMutation(method: string, csrfToken: string, body: unknown
 }
 
 export function accountError(error: unknown) {
-  if (error instanceof Response && error.status === 302) window.location.replace('/sign-in');
+  if (error instanceof Response && error.status === 302) replaceBrowserLocation('/sign-in');
   return error instanceof Error ? error.message : 'Planner could not complete this request.';
 }

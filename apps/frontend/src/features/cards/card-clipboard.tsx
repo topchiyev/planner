@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { useLocation, useNavigate, useRouteLoaderData } from 'react-router';
 import { workspaceSignInPath, type WorkspaceReadOutput } from '@planner/contracts';
@@ -85,7 +86,7 @@ export function BoardPasteControls({ workspace, trigger }: { workspace: Placemen
 
   function signIn(error: unknown) {
     if (!(error instanceof WorkspaceRequestError) || error.status !== 401) return false;
-    window.location.replace(workspaceSignInPath(pathname + search));
+    replaceBrowserLocation(workspaceSignInPath(pathname + search));
     return true;
   }
   function changedSource(current: ClipboardSelection) {

@@ -2,6 +2,7 @@ import { useBoardRefresh } from '../boards/board-refresh.js';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
 import { workspaceSignInPath, type RelationshipCommandInput, type WorkspaceReadOutput } from '@planner/contracts';
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { TransferBoardPicker, type TransferBoard } from '../transfers/transfer-board-picker.js';
 import type { BoardList } from '../lists/board-lists.js';
 import { WorkspaceDialog, useWorkspaceMutation } from '../projects/project-controls.js';
@@ -85,7 +86,7 @@ export function CardPlacementDialog({ state, mode, onClose, onPlace, destination
 
   const handleProtectedRead = useCallback((error: unknown) => {
     if (!(error instanceof WorkspaceRequestError)) return false;
-    if (error.status === 401) window.location.replace(signIn);
+    if (error.status === 401) replaceBrowserLocation(signIn);
     else if (error.status === 403 || error.status === 404) setAccessLost(true);
     else return false;
     return true;

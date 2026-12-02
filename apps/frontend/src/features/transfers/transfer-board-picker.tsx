@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router';
 import { workspaceSignInPath, type RelationshipReadOutput, type WorkspaceReadOutput } from '@planner/contracts';
@@ -38,7 +39,7 @@ export function TransferBoardPicker({ sourceBoardId, onPick, onUnavailable }: {
       setNext(page.nextCursor ?? undefined);
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
-      if (error instanceof WorkspaceRequestError && error.status === 401) window.location.replace(signIn);
+      if (error instanceof WorkspaceRequestError && error.status === 401) replaceBrowserLocation(signIn);
       else if (error instanceof WorkspaceRequestError && [403, 404].includes(error.status)) callbacks.current.onUnavailable();
       else setProblem('Destination boards couldn’t load.');
     });
@@ -54,7 +55,7 @@ export function TransferBoardPicker({ sourceBoardId, onPick, onUnavailable }: {
       callbacks.current.onPick({ id: selected, lists: data.lists, orderVersion: data.orderVersion });
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
-      if (error instanceof WorkspaceRequestError && error.status === 401) window.location.replace(signIn);
+      if (error instanceof WorkspaceRequestError && error.status === 401) replaceBrowserLocation(signIn);
       else {
         setSelected('');
         callbacks.current.onPick(null);

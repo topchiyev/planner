@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useRevalidator } from 'react-router';
 import { workspaceSignInPath, type RelationshipReadOutput } from '@planner/contracts';
@@ -36,7 +37,7 @@ export function ProjectManagersDialog({ project, close }: { project: Project; cl
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (error instanceof WorkspaceRequestError && error.status === 401) {
-        window.location.replace(signIn);
+        replaceBrowserLocation(signIn);
       } else if (error instanceof WorkspaceRequestError && [403, 404].includes(error.status)) {
         close();
         void revalidator.revalidate();

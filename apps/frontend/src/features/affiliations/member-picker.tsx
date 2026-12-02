@@ -2,6 +2,7 @@ import { useBoardRefresh } from '../boards/board-refresh.js';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { workspaceSignInPath, type RelationshipReadOutput } from '@planner/contracts';
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { readAffiliation } from '../projects/project-api.js';
 import { WorkspaceRequestError } from '../workspace/workspace-api.js';
 
@@ -30,7 +31,7 @@ export function MemberPicker({ boardId, select, label = 'Mention a board member'
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof WorkspaceRequestError && error.status === 401) {
-          window.location.replace(workspaceSignInPath(pathname + search));
+          replaceBrowserLocation(workspaceSignInPath(pathname + search));
         } else if (error instanceof WorkspaceRequestError && [403, 404].includes(error.status)) {
           setOpen(false);
           refresh();

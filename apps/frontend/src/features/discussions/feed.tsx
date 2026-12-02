@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useRevalidator } from 'react-router';
 import { workspaceSignInPath, type WorkspaceReadOutput } from '@planner/contracts';
@@ -28,7 +29,7 @@ export function useScopedFeed<K extends Feed>(operation: K, id: string, version:
       .then((data) => { if (!controller.signal.aborted) setResult({ binding, data }); })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        if (error instanceof WorkspaceRequestError && error.status === 401) window.location.replace(workspaceSignInPath(pathname + search));
+        if (error instanceof WorkspaceRequestError && error.status === 401) replaceBrowserLocation(workspaceSignInPath(pathname + search));
         else if (error instanceof WorkspaceRequestError && error.code === 'INVALID_CURSOR' && cursor) setCursor(undefined);
         else setResult({ binding });
       });

@@ -4,6 +4,7 @@ import {
 } from '@planner/contracts';
 import { publicIdSchema } from '@planner/contracts/storage';
 import { redirect } from 'react-router';
+import { browserFetch, logicalRequestUrl } from '../../app/browser-paths.js';
 
 export type ProjectSummary = WorkspaceReadOutput<'projectsList'>['data'][number];
 export type BoardSummary = WorkspaceReadOutput<'boardGet'>['data'];
@@ -18,7 +19,7 @@ export class WorkspaceRequestError extends Error {
 export async function workspaceResponse(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers);
   if (!init?.method || init.method === 'GET' || init.method === 'HEAD') headers.set(passiveSessionHeader, '1');
-  const response = await fetch(path, { ...init, headers, cache: 'no-store' });
+  const response = await browserFetch(path, { ...init, headers, cache: 'no-store' });
   if (!response.ok) {
     const body = await response.json().catch(() => undefined);
     throw new WorkspaceRequestError(response.status, body?.error?.code);
@@ -67,7 +68,7 @@ export async function saveProjectFavorite(project: ProjectSummary, favorite: boo
 }
 
 export const requestDestination = (request: Request) => {
-  const url = new URL(request.url);
+  const url = logicalRequestUrl(request);
   return url.pathname + url.search;
 };
 

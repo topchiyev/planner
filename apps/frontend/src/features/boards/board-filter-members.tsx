@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { workspaceSignInPath, type RelationshipReadOutput } from '@planner/contracts';
@@ -30,7 +31,7 @@ export function BoardFilterMembers({ boardId, revision, children, onAccessLost }
       }));
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
-      if (error instanceof WorkspaceRequestError && error.status === 401) window.location.replace(signIn);
+      if (error instanceof WorkspaceRequestError && error.status === 401) replaceBrowserLocation(signIn);
       else if (error instanceof WorkspaceRequestError && [403, 404].includes(error.status)) onUnavailable.current();
       else setProblem(true);
     });

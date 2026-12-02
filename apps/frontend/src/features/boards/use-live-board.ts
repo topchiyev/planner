@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { boardEventsPath, boardEventCursorSchema, boardEventFrameSchema, workspaceSignInPath } from '@planner/contracts';
 import { useNavigate } from 'react-router';
+import { browserPath, replaceBrowserLocation } from '../../app/browser-paths.js';
 import { readBrowserSession, replaceBrowserLocationPassively } from '../auth/browser-session.js';
 import { boardFilterLocation } from '../workspace/board-filter-route.js';
 import { WorkspaceRequestError } from '../workspace/workspace-api.js';
@@ -119,7 +120,7 @@ export function useLiveBoard({ initial, actorId, cardId, location }: {
 
     function connect(cursor: string) {
       close();
-      const connection = new EventSource(eventsPath + '?' + new URLSearchParams({ after: cursor }));
+      const connection = new EventSource(browserPath(eventsPath) + '?' + new URLSearchParams({ after: cursor }));
       source = connection;
       connectedAt = 0;
       connection.onopen = () => {
@@ -175,7 +176,7 @@ export function useLiveBoard({ initial, actorId, cardId, location }: {
         if (superseded()) return;
         if (session?.account.id !== actorId) {
           stop('checking');
-          window.location.replace(workspaceSignInPath(location));
+          replaceBrowserLocation(workspaceSignInPath(location));
           return;
         }
         const board = await readNativeBoard(boardId, url, signal, true);
@@ -201,7 +202,7 @@ export function useLiveBoard({ initial, actorId, cardId, location }: {
         if (error instanceof WorkspaceRequestError) {
           if (error.status === 401) {
             stop('checking');
-            window.location.replace(workspaceSignInPath(location));
+            replaceBrowserLocation(workspaceSignInPath(location));
             return;
           }
           if (error.status === 403 || error.status === 404) { stop('missing'); return; }

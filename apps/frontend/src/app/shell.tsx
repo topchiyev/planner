@@ -8,10 +8,11 @@ import { InboxLink } from '../features/discussions/inbox-link.js';
 import { WorkspaceSidebar } from '../features/workspace/workspace-navigation.js';
 import { workspaceBoardId, type BoardPresentation, type BoardReadRefusal } from '../features/workspace/workspace-loaders.js';
 import { sessionPath, type loadBrowserSession } from '../features/auth/browser-session.js';
+import { browserFetch, browserPrefix, logicalPath, replaceBrowserLocation } from './browser-paths.js';
 
 function clearSignedOutTab() {
   clearBoardRecipes();
-  window.location.replace('/sign-in');
+  replaceBrowserLocation('/sign-in');
 }
 
 export function AppShell() {
@@ -30,11 +31,11 @@ export function AppShell() {
   const authenticated = !!session;
   const liveBoard = presentation?.source === board ? presentation?.board : undefined;
   const refusedBoard = !!board && (deniedBoard === board || liveBoard === null);
-  const changingNativePage = authenticated && !!navigation.location && navigation.location.pathname !== pathname;
+  const changingNativePage = authenticated && !!navigation.location && logicalPath(navigation.location.pathname) !== pathname;
 
   useEffect(() => {
     if (!authenticated || typeof BroadcastChannel === 'undefined') return;
-    const channel = new BroadcastChannel('planner.browser-session');
+    const channel = new BroadcastChannel('planner.browser-session' + browserPrefix);
     sessionChannel.current = channel;
     channel.onmessage = (event) => { if (event.data === 'signed-out') clearSignedOutTab(); };
     return () => { sessionChannel.current = null; channel.close(); };
@@ -50,7 +51,7 @@ export function AppShell() {
     setSigningOut(true);
     setSignOutError(false);
     try {
-      const response = await fetch(sessionPath, {
+      const response = await browserFetch(sessionPath, {
         method: 'DELETE', headers: { 'X-CSRF-Token': session.csrfToken }, cache: 'no-store',
       });
       if (response.ok || response.status === 401) {

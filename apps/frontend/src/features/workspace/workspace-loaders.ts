@@ -1,5 +1,6 @@
 import { publicIdSchema } from '@planner/contracts/storage';
 import { redirect, type LoaderFunctionArgs } from 'react-router';
+import { logicalRequestUrl } from '../../app/browser-paths.js';
 import { boardFilterApiQuery, boardFilterLocation, readBoardFilterLocation } from './board-filter-route.js';
 import { readWorkspace, readWorkspacePreferences, workspaceSignIn, WorkspaceRequestError } from './workspace-api.js';
 
@@ -25,7 +26,7 @@ export function workspaceFilters(url: URL) {
 }
 
 export async function loadWorkspaceNavigation({ request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
+  const url = logicalRequestUrl(request);
   const filters = workspaceFilters(url);
   const { signal } = request;
   try {
@@ -92,7 +93,7 @@ export async function readNativeBoard(boardId: string, url: URL, signal: AbortSi
 export function loadNativeBoard({ params, request }: LoaderFunctionArgs) {
   const id = publicIdSchema.safeParse(params.boardId);
   if (!id.success) return null;
-  return loadVisible(request, () => readNativeBoard(id.data, new URL(request.url), request.signal));
+  return loadVisible(request, () => readNativeBoard(id.data, logicalRequestUrl(request), request.signal));
 }
 
 export async function readNativeCard(boardId: string, cardId: string | undefined, signal: AbortSignal) {

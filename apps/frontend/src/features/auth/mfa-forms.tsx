@@ -3,6 +3,7 @@ import {
   type MfaEnrollment,
 } from '@planner/contracts';
 import { useState, type FormEvent } from 'react';
+import { browserFetch } from '../../app/browser-paths.js';
 import './mfa.css';
 
 const prefix = '/api/v1';
@@ -10,7 +11,7 @@ const prefix = '/api/v1';
 export async function factorRequest<T>(
   path: string, method: 'GET' | 'POST' | 'DELETE', schema: { parse(input: unknown): T }, body?: unknown, csrfToken?: string,
 ) {
-  const response = await fetch(prefix + path, {
+  const response = await browserFetch(prefix + path, {
     method, cache: 'no-store',
     headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(csrfToken && { 'X-CSRF-Token': csrfToken }) },
     ...(body !== undefined && { body: JSON.stringify(body) }),

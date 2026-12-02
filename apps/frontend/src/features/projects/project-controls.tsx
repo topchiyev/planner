@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useRevalidator, useRouteLoaderData } from 'react-router';
 import { workspaceSignInPath } from '@planner/contracts';
@@ -49,7 +50,7 @@ export function useWorkspaceMutation(errors: ReadonlyMap<string, string>, change
         if (!mounted.current) return;
         if (error instanceof WorkspaceRequestError) {
           setProblemCode(typeof error.code === 'string' ? error.code : undefined);
-          if (error.status === 401) { window.location.replace(workspaceSignInPath(pathname + search)); return; }
+          if (error.status === 401) { replaceBrowserLocation(workspaceSignInPath(pathname + search)); return; }
           if (error.status === 409 || error.status === 403 || error.status === 404) {
             setProblem(errors.get(String(error.code)) ?? changed);
             await revalidator.revalidate();

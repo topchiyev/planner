@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import type { loadBrowserSession } from '../auth/browser-session.js';
 import { Link, Outlet, useLoaderData, useLocation, useMatch, useNavigation, useOutletContext, useParams, useRouteLoaderData, useSearchParams } from 'react-router';
+import { browserPath, logicalPath } from '../../app/browser-paths.js';
 import { EmptyState, PageHeading, RouteNotFound } from '../../app/page-state.js';
 
 import type { BoardReadRefusal, loadNativeBoard } from '../workspace/workspace-loaders.js';
@@ -41,7 +42,7 @@ export function BoardPage() {
   const { deniedBoard, refuseBoard, presentBoard } = useOutletContext<BoardReadRefusal>();
   const { key, pathname, search, state: routeState } = useLocation();
   const session = useRouteLoaderData<Awaited<ReturnType<typeof loadBrowserSession>>>('app-shell');
-  const pending = !!navigation.location && (navigation.location.pathname !== pathname || navigation.location.search !== search);
+  const pending = !!navigation.location && (logicalPath(navigation.location.pathname) !== pathname || navigation.location.search !== search);
   const cardId = useMatch('/boards/:boardId/cards/:cardId')?.params.cardId;
   const inspectorOpen = !!cardId;
   const live = useLiveBoard({ initial, actorId: session?.account.id, cardId, location: pathname + search });
@@ -103,7 +104,7 @@ export function BoardPage() {
       if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
       if (!(link instanceof HTMLAnchorElement) || (link.target && link.target !== '_self') || link.hasAttribute('download')
-          || link.origin !== window.location.origin || link.pathname + link.search === pathname + search) return;
+          || link.origin !== window.location.origin || link.pathname + link.search === browserPath(pathname + search)) return;
       saveBoardEntryView(scope, key, view);
     }
     document.addEventListener('click', rememberViewOnLink, { capture: true });

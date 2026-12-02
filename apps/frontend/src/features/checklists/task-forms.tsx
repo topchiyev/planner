@@ -1,3 +1,4 @@
+import { logicalPath } from '../../app/browser-paths.js';
 import { useBoardRefresh } from '../boards/board-refresh.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRevalidator } from 'react-router';
@@ -19,7 +20,7 @@ function cardReference(input: string) {
   try {
     const url = new URL(input.trim(), window.location.origin);
     if (url.origin !== window.location.origin || url.username || url.password) return null;
-    const match = /^\/boards\/([^/]+)\/cards\/([^/]+)\/?$/u.exec(url.pathname);
+    const match = /^\/boards\/([^/]+)\/cards\/([^/]+)\/?$/u.exec(logicalPath(url.pathname));
     if (!match || !publicIdSchema.safeParse(match[1]).success) return null;
     return publicIdSchema.safeParse(match[2]).data ?? null;
   } catch {

@@ -1,5 +1,6 @@
 import { maximumMediaBytes, mediaMutationSchema, mediaOperations, relationshipParentRevisionHeader, type MediaVariant } from '@planner/contracts';
 import { publicIdSchema, revisionSchema } from '@planner/contracts/storage';
+import { browserPath } from '../../app/browser-paths.js';
 import { workspaceResponse, WorkspaceRequestError } from '../workspace/workspace-api.js';
 
 type Write = 'uploadAttachment' | 'addLink' | 'renameAttachment' | 'removeAttachment';
@@ -9,11 +10,11 @@ function withId(path: string, id: string) {
 }
 
 export function attachmentDownload(id: string) {
-  return withId(mediaOperations.attachmentDownload.path, id);
+  return browserPath(withId(mediaOperations.attachmentDownload.path, id));
 }
 
 export function attachmentThumbnail(id: string, variant: MediaVariant = 'small') {
-  return withId(mediaOperations.attachmentThumbnail.path, id).replace(':variant', variant);
+  return browserPath(withId(mediaOperations.attachmentThumbnail.path, id).replace(':variant', variant));
 }
 
 export function attachmentFileForm(file: File) {

@@ -1,4 +1,5 @@
 import { useBoardRefresh } from './board-refresh.js';
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useRevalidator } from 'react-router';
 import { workspaceSignInPath, type RelationshipReadOutput } from '@planner/contracts';
@@ -37,7 +38,7 @@ export function BoardMembersDialog({ board, close }: { board: BoardWorkspace['bo
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (error instanceof WorkspaceRequestError && error.status === 401) {
-        window.location.replace(workspaceSignInPath(location.pathname + location.search));
+        replaceBrowserLocation(workspaceSignInPath(location.pathname + location.search));
       } else if (error instanceof WorkspaceRequestError && [403, 404].includes(error.status)) {
         close();
         refresh();

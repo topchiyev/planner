@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { workspaceSignInPath } from '@planner/contracts';
@@ -35,7 +36,7 @@ export function useReturnFromBoard() {
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof WorkspaceRequestError && error.status === 401) {
-        window.location.replace(workspaceSignInPath(pathname + search));
+        replaceBrowserLocation(workspaceSignInPath(pathname + search));
         return;
       }
     }

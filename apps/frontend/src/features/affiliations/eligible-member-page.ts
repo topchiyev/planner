@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useState } from 'react';
 import { useLocation, useRevalidator } from 'react-router';
 import { workspaceSignInPath, type RelationshipReadOutput } from '@planner/contracts';
@@ -24,7 +25,7 @@ export function useEligibleMemberPage(boardId: string, revision: number) {
       if (!abort.signal.aborted) setResult({ scope, page });
     }).catch((error: unknown) => {
       if (abort.signal.aborted) return;
-      if (error instanceof WorkspaceRequestError && error.status === 401) window.location.replace(signIn);
+      if (error instanceof WorkspaceRequestError && error.status === 401) replaceBrowserLocation(signIn);
       else if (error instanceof WorkspaceRequestError && [403, 404].includes(error.status)) setAccessLost(true);
       else setResult({ scope });
     });

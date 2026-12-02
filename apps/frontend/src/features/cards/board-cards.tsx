@@ -1,3 +1,4 @@
+import { replaceBrowserLocation } from '../../app/browser-paths.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useRevalidator } from 'react-router';
 import { workspaceSignInPath, type RelationshipCommandInput, type WorkspaceReadOutput } from '@planner/contracts';
@@ -188,7 +189,7 @@ function NewCardPosition({ boardId, listId, value, choose }: {
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (error instanceof WorkspaceRequestError && error.status === 401)
-        window.location.replace(workspaceSignInPath(pathname + search));
+        replaceBrowserLocation(workspaceSignInPath(pathname + search));
       else if (error instanceof WorkspaceRequestError && (error.status === 403 || error.status === 404)) refresh();
       else setProblem(true);
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });

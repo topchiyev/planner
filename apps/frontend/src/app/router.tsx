@@ -1,6 +1,7 @@
 import { createBrowserRouter, redirect, type RouteObject } from 'react-router';
 import { RouteError, RouteNotFound, RoutePending } from './page-state.js';
 import { AppShell } from './shell.js';
+import { browserPrefix } from './browser-paths.js';
 import { loadBrowserSession } from '../features/auth/browser-session.js';
 import {
   loadNativeBoard, loadNativeCard, loadNativeProject, loadWorkspaceNavigation, workspaceBoardId, workspaceNavigationId, workspaceProjectId,
@@ -105,4 +106,4 @@ export const router = createBrowserRouter([
       ],
     }],
   },
-]);
+], { basename: browserPrefix || '/' });

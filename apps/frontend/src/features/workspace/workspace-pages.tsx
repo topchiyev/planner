@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useLoaderData, useLocation, useNavigation, useRevalidator, useRouteLoaderData, useSearchParams } from 'react-router';
 import { workspaceSignInPath } from '@planner/contracts';
+import { logicalPath, replaceBrowserLocation } from '../../app/browser-paths.js';
 import { EmptyState, PageHeading, RouteNotFound } from '../../app/page-state.js';
 import { ProjectBackgroundPreview, ProjectSettingsControls } from '../projects/project-settings.js';
 import { ProjectBoards } from '../boards/project-boards.js';
@@ -39,7 +40,7 @@ function useWorkspaceAction() {
       } catch (error) {
         if (!mounted.current) return;
         if (error instanceof WorkspaceRequestError && error.status === 401) {
-          window.location.replace(workspaceSignInPath(pathname + search));
+          replaceBrowserLocation(workspaceSignInPath(pathname + search));
         } else if (error instanceof WorkspaceRequestError && error.status === 409) {
           setProblem('This changed in another session. The current information has been loaded. Try again.');
           await revalidator.revalidate();
@@ -78,7 +79,7 @@ function LazyBoardLinks({ projectId, scope }: { projectId: string; scope: object
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (error instanceof WorkspaceRequestError && error.status === 401) {
-        window.location.replace(workspaceSignInPath(currentLocation.current.pathname + currentLocation.current.search));
+        replaceBrowserLocation(workspaceSignInPath(currentLocation.current.pathname + currentLocation.current.search));
       } else setResult({ scope });
     });
     return () => controller.abort();
@@ -125,7 +126,7 @@ function WorkspaceProjects({ data }: { data: NonNullable<ReturnType<typeof useWo
   const settings = useWorkspaceAction();
   const favorites = useWorkspaceAction();
   const navigation = useNavigation();
-  const searchTarget = navigation.location?.pathname === '/workspace' ? navigation.location.search : null;
+  const searchTarget = navigation.location && logicalPath(navigation.location.pathname) === '/workspace' ? navigation.location.search : null;
   const displayedFilters = searchTarget === null ? filters
     : workspaceFilters(new URL('/workspace' + searchTarget, window.location.origin));
   const [requested, setRequested] = useState<Partial<DisplayPreferences>>({});
