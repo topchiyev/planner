@@ -13,6 +13,8 @@ import { useBoardClipboard } from '../cards/card-clipboard-state.js';
 import { CardEditing } from '../cards/card-editing.js';
 import type { BoardInspectorContext } from './board-page.js';
 import { PageHeading } from '../../app/page-state.js';
+import { WorkspaceIcon } from '../../app/workspace-icon.js';
+import './card-inspector-surface.css';
 
 export function CardInspector() {
   const initial = useLoaderData<Awaited<ReturnType<typeof loadNativeCard>>>();
@@ -29,17 +31,22 @@ export function CardInspector() {
       if (shortcut && shortcut !== 'paste' && selectClipboardCard(shortcut, card, workspace.recipeScope, clipboard.select)) event.preventDefault();
     }}>
       <header className="inspector-header">
-        <PageHeading id="card-heading" level="h2">{card?.name ?? (card === null ? 'Page not found' : 'Card')}</PageHeading>
+        <div className="inspector-title">
+          {card && <p className="workspace-kicker">{workspace?.lists.find(({ id }) => id === card.listId)?.name ?? 'Card details'}</p>}
+          <PageHeading id="card-heading" level="h2">{card?.name ?? (card === null ? 'Page not found' : 'Card')}</PageHeading>
+        </div>
         <Link aria-label="Close card" className="close-card" to={{ pathname: '..', search }} state={{ cardReturnKey: state?.cardReturnKey }}>
-          <span aria-hidden="true">×</span>
+          <WorkspaceIcon name="close" />
         </Link>
       </header>
       {card && typeof state?.transferNotice === 'string' && <p className="inspector-status" role="status">{state.transferNotice}</p>}
       {card === undefined && <p className="inspector-status">Card details are unavailable.</p>}
-      {card && workspace && <CardClipboardActions card={card} scope={workspace.recipeScope} />}
-      {card && workspace && <CardInspectorTransitions key={'placement:' + scope} card={card} workspace={workspace} />}
-      {card && workspace && <CardAffiliationControls key={`affiliations:${scope}`} card={card} workspace={workspace} />}
+      {card && workspace && <div className="inspector-actions">
+        <CardInspectorTransitions key={'placement:' + scope} card={card} workspace={workspace} />
+        <CardClipboardActions card={card} scope={workspace.recipeScope} />
+      </div>}
       {card && <CardEditing key={'content:' + scope} card={card} restriction={workspace?.preferences.restrictedCardType} draftScope={workspace?.recipeScope} />}
+      {card && workspace && <CardAffiliationControls key={`affiliations:${scope}`} card={card} workspace={workspace} />}
       {card && <CardAttachments key={`attachments:${scope}`} card={card} />}
       {card && <CardChecklists key={`checklists:${scope}`}
         card={card} groups={card.checklists} expand={workspace?.preferences.expandChecklists ?? false} />}

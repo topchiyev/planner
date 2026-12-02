@@ -17,13 +17,13 @@ function dialogAutofocus(element: HTMLElement | null) {
 
 type ListDetails = { name?: string; color?: ListColor | null; kind?: 'active' | 'closed' };
 
-export function ListDetailsDialog({ list, busy, problem, close, save }: {
-  list?: BoardList; busy: boolean; problem: string; close: () => void; save: (details: ListDetails) => void;
+export function ListDetailsDialog({ list, initialName = '', busy, problem, close, save }: {
+  list?: BoardList; initialName?: string; busy: boolean; problem: string; close: () => void; save: (details: ListDetails) => void;
 }) {
   const [name, setName] = useState<string>();
   const [color, setColor] = useState<ListColor | null>();
   const [kind, setKind] = useState<'active' | 'closed'>('active');
-  const currentName = name ?? list?.name ?? '';
+  const currentName = name ?? list?.name ?? initialName;
   const currentColor = color === undefined ? list?.color ?? null : color;
   const rename = name !== undefined && name.trim() !== list?.name;
   const recolor = color !== undefined && color !== list?.color;

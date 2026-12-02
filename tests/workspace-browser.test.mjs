@@ -19,6 +19,7 @@ import { cookieOf, fixtureId, ids, makeWorkspaceAccessFixture } from './support/
 import { password } from './support/account-fixture.mjs';
 import { withFixtureMongo } from './support/fixture-mongo.ts';
 import { tlsBridge } from './support/tls-bridge.mjs';
+import { seedWideKanban, wideList } from './support/kanban-ux-fixture.mjs';
 
 assertOwnedMongoEnvironment(process.env);
 const project = (id) => '/projects/' + id;
@@ -48,7 +49,7 @@ async function workspaceBrowser(run, mediaEnabled = false, options = {}) {
         return { path: fixture.socketPath, close: fixture.close };
       });
       browser = await chromium.launch();
-      const page = async (viewport) => (await browser.newContext({ ignoreHTTPSErrors: true, viewport })).newPage();
+      const page = async (viewport, overrides = {}) => (await browser.newContext({ ignoreHTTPSErrors: true, viewport, ...overrides })).newPage();
       await run({ fixture, origin: web.origin, page });
     } finally { await Promise.allSettled([browser?.close(), web?.close()]); await store?.close(); }
   });
@@ -66,6 +67,11 @@ async function signIn(page, origin, name, target = '') {
   await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
 }
 
+async function openBoardOptions(page) {
+  const panel = page.getByText('Board options', { exact: true });
+  if (!await panel.evaluate((node) => node.closest('details').open)) await panel.click();
+}
+
 function tile(page, name) {
   return page.getByRole('article').filter({ has: page.getByRole('heading', { name, exact: true }) });
 }
@@ -79,6 +85,35 @@ async function saveFromOtherClient(page, origin, preferences) {
   });
   assert.equal(response.status(), 200);
 }
+
+test('workspace redesign keeps tiles and selection usable at desktop and narrow widths', { timeout: 120_000 }, async () => {
+  await workspaceBrowser(async ({ fixture: f, origin, page }) => {
+    const title = 'Roadmap' + 'LongName'.repeat(12);
+    await f.insert('boards', fixtureId(805), { projectId: ids.sharedProject, name: title, rank: '2048' });
+    const p = await page({ width: 1440, height: 900 });
+    const main = p.getByRole('main');
+    await signIn(p, origin, 'admin');
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await p.setViewportSize(viewport);
+      await p.goto(origin + '/workspace');
+      const link = main.getByRole('link', { name: 'Shared fixture project', exact: true });
+      await expect(link).toBeVisible();
+      await p.keyboard.press('Tab');
+      await link.focus();
+      await expect(link).toHaveCSS('outline-style', 'solid');
+      await link.press('Enter');
+      const boards = main.getByRole('region', { name: 'Boards' });
+      await expect(boards.getByRole('link', { name: title })).toBeVisible();
+      await expect(boards.getByRole('link', { name: 'Transfer destination' })).toBeVisible();
+      if (viewport.width < 700) await p.getByRole('button', { name: 'Menu' }).click();
+      await expect(p.getByRole('group', { name: 'Project list' }).getByRole('link', { name: 'Shared fixture project' }))
+        .toHaveAttribute('aria-current', 'page');
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      await p.goto(origin + '/workspace?favorite=true');
+      await expect(main.getByRole('heading', { name: 'No projects to show' })).toBeVisible();
+    }
+  });
+});
 
 test('desktop workspace loads authorized counts, pages, search, hidden state and personal favorites', { timeout: 120_000 }, async () => {
   await workspaceBrowser(async ({ fixture: f, origin, page }) => {
@@ -431,6 +466,7 @@ test('desktop manager creates, keyboard reorders and configures a board without 
     await owner.reload();
     await expect(main.getByRole('navigation', { name: 'Board view' }).getByRole('link', { name: 'Kanban' }))
       .toHaveAttribute('aria-current', 'page');
+    await openBoardOptions(owner);
     await main.getByRole('button', { name: 'Board settings', exact: true }).click();
     const settings = owner.getByRole('dialog', { name: 'Board settings' });
     await settings.getByLabel('Default view').selectOption('grid');
@@ -460,6 +496,7 @@ test('desktop manager creates, keyboard reorders and configures a board without 
     await expect(view.getByRole('link', { name: 'Grid' })).toHaveAttribute('aria-current', 'page');
     await owner.goto(origin + href + '?view=list');
     await expect(view.getByRole('link', { name: 'List' })).toHaveAttribute('aria-current', 'page');
+    await openBoardOptions(owner);
     await main.getByRole('button', { name: 'Board settings', exact: true }).click();
     await expect(settings.getByLabel('Default view')).toHaveValue('grid');
     await expect(settings.getByLabel('Restrict card type')).toHaveValue('story');
@@ -493,6 +530,7 @@ test('narrow board membership grants only selected access, handles leaving and d
     await viewer.goto(origin + href);
     await expect(viewer.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
     await link.click();
+    await openBoardOptions(owner);
     await main.getByRole('button', { name: 'Board members' }).click();
     const roster = owner.getByRole('dialog', { name: 'Board members' });
     await roster.getByLabel('Find an eligible account').fill('disabled');
@@ -512,6 +550,7 @@ test('narrow board membership grants only selected access, handles leaving and d
     await viewer.reload();
     await expect(viewer.getByRole('heading', { name: 'Shift handoff' })).toBeVisible();
     await expect(viewer.getByRole('button', { name: 'Board members' })).toHaveCount(0);
+    await openBoardOptions(viewer);
     await viewer.getByRole('button', { name: 'Leave board' }).click();
     await viewer.getByRole('button', { name: 'Confirm leave' }).click();
     await expect(viewer).toHaveURL(origin + project(ids.privateProject));
@@ -519,6 +558,7 @@ test('narrow board membership grants only selected access, handles leaving and d
     await viewer.goto(origin + href);
     await expect(viewer.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
 
+    await openBoardOptions(owner);
     await owner.getByRole('button', { name: 'Leave board' }).click();
     await owner.getByRole('button', { name: 'Confirm leave' }).click();
     await expect(owner.getByRole('button', { name: 'Leave board' })).toHaveCount(0);
@@ -530,6 +570,7 @@ test('narrow board membership grants only selected access, handles leaving and d
       { $set: { name: raw }, $inc: { revision: 1 } }));
     await owner.reload();
     await expect(owner.getByRole('heading', { name: 'Shift handoff Evening' })).toBeVisible();
+    await openBoardOptions(owner);
     await owner.getByRole('button', { name: 'Delete board', exact: true }).click();
     const confirmation = owner.getByRole('dialog', { name: 'Delete board' });
     const deleteBoard = confirmation.getByRole('button', { name: 'Permanently delete board' });
@@ -717,6 +758,8 @@ test('desktop editors create a closed card and use rich text, ID-backed mentions
     await signIn(editor, origin, 'first-editor');
     await editor.goto(origin + board(ids.privateBoard) + '?view=grid');
     await editor.getByRole('button', { name: 'Add card to Done', exact: true }).click();
+    if (await editor.getByRole('button', { name: 'More options', exact: true }).isVisible())
+      await editor.getByRole('button', { name: 'More options', exact: true }).click();
     const create = editor.getByRole('dialog', { name: 'Add card' });
     await create.getByLabel('Card name').fill('Closed orbit fixture');
     await create.getByRole('button', { name: 'Create card' }).click();
@@ -856,6 +899,256 @@ test('narrow card inspector retains exact imported Markdown and stale drafts, th
   });
 });
 
+test('Kanban quick add preserves the board, advanced options and draft on refusal', { timeout: 120_000 }, async () => {
+  await workspaceBrowser(async ({ fixture: f, origin, page }) => {
+    const editor = await page({ width: 1440, height: 900 });
+    const viewer = await page({ width: 390, height: 844 });
+    const url = origin + board(ids.privateBoard) + '?view=kanban';
+    await signIn(editor, origin, 'first-editor');
+    await editor.goto(url);
+    const addList = editor.getByRole('button', { name: 'Add list' });
+    await addList.click();
+    const listName = editor.getByLabel('List name');
+    await expect(listName).toBeFocused();
+    await listName.fill('Launch checklist');
+    await editor.getByRole('button', { name: 'More options' }).click();
+    const createList = editor.getByRole('dialog', { name: 'Create list' });
+    await expect(createList.getByLabel('List name')).toHaveValue('Launch checklist');
+    await createList.getByRole('button', { name: 'Close' }).click();
+    await listName.press('Enter');
+    const column = editor.locator('[data-kanban-list]').filter({ hasText: 'Launch checklist' });
+    await expect(column).toBeVisible();
+    await expect(editor).toHaveURL(url);
+    await expect(editor.locator('[data-kanban-list]').last()).toHaveText(/Launch checklist/);
+
+    const addCard = column.getByRole('button', { name: 'Add card to Launch checklist' });
+    await addCard.click();
+    const cardName = column.getByRole('textbox', { name: 'Card name' });
+    await expect(cardName).toBeFocused();
+    await cardName.fill('Canceled work');
+    await cardName.press('Escape');
+    await expect(addCard).toBeFocused();
+    assert.equal(await f.db.collection('cards').countDocuments({ ...f.scope, name: 'Canceled work' }), 0);
+
+    await addCard.click();
+    await cardName.fill('Prepare release');
+    await column.getByRole('button', { name: 'More options' }).click();
+    const advanced = editor.getByRole('dialog', { name: 'Add card' });
+    await expect(advanced.getByLabel('Card name')).toHaveValue('Prepare release');
+    await expect(advanced.getByLabel('Card type')).toBeVisible();
+    await advanced.getByRole('button', { name: 'Close' }).click();
+    const writes = '**/api/v1/lists/*/cards';
+    await editor.route(writes, (route) => route.request().method() === 'POST'
+      ? route.fulfill({ status: 422, json: { error: { code: 'CARD_TYPE_RESTRICTED' } } }) : route.continue(), { times: 1 });
+    await cardName.press('Enter');
+    await expect(column.getByRole('alert')).toBeVisible();
+    await expect(cardName).toHaveValue('Prepare release');
+    await cardName.press('Enter');
+    await expect(column.getByRole('link', { name: 'Prepare release', exact: true })).toBeVisible();
+    await expect(editor).toHaveURL(url);
+    await expect(editor.locator('.card-inspector')).toHaveCount(0);
+    await editor.goto(url + '&q=NoMatches');
+    await expect(editor.getByText('Filters active', { exact: true })).toBeVisible();
+    await addCard.click();
+    await cardName.fill('Hidden by filter');
+    await cardName.press('Enter');
+    await expect(column.getByRole('link', { name: 'Open new card' })).toBeVisible();
+    await expect(column.getByRole('link', { name: 'Hidden by filter', exact: true })).toHaveCount(0);
+    await expect(editor).toHaveURL(url + '&q=NoMatches');
+    await signIn(viewer, origin, 'viewer');
+    await viewer.goto(url);
+    await expect(viewer.getByRole('region', { name: 'Kanban board' })).toBeVisible();
+    await expect(viewer.getByRole('button', { name: /Add card|Add list/u })).toHaveCount(0);
+  });
+});
+
+test('Kanban pointer drag scrolls both axes and persists the shown placement', { timeout: 120_000 }, async () => {
+  await workspaceBrowser(async ({ fixture: f, origin, page }) => {
+    await seedWideKanban(f);
+    const editor = await page({ width: 1220, height: 800 });
+    const url = origin + board(ids.privateBoard) + '?view=kanban';
+    await signIn(editor, origin, 'first-editor');
+    await editor.goto(url);
+    const lane = editor.getByRole('region', { name: 'Kanban board' });
+    const targetList = editor.locator('[data-kanban-list="' + wideList + '"]');
+    const scroll = targetList.locator('.board-column-scroll');
+    const source = editor.locator('[data-kanban-card="' + ids.activeCard + '"]');
+    const drag = source.locator('[data-card-drag-handle]');
+    const x = () => lane.evaluate((node) => node.scrollLeft);
+    const y = () => scroll.evaluate((node) => node.scrollTop);
+    await drag.hover();
+    const grip = await drag.boundingBox();
+    const bounds = await lane.boundingBox();
+    assert.equal(await x(), 0);
+    await editor.mouse.down();
+    await editor.mouse.move(grip.x + grip.width / 2 + 20, grip.y + grip.height / 2, { steps: 4 });
+    await expect(source).toHaveAttribute('data-card-drag-source', 'true');
+    await editor.mouse.move(bounds.x + bounds.width - 8, Math.min(bounds.y + 130, 760), { steps: 12 });
+    const atEnd = () => lane.evaluate((node) => node.scrollWidth - node.clientWidth - node.scrollLeft);
+    await expect.poll(atEnd).toBeLessThan(2);
+    const column = await scroll.boundingBox();
+    await editor.mouse.move(Math.min(column.x + column.width / 2, bounds.x + bounds.width - 74), column.y + column.height - 8);
+    await expect.poll(y).toBeGreaterThan(90);
+    // Stop vertical scrolling before reading the current geometry.
+    await editor.mouse.move(column.x + column.width / 2, column.y + column.height / 2);
+    await editor.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const desired = await scroll.evaluate((node) => {
+      const view = node.getBoundingClientRect();
+      return Array.from(node.querySelectorAll('[data-kanban-card]')).map((card) => ({
+        id: card.dataset.kanbanCard, rect: card.getBoundingClientRect().toJSON(),
+      })).find(({ rect }) => rect.top > view.top + 70 && rect.top < view.bottom - 85);
+    });
+    assert.ok(desired);
+    await editor.mouse.move(desired.rect.left + 18, desired.rect.top + 8);
+    const anchor = targetList.locator('[data-kanban-card="' + desired.id + '"]');
+    await expect(anchor).toHaveAttribute('data-card-drop-target', 'true');
+    const stopped = await y();
+    await editor.waitForTimeout(140);
+    assert.equal(await y(), stopped);
+    await editor.mouse.up();
+    await expect(targetList.locator('[data-kanban-card="' + ids.activeCard + '"]')).toHaveCount(1);
+    await editor.reload();
+    await expect(targetList.locator('[data-kanban-card="' + ids.activeCard + '"]')).toHaveCount(1);
+    const order = await targetList.locator('[data-kanban-card]').evaluateAll((nodes) => nodes.map((node) => node.dataset.kanbanCard));
+    assert.equal(order[order.indexOf(desired.id) - 1], ids.activeCard);
+
+    const earlier = targetList.locator('[data-kanban-card]').first();
+    const later = targetList.locator('[data-kanban-card]').nth(2);
+    async function reorderInColumn(change = false) {
+      await expect(later.getByRole('button', { name: /^Move card /u })).toBeEnabled();
+      const handle = later.locator('[data-card-drag-handle]');
+      await handle.hover();
+      const p = await handle.boundingBox();
+      const box = await earlier.boundingBox();
+      await editor.mouse.down();
+      await editor.mouse.move(p.x + p.width / 2 - 20, p.y + p.height / 2, { steps: 4 });
+      await expect(later).toHaveAttribute('data-card-drag-source', 'true');
+      await editor.mouse.move(box.x + box.width / 2, box.y + 8, { steps: 9 });
+      await expect(earlier).toHaveAttribute('data-card-drop-target', 'true');
+      if (change) {
+        await f.gate.runCommand(() => f.db.collection('lists').updateOne({ ...f.scope, id: wideList }, { $inc: { orderVersion: 1 } }));
+      }
+      await editor.mouse.up();
+    }
+    await reorderInColumn(true);
+    await expect(editor.getByRole('alert')).toContainText('The card order changed');
+    assert.equal(await earlier.getAttribute('data-kanban-card'), order[0]);
+    const moved = await later.getAttribute('data-kanban-card');
+    await reorderInColumn();
+    await expect(earlier).toHaveAttribute('data-kanban-card', moved);
+    await editor.reload();
+    await expect(earlier).toHaveAttribute('data-kanban-card', moved);
+
+    // Reorder columns beyond the visible area. Escape and an outside release must not write.
+    const first = editor.locator('[data-kanban-list="' + ids.privateActiveList + '"]');
+    const listGrip = first.locator('[data-list-drag-handle]');
+    async function approachEnd() {
+      await listGrip.hover();
+      const p = await listGrip.boundingBox();
+      const laneBox = await lane.boundingBox();
+      await editor.mouse.down();
+      await editor.mouse.move(p.x + p.width / 2 + 18, p.y + p.height / 2, { steps: 4 });
+      await expect(first).toHaveAttribute('data-list-drag-source', 'true');
+      await editor.mouse.move(laneBox.x + laneBox.width - 7, laneBox.y + 28, { steps: 10 });
+      await expect.poll(atEnd).toBeLessThan(2);
+    }
+    await approachEnd();
+    await editor.keyboard.press('Escape');
+    await editor.mouse.up();
+    await expect(first).not.toHaveAttribute('data-list-drag-source');
+    assert.equal((await editor.locator('[data-kanban-list]').first().getAttribute('data-kanban-list')), ids.privateActiveList);
+    await approachEnd();
+    await editor.mouse.move(20, 20);
+    await editor.mouse.up();
+    assert.equal((await editor.locator('[data-kanban-list]').first().getAttribute('data-kanban-list')), ids.privateActiveList);
+    await approachEnd();
+    const end = editor.getByText('Drop at the end', { exact: true });
+    await expect(end).toBeInViewport();
+    const endBox = await end.boundingBox();
+    await editor.mouse.move(Math.min(endBox.x + endBox.width / 2, 1206), endBox.y + endBox.height / 2);
+    await expect(end).toHaveAttribute('data-list-drop-target', 'true');
+    await editor.mouse.up();
+    await expect(editor.locator('[data-kanban-list]').last()).toHaveAttribute('data-kanban-list', ids.privateActiveList);
+    await editor.reload();
+    await expect(editor.locator('[data-kanban-list]').last()).toHaveAttribute('data-kanban-list', ids.privateActiveList);
+  });
+});
+
+test('narrow Kanban swipes normally and drags from a touch handle', { timeout: 120_000 }, async () => {
+  await workspaceBrowser(async ({ fixture: f, origin, page }) => {
+    await seedWideKanban(f);
+    const p = await page({ width: 390, height: 844 }, { hasTouch: true, isMobile: true });
+    await signIn(p, origin, 'first-editor');
+    await p.goto(origin + board(ids.privateBoard) + '?view=kanban');
+    const lane = p.getByRole('region', { name: 'Kanban board' });
+    const row = p.locator('[data-kanban-card="' + ids.activeCard + '"]');
+    const input = await p.context().newCDPSession(p);
+    const touch = (type, x, y) => input.send('Input.dispatchTouchEvent', {
+      type, touchPoints: x === undefined ? [] : [{ x, y, id: 1 }],
+    });
+    const rect = await row.boundingBox();
+    const y = rect.y + rect.height / 2;
+    await touch('touchStart', 210, y);
+    for (let x = 188; x >= 54; x -= 20) await touch('touchMove', x, y);
+    await touch('touchEnd');
+    await expect.poll(() => lane.evaluate((node) => node.scrollLeft)).toBeGreaterThan(50);
+    await expect(row).not.toHaveAttribute('data-card-drag-source');
+    // Use a fresh board surface to avoid starting the long-press during native scroll inertia.
+    await p.reload();
+    const handle = row.locator('[data-card-drag-handle]');
+    await expect(handle).toBeVisible();
+    const grip = await handle.boundingBox();
+    assert.ok(await handle.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === node;
+    }));
+    await touch('touchStart', grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await expect(row).toHaveAttribute('data-card-drag-source', 'true');
+    const reached = () => lane.evaluate((node) => node.scrollLeft);
+    const start = await reached();
+    await touch('touchMove', 366, y);
+    await expect.poll(reached, { intervals: [40] }).toBeGreaterThan(start + 234);
+    await touch('touchMove', 165, y);
+    const end = p.locator('[data-card-append="' + ids.privateClosedList + '"]');
+    const box = await end.boundingBox();
+    const center = Math.max(70, Math.min(box.x + box.width / 2, 315));
+    await touch('touchMove', center, box.y + box.height / 2);
+    await expect(end).toHaveAttribute('data-card-drop-target', 'true');
+    await touch('touchEnd');
+    await expect(p.locator('[data-kanban-list="' + ids.privateClosedList + '"]').getByRole('link',
+      { name: 'Moving an assigned card' })).toBeVisible();
+  });
+});
+
+test('routed inspector preserves Kanban scroll and focus on desktop and narrow screens', { timeout: 120_000 }, async () => {
+  await workspaceBrowser(async ({ fixture: f, origin, page }) => {
+    await seedWideKanban(f);
+    const p = await page({ width: 1440, height: 900 });
+    const url = origin + board(ids.privateBoard) + '?view=kanban&q=feedback';
+    const name = 'Review outstanding feedback';
+    const lane = p.getByRole('region', { name: 'Kanban board' });
+    const card = lane.getByRole('link', { name, exact: true });
+    await signIn(p, origin, 'first-editor');
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await p.setViewportSize(viewport);
+      await p.goto(url);
+      await card.scrollIntoViewIfNeeded();
+      const left = await lane.evaluate((node) => node.scrollLeft);
+      assert.ok(left > 0);
+      await card.click();
+      await expect(p.getByRole('heading', { name, exact: true })).toBeFocused();
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      await p.getByRole('link', { name: 'Close card' }).click();
+      await expect(card).toBeFocused();
+      await expect(p).toHaveURL(url);
+      assert.ok(Math.abs((await lane.evaluate((node) => node.scrollLeft)) - left) < 70);
+    }
+    await p.goto(url.replace('?view', '/cards/' + ids.activeCard + '?view'));
+    await p.getByRole('link', { name: 'Close card' }).click();
+    await expect(p.getByRole('heading', { level: 1 })).toBeFocused();
+  });
+});
+
 test('editors move cards by pointer and keyboard, recover stale placement, and use historical actions', { timeout: 150_000 }, async () => {
   await workspaceBrowser(async ({ origin, page }) => {
     const editor = await page({ width: 1440, height: 900 });
@@ -900,6 +1193,7 @@ test('editors move cards by pointer and keyboard, recover stale placement, and u
     await destination.selectOption({ label: 'To do' });
     await colleague.reload();
     await colleague.getByRole('button', { name: 'Add card to To do', exact: true }).click();
+    await colleague.getByRole('button', { name: 'More options', exact: true }).click();
     const add = colleague.getByRole('dialog', { name: 'Add card' });
     await add.getByLabel('Card name').fill('Concurrent card');
     await add.getByRole('button', { name: 'Create card' }).click();
@@ -946,6 +1240,7 @@ test('editors move cards by pointer and keyboard, recover stale placement, and u
 
     await editor.goto(origin + path);
     await expect(closed.getByRole('link', { name: missingTitle, exact: true })).toBeVisible();
+    await closed.locator('summary[aria-label="List options for Done"]').click();
     await closed.getByRole('button', { name: 'Delete list Done', exact: true }).click();
     await editor.getByRole('dialog', { name: 'Delete list' }).getByRole('button', { name: 'Confirm list deletion' }).click();
     await expect(closed).toHaveCount(0);
@@ -1090,6 +1385,8 @@ test('board and card labels, scoped assignees and explicit follows work in the n
     await editor.goto(origin + path);
     await viewer.goto(origin + path);
 
+    await openBoardOptions(viewer);
+    await openBoardOptions(editor);
     await viewer.getByRole('button', { name: 'Follow board', exact: true }).click();
     await expect(viewer.getByRole('button', { name: 'Unfollow board', exact: true })).toBeVisible();
     await expect(editor.getByRole('button', { name: 'Follow board', exact: true })).toBeVisible();
@@ -1107,6 +1404,7 @@ test('board and card labels, scoped assignees and explicit follows work in the n
     await palette.getByRole('button', { name: 'Close', exact: true }).click();
 
     await viewer.reload();
+    await openBoardOptions(viewer);
     await viewer.getByRole('button', { name: 'Board labels', exact: true }).click();
     const readOnly = viewer.getByRole('dialog', { name: 'Board labels' });
     await expect(readOnly.getByText('Urgent', { exact: true })).toBeVisible();
@@ -1158,6 +1456,7 @@ test('board and card labels, scoped assignees and explicit follows work in the n
     await expect(historical.getByRole('button', { name: 'Add label', exact: true })).toHaveCount(0);
 
     await editor.goto(origin + path);
+    await openBoardOptions(editor);
     await editor.getByRole('button', { name: 'Board labels', exact: true }).click();
     await palette.getByRole('button', { name: 'Delete label Urgent', exact: true }).click();
     await palette.getByRole('button', { name: 'Confirm label deletion', exact: true }).click();
@@ -1292,6 +1591,7 @@ test('project, board and card fields share templates and preserve exact values t
 
     await signIn(editor, origin, 'first-editor');
     await editor.goto(boardPath);
+    await openBoardOptions(editor);
     await editor.getByText('Board fields', { exact: true }).click();
     await editor.getByRole('button', { name: 'Add field group' }).click();
     dialog = editor.getByRole('dialog', { name: 'Add field group' });
@@ -1789,7 +2089,9 @@ test('board filters retain one URL recipe across views and pages with isolated e
     await saveRecipe('Alternate recipe');
     await expect(filters.getByRole('combobox', { name: 'Saved recipe' }).getByRole('option')).toHaveCount(2);
     assert.equal(new URL(editor.url()).searchParams.get('q'), 'Quartz; SIGNAL');
-    await editor.getByRole('navigation', { name: 'Board view' }).getByRole('link', { name: 'Grid' }).click();
+    const gridView = editor.getByRole('navigation', { name: 'Board view' }).getByRole('link', { name: 'Grid' });
+    await gridView.click();
+    await expect(gridView).toHaveAttribute('aria-current', 'page');
     await expect(editor.getByRole('link', { name: 'Quartz card 1', exact: true })).toBeVisible();
     assert.equal(new URL(editor.url()).searchParams.get('q'), 'Quartz; SIGNAL');
     assert.equal(new URL(editor.url()).searchParams.get('view'), 'grid');

@@ -8,7 +8,9 @@ import { InboxLink } from '../features/discussions/inbox-link.js';
 import { WorkspaceSidebar } from '../features/workspace/workspace-navigation.js';
 import { workspaceBoardId, type BoardPresentation, type BoardReadRefusal } from '../features/workspace/workspace-loaders.js';
 import { sessionPath, type loadBrowserSession } from '../features/auth/browser-session.js';
-import { browserFetch, browserPrefix, logicalPath, replaceBrowserLocation } from './browser-paths.js';
+import { browserFetch, browserPrefix, logicalPath, replaceBrowserLocation, sameBoardRoute } from './browser-paths.js';
+
+import { WorkspaceIcon } from './workspace-icon.js';
 
 function clearSignedOutTab() {
   clearBoardRecipes();
@@ -31,7 +33,8 @@ export function AppShell() {
   const authenticated = !!session;
   const liveBoard = presentation?.source === board ? presentation?.board : undefined;
   const refusedBoard = !!board && (deniedBoard === board || liveBoard === null);
-  const changingNativePage = authenticated && !!navigation.location && logicalPath(navigation.location.pathname) !== pathname;
+  const nextPath = navigation.location && logicalPath(navigation.location.pathname);
+  const changingNativePage = authenticated && !!nextPath && nextPath !== pathname && !sameBoardRoute(nextPath, pathname);
 
   useEffect(() => {
     if (!authenticated || typeof BroadcastChannel === 'undefined') return;
@@ -77,11 +80,11 @@ export function AppShell() {
           <span className="menu-icon" aria-hidden="true" />
           Menu
         </button>
-        <span className="mobile-brand">Planner</span>
+        <span className="mobile-brand"><span className="brand-mark"><WorkspaceIcon name="brand" /></span>Planner</span>
       </header>
       <aside className="project-sidebar" data-open={sidebarOpen} id="project-sidebar">
         <div className="sidebar-brand">
-          <span className="brand-mark" aria-hidden="true" />
+          <span className="brand-mark"><WorkspaceIcon name="brand" /></span>
           Planner
         </div>
         <nav
@@ -99,7 +102,7 @@ export function AppShell() {
             }}
             to="/workspace"
           >
-            <span className="projects-icon" aria-hidden="true" />
+            <WorkspaceIcon name="projects" />
             Projects
           </NavLink>
           {session && <InboxLink key={actorScope} actorId={session.account.id} follow={() => setSidebarOpen(false)} />}

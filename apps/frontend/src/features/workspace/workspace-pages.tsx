@@ -10,6 +10,7 @@ import {
   type BoardSummary, type DisplayPreferences, type ProjectSummary, readWorkspace, saveDisplayPreference, saveProjectFavorite, WorkspaceRequestError,
 } from './workspace-api.js';
 import { workspaceFilters, type loadNativeProject } from './workspace-loaders.js';
+import { WorkspaceIcon } from '../../app/workspace-icon.js';
 import { BoardLinks, projectHref, useWorkspaceNavigation } from './workspace-navigation.js';
 
 function useWorkspaceAction() {
@@ -101,6 +102,7 @@ function ProjectTile({ project, grouped, open, onExpand, busy, onFavorite, scope
         className="workspace-disclosure" onClick={onExpand} type="button">
         <span aria-hidden="true" className="workspace-chevron" />
       </button>}
+      <span className="workspace-tile-icon" aria-hidden="true"><WorkspaceIcon name="projects" /></span>
       <div className="workspace-project-title">
         <h2><Link to={projectHref(project.id)}>{project.name}</Link></h2>
         <p>{project.boardCount} {project.boardCount === 1 ? 'board' : 'boards'}{project.hidden && <span className="workspace-hidden">Hidden</span>}</p>
@@ -176,7 +178,8 @@ function WorkspaceProjects({ data }: { data: NonNullable<ReturnType<typeof useWo
 
   return (
     <section className="page workspace-page" aria-labelledby="page-heading">
-      <header className="page-header"><PageHeading id="page-heading">Projects</PageHeading></header>
+      <header className="page-header"><p className="workspace-kicker">Workspace</p><PageHeading id="page-heading">Projects</PageHeading>
+        <p className="workspace-intro">Find a project and pick up where you left off.</p></header>
       <div className="workspace-toolbar">
         <form className="workspace-search" onSubmit={search} role="search">
           <label>Search projects<input ref={searchInput} type="search" defaultValue={filters.q} maxLength={256} name="q" /></label>

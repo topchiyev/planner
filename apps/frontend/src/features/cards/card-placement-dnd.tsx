@@ -1,13 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useDragDropMonitor, useDraggable, useDroppable } from '@dnd-kit/react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useDragDropMonitor, useDraggable } from '@dnd-kit/react';
 import { useNavigate } from 'react-router';
+import { WorkspaceIcon } from '../../app/workspace-icon.js';
 import { transferredCardHref, transferNotice } from '../transfers/transfer-navigation.js';
 import { relationshipCommand } from '../projects/project-api.js';
 import {
   CardPlacementDialog, cardMoveBody, captureCardPlacement, useCardPlacementMutation, type CardPlacement, type PlacementCard, type PlacementWorkspace,
 } from './card-placement.js';
 
-const cardDrag = 'card-placement';
+import { beforeCard, cardDrag, KanbanDragContext, listCardEnd } from '../boards/kanban-drag.js';
 type Target = { listId: string; beforeCardId: string | null };
 type Focus = { id: string; expected?: { listId: string; revision: number } };
 type Controls = {
@@ -17,6 +18,7 @@ const Placement = createContext<Controls | null>(null);
 
 export function BoardCardPlacement({ workspace, cards, children }: { workspace: PlacementWorkspace; cards: PlacementCard[]; children: ReactNode }) {
   const action = useCardPlacementMutation();
+  const kanban = useContext(KanbanDragContext);
   const navigate = useNavigate();
   const gesture = useRef<CardPlacement | null>(null);
   const [sourceId, setSourceId] = useState<string>();
@@ -61,14 +63,14 @@ export function BoardCardPlacement({ workspace, cards, children }: { workspace: 
       gesture.current = card ? captureCardPlacement(workspace, card) : null;
       setSourceId(gesture.current?.card.id);
     },
-    onDragEnd({ canceled, operation }) {
+    onDragEnd(event) {
+      const { canceled } = event;
       const state = gesture.current;
       if (!state) return;
       gesture.current = null;
       setSourceId(undefined);
-      const target = operation.target?.data;
-      if (canceled || typeof target?.listId !== 'string'
-          || (target.beforeCardId !== null && typeof target.beforeCardId !== 'string')) {
+      const target = kanban?.resolve(event);
+      if (canceled || !target || !('listId' in target)) {
         setFocus({ id: state.card.id });
         return;
       }
@@ -98,21 +100,17 @@ export function BoardCardPlacement({ workspace, cards, children }: { workspace: 
 export function MoveCardButton({ card }: { card: PlacementCard }) {
   const controls = useContext(Placement);
   if (!controls || !card.permissions.canMove) return null;
-  return <button className="workspace-button" type="button" aria-label={'Move card ' + card.name}
+  return <button className="workspace-button board-card-move" type="button" aria-label={'Move card ' + card.name} title="Move card"
     disabled={controls.busy || !!controls.sourceId} ref={(element) => element ? controls.bindMoveButton(card.id, element) : undefined}
-    onClick={() => controls.open(card)}>Move</button>;
+    onClick={() => controls.open(card)}><WorkspaceIcon name="arrow" /><span>Move</span></button>;
 }
 
 export function DraggableBoardCard({ card, children }: { card: PlacementCard; children: ReactNode }) {
   const controls = useContext(Placement);
-  const drag = useDraggable({ id: 'card-' + card.id, type: cardDrag, disabled: !controls || controls.busy || !card.permissions.canMove });
-  const drop = useDroppable<Target>({ id: 'before-card-' + card.id, accept: cardDrag, data: { listId: card.listId, beforeCardId: card.id },
-    disabled: !controls?.sourceId || controls.sourceId === card.id });
-  const register = useCallback((element: HTMLLIElement | null) => {
-    drag.ref(element);
-    drop.ref(element);
-  }, [drag.ref, drop.ref]);
-  return <li ref={register} data-card-drag-source={drag.isDragging || undefined} data-card-drop-target={drop.isDropTarget || undefined}>
+  const kanban = useContext(KanbanDragContext);
+  const drag = useDraggable({ id: 'card-' + card.id, type: cardDrag, data: { name: card.name }, disabled: !controls || controls.busy || !card.permissions.canMove });
+  return <li ref={drag.ref} data-kanban-card={card.id} data-card-drag-source={drag.isDragging || undefined}
+    data-card-drop-target={kanban?.target === beforeCard(card.id) || undefined}>
     {children}
     {controls && card.permissions.canMove && <div className="board-card-placement">
       <MoveCardButton card={card} />
@@ -123,8 +121,7 @@ export function DraggableBoardCard({ card, children }: { card: PlacementCard; ch
 
 export function CardAppendTarget({ listId }: { listId: string }) {
   const controls = useContext(Placement);
-  const drop = useDroppable<Target>({ id: 'append-card-' + listId, accept: cardDrag, data: { listId, beforeCardId: null },
-    disabled: !controls?.sourceId });
-  return controls?.sourceId ? <div ref={drop.ref} className="board-card-append" aria-hidden="true"
-    data-card-drop-target={drop.isDropTarget || undefined}>Drop card at the end</div> : null;
+  const kanban = useContext(KanbanDragContext);
+  return controls?.sourceId ? <div className="board-card-append" aria-hidden="true" data-card-append={listId}
+    data-card-drop-target={kanban?.target === listCardEnd(listId) || undefined}>Drop card at the end</div> : null;
 }

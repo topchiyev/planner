@@ -1,0 +1,30 @@
+.board-layout[data-inspector-open='true'] { grid-template-columns: minmax(0, 1fr) clamp(24rem, 43%, 38rem); }
+.board-layout .card-inspector {
+  position: sticky; inset-block-start: 0; align-self: start; max-height: 100dvh; overflow: auto;
+  padding: 0 clamp(1rem, 2.2vw, 1.65rem) 2rem; background: var(--surface);
+  box-shadow: -6px 0 25px #1525450d; overflow-wrap: anywhere; scrollbar-color: #9faec7 transparent;
+}
+.card-inspector .inspector-header {
+  position: sticky; inset-block-start: 0; z-index: 2; align-items: flex-start;
+  background: var(--surface); padding-block: 1.25rem 1rem;
+}
+.inspector-title { min-width: 0; }
+.card-inspector .inspector-header h2 { font-size: clamp(1.35rem, 2vw, 1.9rem); line-height: 1.15; }
+.card-inspector .close-card { background: var(--subtle); color: var(--ink); }
+.card-inspector .close-card:hover { background: var(--accent-soft); color: var(--accent); }
+.inspector-actions { display: flex; flex-wrap: wrap; align-items: start; gap: .45rem .7rem; padding-block: .85rem; border-bottom: 1px solid var(--line); }
+.inspector-actions .card-transition-actions { padding: 0; }
+.inspector-actions .workspace-button { font-size: .79rem; }
+.card-inspector > :is(section, .workspace-feed, .card-affiliations) { min-width: 0; margin-block: .8rem; }
+.card-inspector .card-rich-input[contenteditable] { border-color: var(--control-line); border-radius: .55rem; }
+.card-inspector :is(.card-rendered-description, .card-rich-input) img { max-width: 100%; height: auto; }
+.card-inspector :is(.card-rendered-description, .card-rich-input) table { display: block; max-width: 100%; overflow: auto; }
+.card-inspector :is(input, button, select, textarea) { scroll-margin-block: 6rem 1rem; }
+@media (max-width: 58rem) {
+  .board-layout[data-inspector-open='true'] { grid-template-columns: minmax(0, 1fr); position: relative; }
+  .board-layout[data-inspector-open='true'] .board-page { display: block; position: absolute; width: 100%; visibility: hidden; pointer-events: none; }
+  .board-layout .card-inspector { position: static; max-height: none; overflow: visible; border: 0; padding-block-end: 1.5rem; box-shadow: none; }
+}
+@media (max-width: 44rem) {
+  .card-inspector .inspector-header { padding-block-start: .9rem; }
+}

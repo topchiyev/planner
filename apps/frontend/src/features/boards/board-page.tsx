@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import type { loadBrowserSession } from '../auth/browser-session.js';
 import { Link, Outlet, useLoaderData, useLocation, useMatch, useNavigation, useOutletContext, useParams, useRouteLoaderData, useSearchParams } from 'react-router';
-import { browserPath, logicalPath } from '../../app/browser-paths.js';
+import { browserPath, logicalPath, sameBoardRoute } from '../../app/browser-paths.js';
+import { WorkspaceIcon } from '../../app/workspace-icon.js';
 import { EmptyState, PageHeading, RouteNotFound } from '../../app/page-state.js';
 
 import type { BoardReadRefusal, loadNativeBoard } from '../workspace/workspace-loaders.js';
@@ -16,6 +17,7 @@ import { BoardPasteControls, clipboardShortcut, selectClipboardCard } from '../c
 import { useBoardClipboard } from '../cards/card-clipboard-state.js';
 import { BoardRefreshContext } from './board-refresh.js';
 import { readBoardEntryView, readBoardView, saveBoardEntryView, saveBoardView } from './board-filter-store.js';
+import './board-surface.css';
 import { useLiveBoard, type LiveBoard, type LiveCard } from './use-live-board.js';
 
 export type BoardInspectorContext = { board: LiveBoard | null | undefined; liveCard: LiveCard | undefined };
@@ -42,7 +44,9 @@ export function BoardPage() {
   const { deniedBoard, refuseBoard, presentBoard } = useOutletContext<BoardReadRefusal>();
   const { key, pathname, search, state: routeState } = useLocation();
   const session = useRouteLoaderData<Awaited<ReturnType<typeof loadBrowserSession>>>('app-shell');
-  const pending = !!navigation.location && (logicalPath(navigation.location.pathname) !== pathname || navigation.location.search !== search);
+  const nextPath = navigation.location && logicalPath(navigation.location.pathname);
+  const pending = !!navigation.location && (navigation.location.search !== search ||
+    (!!nextPath && nextPath !== pathname && !sameBoardRoute(nextPath, pathname)));
   const cardId = useMatch('/boards/:boardId/cards/:cardId')?.params.cardId;
   const inspectorOpen = !!cardId;
   const live = useLiveBoard({ initial, actorId: session?.account.id, cardId, location: pathname + search });
@@ -151,12 +155,21 @@ export function BoardPage() {
             <Link to="/workspace">Projects</Link>
             {board && <Link to={projectHref(board.project.id)}>{board.project.name}</Link>}
           </nav>
-          <PageHeading focus={!inspectorOpen} id="page-heading">{board?.board.name ?? 'Board'}</PageHeading>
+          <div className="board-heading-row">
+            <PageHeading focus={!inspectorOpen} id="page-heading">{board?.board.name ?? 'Board'}</PageHeading>
+            {board && <div className="board-heading-actions">
+              <BoardPasteControls key={board.recipeScope + '/' + board.board.id} workspace={board} trigger={paste} />
+              <details className="board-options" key={board.board.id}>
+                <summary className="workspace-button">Board options</summary>
+                <div className="board-options-content">
+                  <BoardManagement workspace={board} />
+                  <BoardAffiliations workspace={board} />
+                  <BoardFieldGroups workspace={board} />
+                </div>
+              </details>
+            </div>}
+          </div>
           {!inspectorOpen && typeof routeState?.transferNotice === 'string' && <p role="status">{routeState.transferNotice}</p>}
-          {board && <BoardManagement key={board.board.id} workspace={board} />}
-          {board && <BoardAffiliations key={'affiliations:' + board.board.id} workspace={board} />}
-          {board && <BoardFieldGroups key={'fields:' + board.board.id} workspace={board} />}
-          {board && <BoardPasteControls key={board.recipeScope + '/' + board.board.id} workspace={board} trigger={paste} />}
         </header>
         <div className="board-controls">
           <nav aria-label="Board context" className="context-nav">
@@ -166,7 +179,7 @@ export function BoardPage() {
           </nav>
           <nav aria-label="Board view" className="view-nav">
             {availableViews.map((item) => (
-              <Link aria-current={item.id === view ? 'page' : undefined} key={item.id} to={boardLocation(context.id, item.id)}>{item.name}</Link>
+              <Link aria-current={item.id === view ? 'page' : undefined} key={item.id} to={boardLocation(context.id, item.id)}><WorkspaceIcon name={item.id === 'kanban' ? 'board' : item.id} />{item.name}</Link>
             ))}
           </nav>
         </div>

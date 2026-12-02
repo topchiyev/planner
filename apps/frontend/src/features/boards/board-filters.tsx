@@ -70,9 +70,10 @@ export function BoardFilters({ workspace, lists, loading, onAccessLost }: {
   return <div className="board-filter-form" role="search" aria-label="Board cards">
     <form className="board-filter-inputs" method="get" onSubmit={submit}>
       <div className="board-filter-actions">
-        <label>Search cards<input type="search" name="q" maxLength={256} value={draft.q}
+        <label><span className="sr-only">Search cards</span><input type="search" name="q" maxLength={256} placeholder="Search cards" value={draft.q}
           onChange={(event) => setDraft({ ...draft, q: event.target.value })} /></label>
-        <button className="workspace-button workspace-button-primary" type="submit">Apply filters</button>
+        <button className="workspace-button" type="submit">Apply filters</button>
+        {hasBoardFilters(workspace.recipe) && <span className="board-filter-active">Filters active</span>}
         {hasBoardFilters(draft) || hasBoardFilters(workspace.recipe) ? <>
           <button className="workspace-button" type="button" onClick={clear}>Clear filters</button>
           <button className="workspace-button" type="button" onClick={() => setNaming(true)}>Save filters</button>

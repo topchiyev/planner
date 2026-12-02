@@ -4,6 +4,7 @@ import { type BoardSummary, type ProjectSummary } from './workspace-api.js';
 import {
   type loadNativeBoard, type loadNativeProject, type loadWorkspaceNavigation, workspaceBoardId, workspaceNavigationId, workspaceProjectId,
 } from './workspace-loaders.js';
+import { WorkspaceIcon } from '../../app/workspace-icon.js';
 import './workspace.css';
 
 export const projectHref = (id: string) => '/projects/' + id;
@@ -28,7 +29,7 @@ function useWorkspaceSelection(currentBoard?: BoardSnapshot) {
 export function BoardLinks({ boards, className }: { boards: BoardSummary[]; className?: string }) {
   return (
     <ul className={className ?? 'workspace-board-links'}>
-      {boards.map(({ id, name }) => <li key={id}><Link to={boardHref(id)}>{name}</Link></li>)}
+      {boards.map(({ id, name }) => <li key={id}><Link to={boardHref(id)}><WorkspaceIcon name="board" /><span>{name}</span></Link></li>)}
     </ul>
   );
 }
@@ -63,7 +64,7 @@ export function WorkspaceSidebar({ onFollow, currentBoard }: { onFollow: () => v
   return (
     <>
       {navigation.projectsPage.permissions.canCreate && <CreateProjectButton onCreated={onFollow} />}
-      {projects.length > 0 && <div aria-label="Project list" role="group">{projectLinks(projects, true)}</div>}
+      {projects.length > 0 && <div className="sidebar-project-group" aria-label="Project list" role="group"><h2>Workspace</h2>{projectLinks(projects, true)}</div>}
       {navigation.favoritesPage && (favorites.length > 0 || navigation.filters.favoriteCursor) && <div className="sidebar-favorites" aria-label="Favorites" role="group">
         <h2>Favorites</h2>
         {projectLinks(favorites, false)}

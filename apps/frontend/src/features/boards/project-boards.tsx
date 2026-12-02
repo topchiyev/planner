@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { WorkspaceIcon } from '../../app/workspace-icon.js';
 import { EmptyState } from '../../app/page-state.js';
 import { relationshipCommand } from '../projects/project-api.js';
 import type { loadNativeProject } from '../workspace/workspace-loaders.js';
@@ -47,7 +48,7 @@ export function ProjectBoards({ project }: { project: Project }) {
     <span className="sr-only" role="status">{announcement}</span>
     {boards.length ? project.permissions.canCreateBoard ? <ol className="workspace-board-order" aria-label="Board order">
       {boards.map(({ id, name }, index) => <li key={id}>
-        <Link to={boardHref(id)} ref={(element) => { if (element) anchorLinks.current.set(id, element); else anchorLinks.current.delete(id); }}>{name}</Link>
+        <Link to={boardHref(id)} ref={(element) => { if (element) anchorLinks.current.set(id, element); else anchorLinks.current.delete(id); }}><WorkspaceIcon name="board" /><span>{name}</span></Link>
         <div className="project-actions">
           <button type="button" className="workspace-button" disabled={action.busy || index === 0}
             aria-label={`Move ${name} up`} onClick={() => move(index, -1)}>Move up</button>

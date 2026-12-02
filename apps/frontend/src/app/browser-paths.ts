@@ -18,6 +18,13 @@ export function logicalPath(path: string) {
   return path;
 }
 
+// Keep the board surface mounted while its routed inspector opens or closes.
+export function sameBoardRoute(a: string, b: string) {
+  const pattern = /^\/boards\/([^/]+)(?:\/cards\/[^/]+)?\/?$/u;
+  const board = pattern.exec(a)?.[1];
+  return board !== undefined && board === pattern.exec(b)?.[1];
+}
+
 export function logicalRequestUrl(request: Request) {
   const url = new URL(request.url);
   url.pathname = logicalPath(url.pathname);

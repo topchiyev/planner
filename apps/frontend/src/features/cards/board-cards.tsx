@@ -1,7 +1,9 @@
 import { replaceBrowserLocation } from '../../app/browser-paths.js';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useRevalidator } from 'react-router';
 import { workspaceSignInPath, type RelationshipCommandInput, type WorkspaceReadOutput } from '@planner/contracts';
+import { WorkspaceIcon } from '../../app/workspace-icon.js';
+import { QuickAddForm } from '../boards/quick-add-form.js';
 import { BoardCardPlacement, CardAppendTarget, DraggableBoardCard, MoveCardButton } from './card-placement-dnd.js';
 import { ClearTrash, ListMaintenanceButtons } from '../lists/list-maintenance.js';
 import { CardFrontCover } from '../media/card-cover.js';
@@ -64,13 +66,13 @@ export function BoardCards({ workspace, lists, context, view, removed }: {
   const contents = (list: BoardList) => <>
     {kanban && <ColumnCards cards={cards.filter((card) => card.listId === list.id)}
       list={list} search={search} workspace={workspace} editable={editable} />}
-    {editable && <ListCardActions workspace={workspace} list={list} />}
+    {editable && <ListCardActions workspace={workspace} list={list} quick={kanban} />}
   </>;
 
   return <>
-    {validation === 'invalid-pattern' ? <p role="status">Enter a valid slash-delimited search pattern.</p>
-      : validation === 'search-limit' ? <p role="status">Search reached its scan limit. Narrow the filters and try again.</p>
-        : !cards.length && <p role="status">{hasBoardFilters(workspace.recipe) ? 'No matching cards' : 'No cards to show'}</p>}
+    {validation === 'invalid-pattern' ? <p className="board-card-state" role="status">Enter a valid slash-delimited search pattern.</p>
+      : validation === 'search-limit' ? <p className="board-card-state" role="status">Search reached its scan limit. Narrow the filters and try again.</p>
+        : !cards.length && <p className="board-card-state" role="status">{hasBoardFilters(workspace.recipe) ? 'No matching cards' : 'No cards to show'}</p>}
     {trash && <ClearTrash workspace={workspace} trash={trash} />}
     {editable ? <BoardLists key={workspace.board.id} workspace={workspace} lists={lists} counts={counts} kanban={kanban} renderContents={contents}
       wrapDragContents={(children) => <BoardCardPlacement workspace={workspace} cards={cards}>{children}{display}</BoardCardPlacement>} />
@@ -119,15 +121,14 @@ function CardFace({ card, workspace, search, list, showStatus = true }: Face) {
 function ColumnCards({ cards, list, workspace, search, editable }: {
   cards: Card[]; list: BoardList; workspace: Workspace; search: string; editable: boolean;
 }) {
-  return <>
+  return <div className="board-column-scroll">
     {cards.length > 0 && <ul className="board-cards" aria-label={'Cards in ' + list.name}>
       {cards.map((card) => {
         const face = <CardFace card={card} workspace={workspace} search={search} />;
         return editable ? <DraggableBoardCard card={card} key={card.id}>{face}</DraggableBoardCard> : <li key={card.id}>{face}</li>;
       })}
     </ul>}
-    {editable && <CardAppendTarget listId={list.id} />}
-  </>;
+  </div>;
 }
 
 function FlatCards({ view, cards, lists, workspace, search, editable }: {
@@ -155,17 +156,64 @@ function FlatCards({ view, cards, lists, workspace, search, editable }: {
   </div>;
 }
 
-function ListCardActions({ workspace, list }: { workspace: Workspace; list: BoardList }) {
-  const [creating, setCreating] = useState(false);
-  return <>
-    <div className="project-actions board-list-card-actions">
-      <button className="workspace-button board-add-card" type="button" aria-label={'Add card to ' + list.name}
-        onClick={() => setCreating(true)}>Add card</button>
-      <ListMaintenanceButtons workspace={workspace} list={list} />
-      <DeleteList workspace={workspace} list={list} />
+type NewCardBody = Omit<RelationshipCommandInput<'cards.create'>, 'id' | 'expectedRevision'>;
+
+function useCreateCard(list: BoardList) {
+  const action = useWorkspaceMutation(errors, 'This list or your access changed. Review the current information and try again.',
+    'Check the card name and type.');
+  return { ...action, create(body: NewCardBody, done: (card: PlacementCard) => void | Promise<void>, refresh = true) {
+    return action.run(['cards.create', list.id, list.revision, body], (csrf, key) =>
+      relationshipCommand('cards.create', csrf, key, { id: list.id, revision: list.revision, body }),
+    async (result) => { if (result) await done(result.data.card); }, refresh);
+  } };
+}
+
+function ListCardActions({ workspace, list, quick }: { workspace: Workspace; list: BoardList; quick: boolean }) {
+  const [advanced, setAdvanced] = useState(false);
+  const [name, setName] = useState<string>();
+  const [created, setCreated] = useState<{ id: string; name: string }>();
+  const [restoreFocus, setRestoreFocus] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const action = useCreateCard(list);
+  const { search } = useLocation();
+
+  useEffect(() => {
+    if (!restoreFocus || action.busy) return;
+    if (created) {
+      const card = document.getElementById(cardOpenerId(created.id));
+      card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    trigger.current?.focus({ preventScroll: true });
+    setRestoreFocus(false);
+  }, [created, restoreFocus, action.busy]);
+
+  return <div className="board-list-footer">
+    <div className="board-list-card-actions">
+      {quick && name !== undefined ? <QuickAddForm label="Card name" submitLabel="Create card" value={name}
+        onChange={setName} busy={action.busy} problem={action.problem}
+        options={() => { action.clearProblem(); setAdvanced(true); }}
+        cancel={() => { action.clearProblem(); setName(undefined); setRestoreFocus(true); }}
+        submit={() => void action.create({ name: name.trim(), description: null, beforeCardId: null }, (card) => {
+          setName(undefined); setCreated({ id: card.id, name: card.name }); setRestoreFocus(true);
+        })} />
+      : <button className="workspace-button board-add-card" type="button" aria-label={'Add card to ' + list.name} ref={trigger}
+        disabled={action.busy} onClick={() => { setCreated(undefined); if (quick) setName(''); else setAdvanced(true); }}>
+        <WorkspaceIcon name="plus" />Add card
+      </button>}
+      {quick ? <details className="board-list-options">
+        <summary aria-label={'List options for ' + list.name} title="List options">···</summary>
+        <div className="project-actions"><ListMaintenanceButtons workspace={workspace} list={list} />
+          <DeleteList workspace={workspace} list={list} /></div>
+      </details> : <div className="project-actions">
+        <ListMaintenanceButtons workspace={workspace} list={list} />
+        <DeleteList workspace={workspace} list={list} />
+      </div>}
     </div>
-    {creating && <CreateCardDialog workspace={workspace} list={list} close={() => setCreating(false)} />}
-  </>;
+    {created && <p className="board-quick-notice" role="status">Added {created.name}.{' '}
+      <Link to={{ pathname: cardPath(workspace.board.id, created.id), search }}>Open new card</Link></p>}
+    {quick && <CardAppendTarget listId={list.id} />}
+    {advanced && <CreateCardDialog workspace={workspace} list={list} initialName={name} close={() => setAdvanced(false)} />}
+  </div>;
 }
 
 function NewCardPosition({ boardId, listId, value, choose }: {
@@ -207,30 +255,27 @@ function NewCardPosition({ boardId, listId, value, choose }: {
   </>;
 }
 
-function CreateCardDialog({ workspace, list, close }: {
-  workspace: Workspace; list: BoardList; close: () => void;
+function CreateCardDialog({ workspace, list, initialName = '', close }: {
+  workspace: Workspace; list: BoardList; initialName?: string; close: () => void;
 }) {
-  const action = useWorkspaceMutation(errors, 'This list or your access changed. Review the current information and try again.',
-    'Check the card name and type.');
+  const action = useCreateCard(list);
   const navigate = useNavigate();
   const { search } = useLocation();
   const restriction = workspace.preferences.restrictedCardType;
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [type, setType] = useState<'' | 'project' | 'story'>('');
   const [beforeCardId, setBeforeCardId] = useState('');
 
   function create(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return;
-    const body: Omit<RelationshipCommandInput<'cards.create'>, 'id' | 'expectedRevision'> = {
+    const body: NewCardBody = {
       name: name.trim(), description: null, beforeCardId: beforeCardId || null, ...(type && !restriction && { type }),
     };
-    void action.run(['cards.create', list.id, list.revision, body], (csrf, key) =>
-      relationshipCommand('cards.create', csrf, key, { id: list.id, revision: list.revision, body }), async (result) => {
-        if (!result) return;
-        close();
-        await navigate({ pathname: cardPath(workspace.board.id, result.data.card.id), search });
-      }, false);
+    void action.create(body, async (card) => {
+      close();
+      await navigate({ pathname: cardPath(workspace.board.id, card.id), search });
+    }, false);
   }
 
   return <WorkspaceDialog title="Add card" onClose={close} busy={action.busy}>

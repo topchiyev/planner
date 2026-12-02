@@ -27,7 +27,7 @@ export const origin = 'https://planner.example.test';
 export const ids = workspaceIds;
 export const fixtureId = (sequence) => `65160d3b-4e42-4023-880e-${sequence.toString(16).padStart(12, '0')}`;
 
-export async function makeWorkspaceAccessFixture({ db, directory }, { beforeAdmission, configureMedia, configureMcp, mcpBoardSubscriptions, clock, heartbeatMs, browserOrigin } = {}) {
+export async function makeWorkspaceAccessFixture({ db, directory }, { beforeAdmission, configureMedia, configureMcp, mcpBoardSubscriptions, clock, heartbeatMs, browserOrigin, frontendRoot } = {}) {
   const publicOrigin = browserOrigin ?? origin;
   const installationId = randomUUID();
   const generationId = ids.generation;
@@ -109,7 +109,7 @@ export async function makeWorkspaceAccessFixture({ db, directory }, { beforeAdmi
   const credentials = createAccountCredentials(db, installationId, gate, hasher, now, undefined, streams.revalidateActor);
   const mcp = await configureMcp?.({ db, installationId, gate, mfaKey, cursors, origin: publicOrigin });
   const app = buildApp({
-    ...(browserOrigin && { frontendRoot: fileURLToPath(new URL('../../apps/frontend/dist/', import.meta.url)) }),
+    ...(browserOrigin && { frontendRoot: frontendRoot ?? fileURLToPath(new URL('../../apps/frontend/dist/', import.meta.url)) }),
     native: { origin: publicOrigin, proxyToken, readAccess: async () => gate.ready ? ({ kind: 'ready' }) : ({ kind: 'unavailable' }), workspace: reader,
       media, boardEvents: streams, ...mcp,
       relationships: createWorkspaceRelationships(db, installationId, gate, now, undefined, streams.revalidateBoards), auth: {

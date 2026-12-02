@@ -188,6 +188,12 @@ The native workspace uses separate actor-scoped project and favorite queries. Se
 
 Project favorites use the relationship registry at `PUT /api/v1/projects/:id/favorite` and `DELETE /api/v1/projects/:id/favorite`. Send the current quoted project revision, an idempotency key and the browser CSRF token. A favorite changes the actor's edge and keeps the shared project revision. Board, project and nested card links reload their own authorized data. Only workspace destinations and supported query fields survive password sign-in and MFA.
 
+### Workspace UI preview
+
+Run `npm run build` then `node --import tsx tests/workspace-preview.mjs` with MongoDB 8 on PATH. The script prints a loopback URL and synthetic credentials. It uses a fresh authenticated fixture database, binds the browser entry point only to loopback, and removes fixture state when stopped with Ctrl+C. Do not expose this development fixture publicly or use it for real data.
+
+On **Website launch**, drag a card by its grip and hold at the board edge to reveal **Backlog**. Hold near the bottom of its card stack to scroll within the list. Arrow controls open the keyboard-operable Move dialog. **Add card** and **Add list** accept just a title; choose **More options** when you need type, placement, or color options.
+
 ### Board clipboard and description drafts
 
 Cut or copy one card with the inspector controls or press `Ctrl+X` or `Ctrl+C` on a focused card link. Navigate within Planner to an editable board and press `Ctrl+V` or choose **Paste card**. Use Command instead of Ctrl on macOS. Pick an active or closed list and a position. A paste uses the existing move or duplicate command, so the source, destination and placement versions are checked again. If the response is interrupted, **Retry paste** checks the same attempt. An acknowledged cut clears the selection. A copy stays available for another deliberate paste. Closing or refreshing the tab clears the board clipboard.
