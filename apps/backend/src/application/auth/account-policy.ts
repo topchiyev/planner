@@ -6,6 +6,7 @@ import { CleanCommandRejection } from '../command-gate/gate.js';
 import { accounts, getLocalAccount, type AccountRecord } from './accounts.js';
 import { getFactor, hasPasswordOnlyAuth } from './mfa-account.js';
 import { normalizeIdentifier } from './credentials.js';
+import { isPasswordVerifier } from './password.js';
 
 export const accountErrors = {
   session: [401, 'UNAUTHENTICATED', 'Sign in to continue.'],
@@ -85,15 +86,20 @@ export function usableAdmin(account: AccountRecord) {
   return account.role === 'admin' && !!local && (hasPasswordOnlyAuth(account) || !!getFactor(account));
 }
 
+// The recovery invariant must not depend on a potentially untried imported verifier.
+export function nativeRecoveryAdmin(account: AccountRecord) {
+  return isPasswordVerifier(account.localAuth?.passwordVerifier) && usableAdmin(account);
+}
+
 export async function protectLastAdmin(database: Db, account: AccountRecord, change: AccountApprovalAction) {
   const removesAccess = change.action === 'recovery' || (change.action === 'availability' && change.disabled)
     || (change.action === 'role' && change.role !== 'admin');
-  if (!removesAccess || !usableAdmin(account)) return;
+  if (!removesAccess || !nativeRecoveryAdmin(account)) return;
   const alternatives = accounts(database).find({
     generationId: account.generationId, id: { $ne: account.id }, role: 'admin', disabledAt: { $type: 'null' },
   });
   for await (const other of alternatives) {
-    if (usableAdmin(other) && other._id === workspaceKey(other.generationId, other.id)) return;
+    if (nativeRecoveryAdmin(other) && other._id === workspaceKey(other.generationId, other.id)) return;
   }
   throw new AccountActionError('lastAdmin');
 }

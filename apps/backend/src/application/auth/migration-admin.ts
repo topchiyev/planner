@@ -16,7 +16,7 @@ import { MigrationError } from '../migration/manifest.js';
 import type { ImportMap } from '../migration/staged-records.js';
 import { accounts, defaultPreferences, getLocalAccount, type AccountRecord } from './accounts.js';
 import { recoveryLifetimeMs } from './account-grant.js';
-import { AccountActionError, accountEpoch, accountIdentity, accountLookup, checkAccountIdentity, nextAccountRevision, usableAdmin } from './account-policy.js';
+import { AccountActionError, accountEpoch, accountIdentity, accountLookup, checkAccountIdentity, nativeRecoveryAdmin, nextAccountRevision } from './account-policy.js';
 import { newToken, tokenDigest } from './credentials.js';
 import { getFactor, mfaAccounts } from './mfa-account.js';
 import { issueStagedMfaTicket } from './mfa-management.js';
@@ -243,7 +243,7 @@ export async function readMigrationAdminActivationProof(db: Db, run: ImportRun) 
   const grant = await readMigrationAdminGrant(db, run.installationId, binding);
   if (!grant || grant.revokedAt !== null || !grant.consumedAt || grant.claim) return null;
   const account = await mfaAccounts(db).findOne(accountLookup(binding.generationId, binding.userId));
-  if (!account || !usableAdmin(account) || account.localAuth?.factorAudit || account.accountChange) return null;
+  if (!account || !nativeRecoveryAdmin(account) || account.localAuth?.factorAudit || account.accountChange) return null;
   const accountRevision = binding.accountRevision + (binding.requiresMfa ? 2 : 1);
   const credentialsVersion = binding.credentialsVersion + (binding.requiresMfa ? 2 : 1);
   if (account.revision !== accountRevision || accountEpoch(account) !== credentialsVersion) return null;

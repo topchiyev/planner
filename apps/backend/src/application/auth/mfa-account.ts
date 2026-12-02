@@ -13,6 +13,7 @@ import { tokenDigest } from './credentials.js';
 import { matchTotpCounter } from './mfa-crypto.js';
 import { hasConsumedStagedProof, isFactorState, type FactorState } from './mfa-records.js';
 import { readMigrationAdminBinding, readMigrationAdminGrant } from './migration-admin-grant.js';
+import { isPasswordVerifier } from './password.js';
 
 type MfaAction = 'enabled' | 'disabled' | 'recovery-codes-renewed';
 
@@ -212,7 +213,8 @@ export async function readStagedMfaEnrollment(database: Db, installationId: stri
     'localAuth.credentialsVersion': scope.credentialsVersion, 'localAuth.mfa': 'enrollment-required',
     'localAuth.factor': { $exists: false },
   });
-  return account?.role === 'admin' && canChangeFactor(account, true) && getLocalAccount(account) ? { scope, account } : null;
+  return account?.role === 'admin' && isPasswordVerifier(account.localAuth?.passwordVerifier)
+    && canChangeFactor(account, true) && getLocalAccount(account) ? { scope, account } : null;
 }
 
 // During native startup no ordinary operations are admitted while protected effects are replayed.
@@ -229,7 +231,8 @@ export async function recoverFactorChanges(database: Db, installationId: string)
   if (stage) {
     const audit = account.localAuth?.factorAudit;
     const factor = getFactor(account);
-    if (account.id !== stage.userId || account.role !== 'admin' || !factor || audit?.action !== 'enabled'
+    if (account.id !== stage.userId || account.role !== 'admin' || !isPasswordVerifier(account.localAuth?.passwordVerifier)
+        || !factor || audit?.action !== 'enabled'
         || audit.revision !== stage.accountRevision + 1 || audit.credentialsVersion !== stage.credentialsVersion + 1
         || !isStoredDate(audit.time) || !await hasStagedRecovery(database, installationId, stage, audit.time)
         || !await hasConsumedStagedProof(database, { installationId, generationId, userId: stage.userId,

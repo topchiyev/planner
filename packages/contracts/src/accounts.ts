@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accountEmailSchema, accountNameSchema, inactivitySchema, opaqueTokenSchema, passwordSchema, siteRoleSchema } from './auth.js';
+import { accountEmailSchema, accountNameSchema, existingPasswordSchema, inactivitySchema, opaqueTokenSchema, passwordSchema, siteRoleSchema } from './auth.js';
 import { publicIdSchema, revisionSchema, utcInstantSchema } from './storage.js';
 
 const handlePattern = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]*$/u;
@@ -33,7 +33,7 @@ const profileFields = z.strictObject({
 export const accountProfileSchema = profileFields.extend({ id: publicIdSchema, revision: revisionSchema });
 export const profileUpdateSchema = profileFields.partial().extend({
   revision: revisionSchema,
-  currentPassword: passwordSchema.optional(),
+  currentPassword: existingPasswordSchema.optional(),
 }).refine(({ revision: _revision, currentPassword: _password, ...fields }) => Object.keys(fields).length > 0);
 
 export const accountPreferencesSchema = z.strictObject({ revision: revisionSchema, preferences: preferencesSchema });
@@ -41,7 +41,7 @@ export const preferencesUpdateSchema = z.strictObject({
   revision: revisionSchema,
   preferences: preferencesSchema.partial().refine((value) => Object.keys(value).length > 0),
 });
-export const passwordChangeSchema = z.strictObject({ currentPassword: passwordSchema, password: passwordSchema });
+export const passwordChangeSchema = z.strictObject({ currentPassword: existingPasswordSchema, password: passwordSchema });
 export const accountRecoveryInputSchema = z.strictObject({ grant: opaqueTokenSchema, password: passwordSchema });
 export const accountRecoveryOutputSchema = z.union([
   z.strictObject({ status: z.enum(['confirmed', 'enrollment-required', 'staged-confirmed']) }),

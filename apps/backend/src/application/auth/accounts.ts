@@ -2,7 +2,7 @@ import { accountNameSchema, inactivitySchema, siteRoleSchema, type AccountPrefer
 import { publicIdSchema } from '@planner/contracts/storage';
 import type { Db } from 'mongodb';
 import type { AccountChange } from './account-credentials.js';
-import { isPasswordVerifier, type PasswordVerifier } from './password.js';
+import { isPasswordVerifier, isPlankaPasswordVerifier, type PasswordVerifier, type PlankaPasswordVerifier } from './password.js';
 
 export const inactivityMs = {
   never: Infinity, '2m': 120_000, '5m': 300_000, '10m': 600_000, '30m': 1_800_000, '12h': 43_200_000,
@@ -28,7 +28,7 @@ export interface AccountRecord {
   preferences: AccountPreferences;
   accountChange?: AccountChange;
   localAuth?: {
-    passwordVerifier: PasswordVerifier | null;
+    passwordVerifier: PasswordVerifier | PlankaPasswordVerifier | null;
     credentialsVersion: number;
     mfa: 'none' | 'enrollment-required' | 'totp';
   };
@@ -52,7 +52,8 @@ export function getLocalAccount(account: AccountRecord | null) {
   const role = siteRoleSchema.safeParse(account.role);
   const name = accountNameSchema.safeParse(account.name);
   const inactivity = inactivitySchema.safeParse(account.preferences?.autoLogout ?? defaultPreferences.autoLogout);
-  if (!auth || !isPasswordVerifier(auth.passwordVerifier) || !Number.isSafeInteger(auth.credentialsVersion)
+  if (!auth || (!isPasswordVerifier(auth.passwordVerifier) && !isPlankaPasswordVerifier(auth.passwordVerifier))
+      || !Number.isSafeInteger(auth.credentialsVersion)
       || auth.credentialsVersion < 1 || !role.success || !name.success || !inactivity.success) return null;
   return {
     actor: { id: account.id, name: name.data, role: role.data },

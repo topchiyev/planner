@@ -6,6 +6,8 @@ export const passwordSchema = z.string().max(256).refine((value) => {
   const size = [...value].length;
   return size >= 12 && size <= 128 && !/\p{Surrogate}/u.test(value);
 });
+// Existing credentials may predate the policy for new Planner passwords.
+export const existingPasswordSchema = z.string().max(256);
 export const accountNameSchema = z.string().trim().min(1).max(120);
 export const accountEmailSchema = z.string().trim().max(254).pipe(z.email());
 export const siteRoleSchema = z.enum(['admin', 'projectOwner', 'boardUser']);
@@ -19,7 +21,7 @@ export const firstAdminInputSchema = z.strictObject({
 });
 export const loginInputSchema = z.strictObject({
   identifier: z.string().max(254),
-  password: z.string().max(256),
+  password: existingPasswordSchema,
   requireMfaChallenge: z.literal(true).optional(),
 });
 export const sessionActorSchema = z.strictObject({

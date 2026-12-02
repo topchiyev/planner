@@ -5,7 +5,7 @@ import { BSON, type Db } from 'mongodb';
 import { z } from 'zod';
 import { readInstallation, requireCurrentSchema, type InstallationDocument } from '../../storage/schema.js';
 import { workspaceKey } from '../../storage/identity.js';
-import { usableAdmin } from '../auth/account-policy.js';
+import { nativeRecoveryAdmin } from '../auth/account-policy.js';
 import { getFactor, mfaAccounts } from '../auth/mfa-account.js';
 import { readMigrationAdminActivationProof } from '../auth/migration-admin.js';
 import type { Owner } from '../backup/archive.js';
@@ -141,7 +141,7 @@ export async function activateVerifiedMigration(db: Db, lease: WriterLease, inst
     const admin = await mfaAccounts(db).findOne({ _id: workspaceKey(generationId, userId), id: userId, generationId,
       disabledAt: { $type: 'null' }, revision, 'localAuth.credentialsVersion': credentialsVersion, 'localAuth.factor.id': factorId,
       'localAuth.factorAudit': { $exists: false }, accountChange: { $exists: false } });
-    if (!admin || !usableAdmin(admin) || !getFactor(admin)) throw activationFailure();
+    if (!admin || !nativeRecoveryAdmin(admin) || !getFactor(admin)) throw activationFailure();
   }
   if (run.activation) matchBinding(run.activation, binding);
   else {

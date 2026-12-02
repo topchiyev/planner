@@ -189,7 +189,11 @@ test('only the exact recovered staged administrator can enroll and completion le
       assert.equal(await manage.begin({ enrollmentId: ticket }), null);
       await grants.replaceOne(grantId, recovered);
       const accountId = { _id: workspaceKey(generationId, userId) };
-      await users.updateOne(accountId, { $set: { revision: 4 } });
+      await users.updateOne(accountId, { $set: { 'localAuth.passwordVerifier': {
+        version: 'planka-bcrypt-v1', hash: '$2b$10$abcdefghijklmnopqrstuu44plMRnsFGU75mYWUDNbruCJFlNo1NK',
+      } } });
+      assert.equal(await readStagedMfaEnrollment(db, installationId, now()), null);
+      await users.updateOne(accountId, { $set: { revision: 4, 'localAuth.passwordVerifier': verifier } });
       assert.equal(await manage.begin({ enrollmentId: ticket }), null);
       await users.updateOne(accountId, { $set: { revision: 3 } });
       const enrollment = await manage.begin({ enrollmentId: ticket });

@@ -6,7 +6,7 @@ import { BSON, type Db, type Document } from 'mongodb';
 import { migrateStorageSchema, verifyStorageSchema } from '../../storage/schema.js';
 import type { WriterLease } from '../command-gate/writer-lease.js';
 import { accounts } from '../auth/accounts.js';
-import { usableAdmin } from '../auth/account-policy.js';
+import { nativeRecoveryAdmin } from '../auth/account-policy.js';
 import { durable } from '../command-journal/records.js';
 import { assertMigrationJournalSafe } from '../migration/cutover.js';
 import type { BlobIdentity } from '../../storage/blobs/private-store.js';
@@ -127,7 +127,7 @@ async function verifyStaged(db: Db, media: RestoreMedia, marker: Restoration, ex
   for (const name of collections) actual.push(await digestRawRows(db, name));
   let hasAdministrator = false;
   for await (const user of accounts(db).find({ generationId: marker.generationId, role: 'admin', disabledAt: { $type: 'null' } })) {
-    if (usableAdmin(user)) { hasAdministrator = true; break; }
+    if (nativeRecoveryAdmin(user)) { hasAdministrator = true; break; }
   }
   if (!hasAdministrator) throw new BackupError('The restored generation has no usable administrator.');
   const inventory = await mediaInventory(db, marker.generationId);

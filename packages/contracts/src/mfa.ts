@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { opaqueTokenSchema, passwordSchema, sessionSchema } from './auth.js';
+import { existingPasswordSchema, opaqueTokenSchema, sessionSchema } from './auth.js';
 import { publicIdSchema, utcInstantSchema } from './storage.js';
 
 export const totpCodeSchema = z.string().regex(/^[0-9]{6}$/u);
@@ -24,7 +24,7 @@ export const verifyMfaInputSchema = z.union([
   z.strictObject({ ...challengeFields, ...factorFields[0] }),
   z.strictObject({ ...challengeFields, ...factorFields[1] }),
 ]);
-const reauthenticationFields = { password: passwordSchema };
+const reauthenticationFields = { password: existingPasswordSchema };
 export const reauthenticateMfaInputSchema = z.union([
   z.strictObject({ ...reauthenticationFields, ...factorFields[0] }),
   z.strictObject({ ...reauthenticationFields, ...factorFields[1] }),
