@@ -77,9 +77,10 @@ export function createAccountDirectory(
       return run(actorId, key, 'account.profile', {
         normalize: () => ({ revision, ...changes }),
         async authorize({ generationId }) {
-          const { account } = await current(token, actorId, generationId);
+          const { account, stored } = await current(token, actorId, generationId);
           if (('email' in changes || 'username' in changes)
-              && (!currentPassword || !await hasher.verify(currentPassword, account.auth.passwordVerifier))) {
+              && (!currentPassword || !await hasher.verify(currentPassword, account.auth.passwordVerifier,
+                { accountId: stored.id, generationId: stored.generationId }))) {
             throw new AccountActionError('password');
           }
         },

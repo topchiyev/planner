@@ -355,7 +355,8 @@ export function createAccountCredentials(
     changePassword(token: string, actorId: string, input: PasswordChange) {
       return gate.runCommand(async () => {
         const { stored, account, time } = await current(token, actorId);
-        if (!await hasher.verify(input.currentPassword, account.auth.passwordVerifier)) throw new AccountActionError('password');
+        if (!await hasher.verify(input.currentPassword, account.auth.passwordVerifier,
+          { accountId: stored.id, generationId: stored.generationId })) throw new AccountActionError('password');
         const passwordVerifier = await hasher.encode(input.password);
         await commit(stored, { id: newPublicId(), actorId, kind: 'password-changed', origin: 'web', appliedAt: time },
           { localAuth: nextAuth(stored, passwordVerifier) });

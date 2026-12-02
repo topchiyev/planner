@@ -13,6 +13,7 @@ import { getFactor, readStagedMfaEnrollment, recoverFactorChanges } from '../../
 import { factorStepMs } from '../../apps/backend/dist/application/auth/mfa-crypto.js';
 import { beginPasswordMfa, verifyPasswordMfa } from '../../apps/backend/dist/application/auth/mfa-login.js';
 import { createMfaManagement, issueStagedMfaTicket } from '../../apps/backend/dist/application/auth/mfa-management.js';
+import { sealPlankaPasswordVerifier } from '../../apps/backend/dist/application/auth/password.js';
 import { createBrowserSessions } from '../../apps/backend/dist/application/auth/sessions.js';
 import { workspaceKey } from '../../apps/backend/dist/storage/identity.js';
 import { migrateStorageSchema, readInstallation } from '../../apps/backend/dist/storage/schema.js';
@@ -189,9 +190,9 @@ test('only the exact recovered staged administrator can enroll and completion le
       assert.equal(await manage.begin({ enrollmentId: ticket }), null);
       await grants.replaceOne(grantId, recovered);
       const accountId = { _id: workspaceKey(generationId, userId) };
-      await users.updateOne(accountId, { $set: { 'localAuth.passwordVerifier': {
-        version: 'planka-bcrypt-v1', hash: '$2b$10$abcdefghijklmnopqrstuu44plMRnsFGU75mYWUDNbruCJFlNo1NK',
-      } } });
+      const sealed = sealPlankaPasswordVerifier(fixture.key, { accountId: userId, generationId },
+        '$2b$10$abcdefghijklmnopqrstuu44plMRnsFGU75mYWUDNbruCJFlNo1NK');
+      await users.updateOne(accountId, { $set: { 'localAuth.passwordVerifier': sealed } });
       assert.equal(await readStagedMfaEnrollment(db, installationId, now()), null);
       await users.updateOne(accountId, { $set: { revision: 4, 'localAuth.passwordVerifier': verifier } });
       assert.equal(await manage.begin({ enrollmentId: ticket }), null);

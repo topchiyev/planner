@@ -46,7 +46,7 @@ export function createNativeBrowserAuth(
   config: NativeInstallationConfig, gate: CommandGate, mfaKey: KeyObject,
   streams?: Pick<BoardEventStreams, 'revalidateActor' | 'disconnectToken'>,
 ): BrowserAuth & { accountManagement: NativeAccountManagement; mfa: NativeMfa } {
-  const hasher = createPasswordHasher();
+  const hasher = createPasswordHasher(mfaKey);
   const allowFactorOwner = createLoginRateLimit();
   async function withDatabase<T>(operation: (database: Db) => Promise<T>) {
     const client = await connectConfiguredNativeMongo(config);

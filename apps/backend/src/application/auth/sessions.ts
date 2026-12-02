@@ -137,7 +137,8 @@ export function createBrowserSessions(
         return { generationId, account };
       });
 
-      const validPassword = await hasher.verify(input.password, candidate?.account.auth.passwordVerifier);
+      const validPassword = await hasher.verify(input.password, candidate?.account.auth.passwordVerifier,
+        candidate ? { accountId: candidate.account.actor.id, generationId: candidate.generationId } : undefined);
       if (!validPassword || !candidate) return { status: 'invalid' };
       return gate.runCommand(async () => {
         const generationId = await activeGeneration();

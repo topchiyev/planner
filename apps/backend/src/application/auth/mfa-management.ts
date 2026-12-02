@@ -67,7 +67,8 @@ export function createMfaManagement(
   async function updateFactor(token: string, input: ReauthenticateMfaInput, action: 'recovery-codes-renewed' | 'disabled') {
     const candidate = await gate.readSnapshot(() => currentSession(token, now()));
     if (!candidate || !getFactor(candidate.stored)) return null;
-    if (!await hasher.verify(input.password, candidate.account.auth.passwordVerifier)) return null;
+    if (!await hasher.verify(input.password, candidate.account.auth.passwordVerifier,
+      { accountId: candidate.stored.id, generationId: candidate.generationId })) return null;
     return gate.runCommand(async () => {
       const time = now();
       const session = await currentSession(token, time);

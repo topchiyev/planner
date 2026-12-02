@@ -15,7 +15,7 @@ import { inspectBackup, stageRestore, activateRestore } from '../../apps/backend
 import { enableRestoredMigrationWrites } from '../../apps/backend/dist/native/migration-state.js';
 import { openRestoreMedia } from '../../apps/backend/dist/application/backup/restore-media.js';
 import { createTotpSecret } from '../../apps/backend/dist/application/auth/mfa-crypto.js';
-import { createPasswordHasher } from '../../apps/backend/dist/application/auth/password.js';
+import { createPasswordHasher, isPlankaPasswordVerifier, sealPlankaPasswordVerifier } from '../../apps/backend/dist/application/auth/password.js';
 import { readSessionCookie } from '../../apps/backend/dist/application/auth/credentials.js';
 import { createBrowserSessions } from '../../apps/backend/dist/application/auth/sessions.js';
 import { CommandJournal } from '../../apps/backend/dist/application/command-journal/journal.js';
@@ -127,9 +127,12 @@ test('captures matched BSON and all-generation pinned media, then replays durabl
       const legacyPassword = 'old-short';
       const legacyKey = { _id: workspaceKey(f.generationId, ids.viewer) };
       const { email: legacyEmail } = await f.db.collection('users').findOne(legacyKey);
-      await f.db.collection('users').updateOne(legacyKey, { $set: { 'localAuth.passwordVerifier': {
-        version: 'planka-bcrypt-v1', hash: await hash(legacyPassword, 10),
-      }, 'localAuth.credentialsVersion': 2 } });
+      const legacyHash = await hash(legacyPassword, 10);
+      const sealed = sealPlankaPasswordVerifier(createSecretKey(source.key),
+        { accountId: ids.viewer, generationId: f.generationId }, legacyHash);
+      await f.db.collection('users').updateOne(legacyKey, { $set: {
+        'localAuth.passwordVerifier': sealed, 'localAuth.credentialsVersion': 2,
+      } });
       const slow = Promise.withResolvers();
       const copying = Promise.withResolvers();
       const capture = source.backup({ ...store, async openBlob(identity) {
@@ -235,7 +238,12 @@ test('captures matched BSON and all-generation pinned media, then replays durabl
           const gate = new CommandGate(writer());
           try {
             await gate.recover(() => {});
-            const sessions = createBrowserSessions(db, f.installationId, gate, createPasswordHasher());
+            const key = createSecretKey(backup.key);
+            const sessions = createBrowserSessions(db, f.installationId, gate, createPasswordHasher(key), undefined, key);
+            const restored = (await db.collection('users').findOne(legacyKey)).localAuth.passwordVerifier;
+            assert.equal(isPlankaPasswordVerifier(restored), true);
+            assert.deepEqual(restored, sealed);
+            assert.equal(JSON.stringify(restored).includes(legacyHash), false);
             assert.equal(await sessions.read(readSessionCookie(source.cookie)), null);
             const login = await sessions.login({ identifier: 'admin@planner.invalid', password });
             assert.equal(login.status, 'authenticated');

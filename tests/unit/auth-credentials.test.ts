@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createDecipheriv, createSecretKey, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { loginInputSchema, passwordSchema } from '../../packages/contracts/src/auth.ts';
 import { passwordChangeSchema, profileUpdateSchema } from '../../packages/contracts/src/accounts.ts';
@@ -7,7 +8,7 @@ import {
   createLoginRateLimit, csrfToken, hasValidCsrf, newToken, normalizeIdentifier, readSessionCookie, sessionCookie, tokenDigest,
 } from '../../apps/backend/src/application/auth/credentials.ts';
 import {
-  createPasswordHasher, HashCapacityError, isPasswordVerifier, isPlankaPasswordVerifier,
+  createPasswordHasher, HashCapacityError, isPasswordVerifier, isPlankaBcryptHash, isPlankaPasswordVerifier, sealPlankaPasswordVerifier,
 } from '../../apps/backend/src/application/auth/password.ts';
 
 test('password verification uses fresh salted scrypt and admits at most two derivations', async () => {
@@ -28,40 +29,86 @@ test('password verification uses fresh salted scrypt and admits at most two deri
   assert.deepEqual(await Promise.all([hasher.verify(password, undefined), hasher.verify('short', a)]), [false, false]);
 });
 
-test('legacy verification accepts only canonical PLANKA 2.3.1 hashes and shares bounded hash capacity', async () => {
-  // Fixed synthetic vectors generated independently with bcrypt 6.0.0 and a fixed test salt.
-  const legacy = { version: 'planka-bcrypt-v1', hash: '$2b$10$abcdefghijklmnopqrstuu44plMRnsFGU75mYWUDNbruCJFlNo1NK' };
+// Fixed synthetic vectors generated independently with bcrypt 6.0.0 and a fixed test salt.
+const bcryptHash = '$2b$10$abcdefghijklmnopqrstuu44plMRnsFGU75mYWUDNbruCJFlNo1NK';
+const scope = { accountId: 'exact-account', generationId: 'exact-generation' };
+const legacyKey = createSecretKey(randomBytes(32));
+
+const flipHex = (hex: string) => (hex[0] === '0' ? '1' : '0') + hex.slice(1);
+
+test('only canonical PLANKA 2.3.1 hashes can be sealed, and storage accepts only the envelope', () => {
+  assert.equal(isPlankaBcryptHash(bcryptHash), true);
+  for (const invalid of [
+    bcryptHash.replace('$2b$', '$2a$'), bcryptHash.replace('$2b$', '$2y$'),
+    bcryptHash.replace('$10$', '$04$'), bcryptHash.replace('$10$', '$31$'),
+    bcryptHash.replace('uu', 'uv'), bcryptHash.slice(0, -1) + '/', bcryptHash + '\n', bcryptHash.slice(1),
+  ]) {
+    assert.equal(isPlankaBcryptHash(invalid), false);
+    assert.throws(() => sealPlankaPasswordVerifier(legacyKey, scope, invalid), { message: 'Unsupported PLANKA password verifier.' });
+  }
+  assert.equal(isPlankaBcryptHash(null), false);
+  const legacy = sealPlankaPasswordVerifier(legacyKey, scope, bcryptHash);
   assert.equal(isPlankaPasswordVerifier(legacy), true);
   assert.equal(isPasswordVerifier(legacy), false);
-  const malformed = [
-    legacy.hash.replace('$2b$', '$2a$'), legacy.hash.replace('$2b$', '$2y$'),
-    legacy.hash.replace('$10$', '$04$'), legacy.hash.replace('$10$', '$31$'),
-    legacy.hash.replace('uu', 'uv'), legacy.hash.slice(0, -1) + '/', legacy.hash + '\n',
-    legacy.hash.slice(1),
-  ].map((hash) => ({ ...legacy, hash }));
-  for (const value of [...malformed, legacy.hash, { ...legacy, version: 'unknown' }, null]) {
-    assert.equal(isPlankaPasswordVerifier(value), false);
-  }
+  assert.equal(JSON.stringify(legacy).includes(bcryptHash), false);
+  assert.notEqual(legacy.data, Buffer.from(bcryptHash).toString('hex'));
+  const sameHash = sealPlankaPasswordVerifier(legacyKey, scope, bcryptHash);
+  assert.notEqual(legacy.iv, sameHash.iv);
+  assert.notEqual(legacy.data, sameHash.data);
+  for (const value of [
+    { version: 'planka-bcrypt-v1', hash: bcryptHash }, { ...legacy, hash: bcryptHash }, bcryptHash, null,
+    { ...legacy, version: 'unknown' }, { ...legacy, iv: '00' }, { ...legacy, data: legacy.data.slice(1) },
+    { ...legacy, tag: legacy.tag + '\n' },
+  ]) assert.equal(isPlankaPasswordVerifier(value), false);
+  const usingRawKey = createDecipheriv('aes-256-gcm', legacyKey, Buffer.from(legacy.iv, 'hex'));
+  usingRawKey.setAAD(Buffer.from(JSON.stringify([legacy.version, scope.accountId, scope.generationId])));
+  usingRawKey.setAuthTag(Buffer.from(legacy.tag, 'hex'));
+  usingRawKey.update(Buffer.from(legacy.data, 'hex'));
+  assert.throws(() => usingRawKey.final());
+});
 
-  const hasher = createPasswordHasher();
-  const right = hasher.verify('été🔑', legacy);
-  const wrong = hasher.verify('e\u0301té🔑', legacy);
+test('sealed legacy verification binds the exact account and generation and shares bounded hash capacity', async () => {
+  const legacy = sealPlankaPasswordVerifier(legacyKey, scope, bcryptHash);
+  const hasher = createPasswordHasher(legacyKey);
+  const verify = (password: string) => hasher.verify(password, legacy, scope);
+  const right = verify('été🔑');
+  const wrong = verify('e\u0301té🔑');
   await assert.rejects(hasher.verify('été🔑', undefined), HashCapacityError);
   assert.deepEqual(await Promise.all([right, wrong]), [true, false]);
-  assert.deepEqual(await Promise.all([hasher.verify('été🔑', malformed[3]), hasher.verify('x'.repeat(257), legacy)]), [false, false]);
+  assert.equal(await verify('x'.repeat(257)), false);
+
+  const wrongAccount = hasher.verify('été🔑', legacy, { ...scope, accountId: 'Exact-account' });
+  const wrongGeneration = hasher.verify('été🔑', legacy, { ...scope, generationId: 'Exact-generation' });
+  await assert.rejects(verify('été🔑'), HashCapacityError);
+  assert.deepEqual(await Promise.all([wrongAccount, wrongGeneration]), [false, false]);
+  for (const field of ['iv', 'data', 'tag'] as const) {
+    const tampered = { ...legacy, [field]: flipHex(legacy[field]) };
+    assert.equal(isPlankaPasswordVerifier(tampered), true);
+    assert.equal(await hasher.verify('été🔑', tampered, scope), false);
+  }
+  assert.deepEqual(await Promise.all([
+    hasher.verify('été🔑', legacy),
+    hasher.verify('été🔑', { version: 'planka-bcrypt-v1', hash: bcryptHash }, scope),
+  ]), [false, false]);
+  assert.equal(await createPasswordHasher(createSecretKey(randomBytes(32))).verify('été🔑', legacy, scope), false);
+  const unkeyed = createPasswordHasher();
+  const missingKey = unkeyed.verify('été🔑', legacy, scope);
+  const missingEnvelope = unkeyed.verify('été🔑', null);
+  await assert.rejects(unkeyed.verify('été🔑', legacy, scope), HashCapacityError);
+  assert.deepEqual(await Promise.all([missingKey, missingEnvelope]), [false, false]);
 });
 
 test('legacy comparison preserves bcrypt UTF-8 bytes, including truncation and Node replacement encoding', async () => {
-  const hasher = createPasswordHasher();
-  const tagged = (hash: string) => ({ version: 'planka-bcrypt-v1', hash });
-  const truncating = tagged('$2b$10$abcdefghijklmnopqrstuu7s9fRblVdiqC1B2Evk3IkhrNfGLMF3q');
+  const hasher = createPasswordHasher(legacyKey);
+  const verify = (password: string, hash: string) => hasher.verify(password, sealPlankaPasswordVerifier(legacyKey, scope, hash), scope);
+  const truncatingHash = '$2b$10$abcdefghijklmnopqrstuu7s9fRblVdiqC1B2Evk3IkhrNfGLMF3q';
   const prefix = 'a'.repeat(71);
   assert.deepEqual(await Promise.all([
-    hasher.verify(prefix + '🦄different suffix', truncating),
-    hasher.verify(prefix + 'ésuffix', truncating),
+    verify(prefix + '🦄different suffix', truncatingHash),
+    verify(prefix + 'ésuffix', truncatingHash),
   ]), [true, false]);
-  assert.equal(await hasher.verify('ab\0cd', tagged('$2b$10$abcdefghijklmnopqrstuulXMckEUFqZkjiE7/HJG7bnkx5jOHVlW')), true);
-  assert.equal(await hasher.verify('a\ud800b', tagged('$2b$10$abcdefghijklmnopqrstuu55aE0tg3S3tGO99sD6kQcai7He3NGxG')), true);
+  assert.equal(await verify('ab\0cd', '$2b$10$abcdefghijklmnopqrstuulXMckEUFqZkjiE7/HJG7bnkx5jOHVlW'), true);
+  assert.equal(await verify('a\ud800b', '$2b$10$abcdefghijklmnopqrstuu55aE0tg3S3tGO99sD6kQcai7He3NGxG'), true);
 });
 
 test('existing-password inputs are bounded separately from the unchanged new-password policy', () => {
