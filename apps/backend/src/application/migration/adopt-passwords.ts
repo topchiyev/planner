@@ -1,9 +1,10 @@
+import type { KeyObject } from 'node:crypto';
 import type { Db } from 'mongodb';
 import { legacyPublicId, workspaceKey } from '../../storage/identity.js';
 import { readInstallation, requireCurrentSchema } from '../../storage/schema.js';
 import { accountIdentity, nativeRecoveryAdmin } from '../auth/account-policy.js';
 import { accounts } from '../auth/accounts.js';
-import { isPlankaPasswordVerifier, type PlankaPasswordVerifier } from '../auth/password.js';
+import { isPlankaBcryptHash, sealPlankaPasswordVerifier, type PlankaPasswordVerifier } from '../auth/password.js';
 import type { WriterLease } from '../command-gate/writer-lease.js';
 import { commands, durable } from '../command-journal/records.js';
 import type { ImportRun } from './checkpoint.js';
@@ -30,7 +31,7 @@ export async function assertPlankaPasswordTarget(db: Db, run: ImportRun, expecte
 }
 
 export async function adoptPlankaPasswords(db: Db, writer: WriterLease, run: ImportRun, expectedGeneration: string,
-  source: PlankaCredentialRow[], apply: boolean) {
+  source: PlankaCredentialRow[], apply: boolean, installationKey: KeyObject) {
   writer.assertHeld();
   const generationId = await assertPlankaPasswordTarget(db, run, expectedGeneration);
   const map = db.collection<ImportMap>('importIds');
@@ -77,8 +78,8 @@ export async function adoptPlankaPasswords(db: Db, writer: WriterLease, run: Imp
       result.pendingApproval++;
       continue;
     }
-    const verifier = { version: 'planka-bcrypt-v1' as const, hash: row.bcrypt };
-    if (!isPlankaPasswordVerifier(verifier)) { result.noSupportedPassword++; continue; }
+    if (!isPlankaBcryptHash(row.bcrypt)) { result.noSupportedPassword++; continue; }
+    const verifier = sealPlankaPasswordVerifier(installationKey, { generationId, accountId: id }, row.bcrypt);
     changes.push({ id, revision: user.revision, identity, role: row.role, requiresMfa: row.requiresMfa, verifier });
   }
 

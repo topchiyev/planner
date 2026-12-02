@@ -24,13 +24,14 @@ export interface FixtureMongo {
   pid: number;
 }
 
-function startMongod(directory: string, socketPath: string) {
+function startMongod(directory: string, socketPath: string, logAllSlowOperations: boolean) {
   const child = spawn('mongod', [
     '--dbpath', join(directory, 'db'),
     '--bind_ip', socketPath, '--port', '0', '--nounixsocket', '--auth',
     '--setParameter', 'diagnosticDataCollectionEnabled=false',
     '--wiredTigerCacheSizeGB', '0.25',
     '--logpath', join(directory, 'mongod.log'),
+    ...(logAllSlowOperations ? ['--slowms', '0', '--slowOpSampleRate', '1'] : []),
   ], { cwd: directory, stdio: 'ignore', env: { PATH: process.env.PATH, LC_ALL: 'C' } });
 
   // The close event reaps the owned process, including when its executable cannot start.
@@ -69,7 +70,8 @@ function newAccount(role: string) {
   };
 }
 
-export async function withFixtureMongo<T>(run: (fixture: FixtureMongo) => Promise<T>): Promise<T> {
+export async function withFixtureMongo<T>(run: (fixture: FixtureMongo) => Promise<T>,
+  { logAllSlowOperations = false } = {}): Promise<T> {
   assertOwnedMongoEnvironment(process.env);
   const { MongoClient } = await import('mongodb');
   const directory = await mkdtemp(mongoFixtureDirectoryPrefix);
@@ -85,7 +87,7 @@ export async function withFixtureMongo<T>(run: (fixture: FixtureMongo) => Promis
     try {
       await chmod(directory, 0o700);
       await mkdir(join(directory, 'db'), { mode: 0o700 });
-      server = startMongod(directory, socketPath);
+      server = startMongod(directory, socketPath, logAllSlowOperations);
       await waitForSocket(server, socketPath);
       anonymous = new MongoClient(uri, driverTimeouts);
       // Before any users exist, MongoDB permits creation of one admin through this local socket.

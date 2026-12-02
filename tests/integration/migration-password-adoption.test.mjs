@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createHash, createSecretKey, randomBytes, randomUUID } from 'node:crypto';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { hash } from 'bcryptjs';
 import { adoptPlankaPasswords } from '../../apps/backend/dist/application/migration/adopt-passwords.js';
+import { createPasswordHasher } from '../../apps/backend/dist/application/auth/password.js';
 import { parsePlankaCredentialCopy, readPlankaCredentialCapture } from '../../apps/backend/dist/application/migration/planka-credential-source.js';
 import { acquireWriterDirectory } from '../../apps/backend/dist/application/command-gate/writer-lease.js';
 import { migrationAdminFixture } from '../support/migration-admin-fixture.mjs';
@@ -112,7 +113,8 @@ test('adoption reconciles exact source bindings first, preserves a writable gene
       make('102', 'admin', false, true), make('103'), make('104'), make('105'), make('106', 'admin', false, false, null)];
     const owner = { uid: process.getuid(), gid: process.getgid() };
     const lease = acquireWriterDirectory(join(mongo.directory, 'writer'), owner, owner);
-    const adopt = (source = rows, apply = true, expected = generationId) => adoptPlankaPasswords(db, lease, run, expected, source, apply);
+    const key = createSecretKey(randomBytes(32));
+    const adopt = (source = rows, apply = true, expected = generationId) => adoptPlankaPasswords(db, lease, run, expected, source, apply, key);
     try {
       await assert.rejects(adopt(rows, true, randomUUID()), mismatch);
       await assert.rejects(adopt(rows.slice(1)), mismatch);
@@ -124,22 +126,41 @@ test('adoption reconciles exact source bindings first, preserves a writable gene
       assert.deepEqual(await adopt(rows, false), { runId: run.id, generationId, eligible: 2, adopted: 0,
         alreadyConfigured: 2, disabled: 1, identityChanged: 1, pendingApproval: 1, noSupportedPassword: 1 });
       assert.equal((await users.findOne(second)).localAuth.passwordVerifier, null);
-      assert.equal((await adopt()).adopted, 2);
+      const interrupted = new Error('Synthetic interruption after first durable update.');
+      const crashingDb = { collection(name) {
+        if (name !== 'users') return db.collection(name);
+        return {
+          find: users.find.bind(users), findOne: users.findOne.bind(users),
+          async updateOne(...args) {
+            assert.equal((await users.updateOne(...args)).matchedCount, 1);
+            throw interrupted;
+          },
+        };
+      } };
+      await assert.rejects(adoptPlankaPasswords(crashingDb, lease, run, generationId, rows, true, key), (error) => error === interrupted);
+      const savedFirst = await users.findOne(first);
+      assert.equal(await createPasswordHasher(key).verify('Synthetic old password', savedFirst.localAuth.passwordVerifier,
+        { generationId, accountId: first.id }), true);
+      assert.equal(JSON.stringify(savedFirst).includes(sourceHash), false);
+      const diagnostics = await readFile(join(mongo.directory, 'mongod.log'), 'utf8');
+      assert.equal(diagnostics.includes('Slow query'), true);
+      assert.equal(diagnostics.includes(savedFirst.localAuth.passwordVerifier.version), true);
+      assert.equal(diagnostics.includes(sourceHash), false);
+      assert.equal((await users.findOne(second)).localAuth.passwordVerifier, null);
+      await users.updateOne(first, { $set: { 'localAuth.passwordVerifier': null, 'localAuth.credentialsVersion': 3 } });
+      assert.equal((await adopt()).adopted, 1);
       assert.equal((await adopt()).adopted, 0);
-      assert.equal(await hasher.verify('Synthetic old password', (await users.findOne(first)).localAuth.passwordVerifier), true);
       assert.equal((await users.findOne(second)).localAuth.mfa, 'enrollment-required');
       assert.equal((await users.findOne(second)).requiresMfaEnrollment, true);
       assert.equal((await users.findOne(admin)).localAuth.passwordVerifier.key === native.key, true);
       for (const skipped of [disabled, reset, renamed, approval, passwordless, onlyLocal]) {
         assert.equal((await users.findOne(skipped)).localAuth.passwordVerifier, null);
       }
-      await users.updateOne(first, { $set: { 'localAuth.passwordVerifier': null, 'localAuth.credentialsVersion': 3 } });
-      assert.equal((await adopt()).adopted, 0);
       assert.equal((await users.findOne(first)).localAuth.passwordVerifier, null);
       assert.deepEqual((await installed.findOne({ _id: 'installation' })).migrationActivation, published);
       for (const collection of ['sessions', 'oauthArtifacts', 'trustedDevices', 'commands', 'auditEntries']) {
         assert.equal(await db.collection(collection).countDocuments({ generationId }), 0);
       }
     } finally { lease.release(); }
-  });
+  }, { logAllSlowOperations: true });
 });

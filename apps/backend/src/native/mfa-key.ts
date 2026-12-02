@@ -1,5 +1,6 @@
 import { createHash, createSecretKey, randomBytes, type KeyObject } from 'node:crypto';
 import type { Db } from 'mongodb';
+import { plankaPasswordVerifierVersion } from '../application/auth/password.js';
 import type { WriterLease } from '../application/command-gate/writer-lease.js';
 import { assertChanged, durable } from '../application/command-journal/records.js';
 import { readInstallation, requireCurrentSchema, type InstallationDocument } from '../storage/schema.js';
@@ -59,9 +60,12 @@ export async function ensureNativeMfaKey(
     }
     return;
   }
-  if (await database.collection('users').findOne({ 'localAuth.factor': { $exists: true } }, { projection: { _id: 1 } })
+  if (await database.collection('users').findOne({ $or: [
+    { 'localAuth.factor': { $exists: true } },
+    { 'localAuth.passwordVerifier.version': plankaPasswordVerifierVersion },
+  ] }, { projection: { _id: 1 } })
       || await database.collection('recoveryGrants').findOne({ kind: 'mfa-enrollment', encrypted: { $exists: true } }, { projection: { _id: 1 } })) {
-    throw new NativeMongoError('Stored multifactor enrollment has no installation key binding.');
+    throw new NativeMongoError('Stored encrypted account credentials have no installation key binding.');
   }
   let key = existing;
   if (!key) {

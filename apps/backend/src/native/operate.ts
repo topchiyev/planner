@@ -769,8 +769,9 @@ async function adoptMigrationPasswords(input: z.infer<typeof adoptPasswordsReque
         await application.stop();
         return await withStoppedWriter(async (writer) => {
           await verifyStorageSchema(db, config.installationId);
-          await assertNativeMfaKey(db, config.installationId, readNativeMfaKey(config.installationId, owner.appGroup));
-          return adoptPlankaPasswords(db, writer, saved.run, input.generationId, source, input.apply);
+          const key = readNativeMfaKey(config.installationId, owner.appGroup);
+          await assertNativeMfaKey(db, config.installationId, key);
+          return adoptPlankaPasswords(db, writer, saved.run, input.generationId, source, input.apply, key.key);
         });
       } finally { try { await application.restore(); } finally { await directory.close(); } }
     } finally { await client.close(); }
