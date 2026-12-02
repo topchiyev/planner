@@ -8,6 +8,7 @@ import { registerFrontendShell } from './frontend-shell.js';
 import { registerAccountRoutes } from './native/account-routes.js';
 import { registerBoardEventRoutes } from './native/board-event-routes.js';
 import { registerNativeBrowserAuth, type BrowserAuth } from './native/browser-auth.js';
+import { registerBrowserMount } from './native/browser-mount.js';
 import { registerMediaRoutes, type MediaAccess } from './native/media-routes.js';
 import { registerOAuthConnectionRoutes, registerNativeOAuthRoutes, type NativeOAuthRuntime } from './native/oauth-routes.js';
 import { registerNativeMfaRoutes } from './native/mfa-routes.js';
@@ -17,6 +18,7 @@ import { registerWorkspaceRoutes, type WorkspaceReader } from './native/workspac
 
 type NativeAuthBoundary = NativeHttpBoundary & {
   auth: BrowserAuth;
+  browserPrefix?: string;
   workspace?: WorkspaceReader;
   relationships?: WorkspaceRelationships;
   media?: MediaAccess;
@@ -41,12 +43,13 @@ export function buildApp({ isReady, frontendRoot, native, transportFixture }: Ap
   app.decorateRequest('plannerConnection', null);
   if (transport) registerNativeHttpBoundary(app, transport);
   if (native) {
+    if (native.browserPrefix) registerBrowserMount(app, native.browserPrefix);
     registerNativeBrowserAuth(app, native.auth);
-    if (native.oauth) {
+    if (native.oauth && !native.browserPrefix) {
       registerNativeOAuthRoutes(app, native.oauth);
       closeMcp = registerNativeMcpRoutes(app, native.oauth, native.mcp, native.mcpWrites);
     }
-    if (native.auth) registerOAuthConnectionRoutes(app, native.oauth);
+    registerOAuthConnectionRoutes(app, native.oauth);
     if (native.auth.mfa) registerNativeMfaRoutes(app, native.auth.mfa);
     if (native.auth.accountManagement) registerAccountRoutes(app, native.auth.accountManagement);
     if (native.media) registerMediaRoutes(app, native.media);
@@ -82,6 +85,6 @@ export function buildApp({ isReady, frontendRoot, native, transportFixture }: Ap
     });
   });
 
-  if (frontendRoot) registerFrontendShell(app, frontendRoot, transport !== undefined, native !== undefined);
+  if (frontendRoot) registerFrontendShell(app, frontendRoot, transport !== undefined, native !== undefined, native?.browserPrefix);
   return Object.assign(app, { closeMcp });
 }

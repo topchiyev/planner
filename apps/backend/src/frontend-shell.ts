@@ -10,18 +10,16 @@ const shellRoutes = [
   '/boards/:boardId/cards/:cardId',
 ];
 
-export function registerFrontendShell(app: FastifyInstance, frontendRoot: string, native: boolean, browserAuth: boolean) {
+export function registerFrontendShell(app: FastifyInstance, frontendRoot: string, native: boolean, browserAuth: boolean, browserPrefix = '') {
   app.register(async (frontend) => {
-    const nativeIndex = browserAuth
-      ? (await readFile(join(frontendRoot, 'index.html'), 'utf8')).replace(
-        '</head>', '<meta name="planner-browser-auth" content="required" /></head>',
-      )
-      : undefined;
+    // Vite emits relative chunk dependencies; the initial HTML must use an absolute asset URL
+    // because it is also served for arbitrarily deep workspace links.
+    const index = (await readFile(join(frontendRoot, 'index.html'), 'utf8'))
+      .replace(/\b(src|href)="(?:\.)?\/assets\//gu, `$1="${browserPrefix}/assets/`)
+      .replace('</head>', (browserAuth ? '<meta name="planner-browser-auth" content="required" />' : '')
+        + (browserPrefix ? `<meta name="planner-browser-prefix" content="${browserPrefix}" />` : '') + '</head>');
     function sendShell(reply: FastifyReply) {
-      reply.header('Cache-Control', 'no-store');
-      return nativeIndex === undefined
-        ? reply.sendFile('index.html', frontendRoot, { cacheControl: false })
-        : reply.type('text/html; charset=utf-8').send(nativeIndex);
+      return reply.header('Cache-Control', 'no-store').type('text/html; charset=utf-8').send(index);
     }
     await frontend.register(fastifyStatic, {
       root: join(frontendRoot, 'assets'),

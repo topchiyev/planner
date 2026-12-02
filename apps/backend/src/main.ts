@@ -15,6 +15,7 @@ import { adminRuntimeDirectory, startAdminSocket } from './native/admin-socket.j
 import { startNativeBoardEvents, type NativeBoardEvents } from './native/board-event-runtime.js';
 import { createNativeBackup } from './native/backup-capture.js';
 import { createNativeBrowserAuth } from './native/browser-auth.js';
+import { plannerBrowserPrefix } from './native/browser-mount.js';
 import { startNativeCommandRecovery } from './native/command-recovery.js';
 import { proxyTokenPattern } from './native/http-boundary.js';
 import { createNativeMedia, withNativeMediaDatabase } from './native/media-routes.js';
@@ -73,11 +74,14 @@ try {
     boardEvents = events;
     const auth = createNativeBrowserAuth(config, gate, mfaKey.key, events.streams);
     closeAdmin = await startAdminSocket(adminRuntimeDirectory, readAccess, auth.accountManagement, createNativeBackup(config, gate, mfaKey, mediaStore));
+    const browserPrefix = plannerBrowserPrefix(process.env.PLANNER_BROWSER_PREFIX);
     dependencies = { frontendRoot, native: {
-      origin: config.publicUrl, proxyToken, readAccess, auth,
+      origin: config.publicUrl, proxyToken, readAccess, auth, browserPrefix,
       oauth: createNativeOAuth(config, gate, mfaKey.key, events.mcp.revoked),
-      mcp: createReadMcpSurface(config.publicUrl, events.cursors, true, events.mcp),
-      mcpWrites: { store: mediaStore, decode: mediaDecoder, onCommitted: events.wake, afterCommit: events.streams.revalidateBoards },
+      ...(!browserPrefix && {
+        mcp: createReadMcpSurface(config.publicUrl, events.cursors, true, events.mcp),
+        mcpWrites: { store: mediaStore, decode: mediaDecoder, onCommitted: events.wake, afterCommit: events.streams.revalidateBoards },
+      }),
       workspace: createNativeWorkspaceReader(config, gate, events.cursors),
       relationships: createNativeWorkspaceRelationships(config, gate, events.wake, events.streams.revalidateBoards),
       boardEvents: events.streams,

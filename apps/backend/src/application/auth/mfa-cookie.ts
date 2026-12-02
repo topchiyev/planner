@@ -1,6 +1,7 @@
 import { opaqueTokenSchema } from '@planner/contracts';
 
 const name = '__Host-planner-trusted-device';
+export { name as trustedDeviceCookieName };
 const flags = 'Path=/; Secure; HttpOnly; SameSite=Lax';
 export const trustedDeviceCookie = (token: string) => `${name}=${token}; Max-Age=2592000; ${flags}`;
 export const clearTrustedDeviceCookie = `${name}=; Max-Age=0; ${flags}`;
