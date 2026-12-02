@@ -57,12 +57,16 @@ Planner SHALL preserve identity and account status. The standard import SHALL ex
 - **THEN** the administrator can establish credentials and any required MFA without changing the source identity or opening staging to ordinary users.
 
 ### Requirement: Adopt eligible PLANKA passwords after cutover
-An explicitly authorized local operator MAY adopt canonical PLANKA Community 2.3.1 bcrypt verifiers for enabled, unclaimed imported accounts in the selected original writable generation. Normal staging and verification SHALL remain password-blind. Adoption SHALL read only from the exact protected custom-format dump whose checksum is recorded in the expected verified capture manifest, and SHALL exclude source sessions, MFA secrets, trusted devices and integration credentials. New or replaced credentials SHALL use Planner's native password policy and verifier; adoption SHALL keep a usable native administrator and SHALL NOT rehash a password automatically on login.
+An explicitly authorized local operator MAY adopt canonical PLANKA Community 2.3.1 bcrypt verifiers for enabled, unclaimed imported accounts in the selected original writable generation. Adoption SHALL read only from the exact protected custom-format dump bound to the verified capture manifest. Normal staging and verification SHALL remain password-blind. Source sessions, MFA secrets, trusted devices and integration credentials SHALL remain excluded.
 
 #### Scenario: Establish sign-in with existing PLANKA passwords after cutover
 - **GIVEN** a writable, active generation from a verified PLANKA import and its independently verified frozen source
 - **WHEN** a local operator explicitly authorizes credential adoption for that exact run and an eligible imported user submits their existing PLANKA password
 - **THEN** Planner verifies the password under the same login restrictions and preserves the user's existing workspace identity and permissions. If source MFA was enabled, no session or consent is issued until fresh enrollment completes. Disabled accounts, unrelated accounts, and accounts that already have Planner credentials are unchanged.
+
+#### Scenario: Retain native credential and recovery policy
+- **WHEN** an imported user signs in with a bcrypt verifier or explicitly replaces their password
+- **THEN** login does not automatically rehash the password, replacements use Planner's native policy and verifier, and adoption does not replace the usable native administrator required for recovery.
 
 #### Scenario: Reject unsafe credential adoption
 - **WHEN** the operator provides incompatible verifiers, conflicting identity or source evidence, a non-active generation, or unsafe credential input
