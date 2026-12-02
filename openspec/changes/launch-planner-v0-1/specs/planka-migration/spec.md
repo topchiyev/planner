@@ -70,7 +70,7 @@ An explicitly authorized local operator MAY adopt canonical PLANKA Community 2.3
 
 #### Scenario: Reject unsafe credential adoption
 - **WHEN** the operator provides incompatible verifiers, conflicting identity or source evidence, a non-active generation, or unsafe credential input
-- **THEN** Planner refuses or safely reports ineligible accounts, never overwrites newer credentials, does not disclose verifier values, and leaves ordinary sign-in and workspace data intact. An interrupted or repeated adoption does not duplicate state or reactivate a credential replaced by Planner.
+- **THEN** Planner refuses or safely reports ineligible accounts, never overwrites newer credentials, encrypts any adopted verifier before persistence without disclosing its original value, and leaves ordinary sign-in and workspace data intact. An interrupted or repeated adoption does not duplicate state or reactivate a credential replaced by Planner.
 
 ### Requirement: Recover and verify a staged migration
 Planner SHALL stage imports into a new destination, report counts, mappings, exclusions and file integrity, and require successful reconciliation and explicit operator cutover. Repeating or resuming a selected snapshot SHALL prevent duplicates. Failure SHALL leave the source usable and the incomplete destination unavailable to users.
