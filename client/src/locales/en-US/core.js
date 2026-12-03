@@ -15,6 +15,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Appearance',
+      themeMode_system: 'System',
+      themeMode_light: 'Light',
+      themeMode_dark: 'Dark',
       aboutApp_title: 'About the App',
       aboutPlanner_title: 'About PLANNER',
       accessToken: 'Access token',

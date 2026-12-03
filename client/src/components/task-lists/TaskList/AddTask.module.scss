@@ -10,10 +10,10 @@
   }
 
   .field {
-    background: #fff;
-    border: 1px solid rgba(9, 30, 66, 0.08);
+    background: var(--surface);
+    border: 1px solid var(--divider);
     border-radius: 3px;
-    color: #17394d;
+    color: var(--text);
     display: block;
     line-height: 1.5;
     font-size: 14px;
@@ -23,7 +23,7 @@
 
     :global {
       .menu {
-        border: 1px solid rgba(9, 30, 66, 0.08);
+        border: 1px solid var(--divider);
       }
 
       .search {
@@ -35,7 +35,7 @@
   .toggleLinkingButton {
     background: transparent;
     box-shadow: none;
-    color: #6b808c;
+    color: var(--text-muted);
     font-weight: normal;
     margin-left: auto;
     margin-right: 0;
@@ -46,8 +46,8 @@
     transition: none;
 
     &:hover {
-      background: rgba(9, 30, 66, 0.08);
-      color: #092d42;
+      background: var(--selection);
+      color: var(--text);
     }
   }
 

@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Udseende',
+      themeMode_system: 'System',
+      themeMode_light: 'Lys',
+      themeMode_dark: 'Mørk',
       aboutApp_title: 'Om appen',
       aboutPlanner_title: 'Om PLANNER',
       accessToken: 'Adgangstoken',

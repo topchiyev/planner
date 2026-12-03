@@ -15,7 +15,7 @@
     width: 100%;
 
     &:hover {
-      background: #e9e9e9;
+      background: var(--selection);
     }
   }
 
@@ -25,7 +25,7 @@
 
   .actionButton {
     background: transparent;
-    color: #6b808c;
+    color: var(--text-muted);
     font-weight: normal;
     height: 36px;
     line-height: 24px;

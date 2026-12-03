@@ -5,13 +5,13 @@
 
 :global(#app) {
   .addCardButton {
-    background: rgba(0, 0, 0, 0.24);
+    background: var(--column);
     border: none;
     border-radius: 3px;
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--text-muted);
     cursor: pointer;
     display: block;
-    fill: rgba(255, 255, 255, 0.72);
+    fill: var(--text-muted);
     flex: 1;
     font-weight: normal;
     height: 42px;
@@ -26,7 +26,7 @@
     }
 
     &:hover {
-      background: rgba(0, 0, 0, 0.32);
+      background: var(--selection);
     }
 
     &.paste {
@@ -67,7 +67,7 @@
   }
 
   .segment {
-    background: rgba(223, 227, 230, 0.8);
+    background: var(--column);
     border-radius: 3px;
     margin-bottom: 12px;
     padding: 6px;

@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Vzhľad',
+      themeMode_system: 'Systém',
+      themeMode_light: 'Svetlý',
+      themeMode_dark: 'Tmavý',
       aboutApp_title: 'O aplikácii',
       aboutPlanner_title: 'O Planke',
       accessToken: 'Prístupový token',

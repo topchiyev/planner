@@ -5,10 +5,10 @@
 
 :global(#app) {
   .addAttachmentButton {
-    background: rgba(9, 30, 66, 0.04);
+    background: var(--column);
     border: none;
     border-radius: 3px;
-    color: #6b808c;
+    color: var(--text-muted);
     cursor: pointer;
     line-height: 20px;
     padding: 6px 14px;
@@ -16,8 +16,8 @@
     vertical-align: top;
 
     &:hover {
-      background: rgba(9, 30, 66, 0.08);
-      color: #17394d;
+      background: var(--selection);
+      color: var(--text);
     }
   }
 

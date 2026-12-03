@@ -95,6 +95,10 @@
  *                 enum: [byDefault, alphabetically, byCreationTime]
  *                 description: Default sort order for projects display
  *                 example: byDefault
+ *               themeMode:
+ *                 type: string
+ *                 enum: [system, light, dark]
+ *                 description: Account appearance preference
  *               autoLogoutMode:
  *                 type: string
  *                 enum: [never, 2m, 5m, 10m, 30m, 12h]
@@ -205,6 +209,10 @@ module.exports = {
       type: 'string',
       isIn: Object.values(User.ProjectOrders),
     },
+    themeMode: {
+      type: 'string',
+      isIn: User.ThemeModes,
+    },
     autoLogoutMode: {
       type: 'string',
       isIn: Object.values(User.AutoLogoutModes),
@@ -275,6 +283,7 @@ module.exports = {
         'defaultEditorMode',
         'defaultHomeView',
         'defaultProjectsOrder',
+        'themeMode',
         'autoLogoutMode',
         'isDeactivated',
       ]),

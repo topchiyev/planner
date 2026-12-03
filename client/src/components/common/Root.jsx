@@ -7,11 +7,13 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { Provider } from 'react-redux';
 import { Route, Routes } from 'react-router';
-import { ThemeProvider, ToasterProvider } from '@gravity-ui/uikit';
+import { ToasterProvider } from '@gravity-ui/uikit';
 // eslint-disable-next-line import/no-unresolved
 import { toaster } from '@gravity-ui/uikit/toaster-singleton';
 import { ReduxRouter } from '../../lib/redux-router';
 
+import AccountTheme from './AccountTheme';
+import { BrandArtwork } from './Brand';
 import Paths from '../../constants/Paths';
 import Login from './Login';
 import Core from './Core';
@@ -23,12 +25,16 @@ import '@gravity-ui/uikit/styles/styles.css';
 import '../../lib/custom-ui/styles.css';
 
 import '../../styles.module.scss';
+import '../../assets/fonts/ws-din-pro/ws-din-pro.css';
+import '../../_appearance.scss';
+import '../../theme.css';
 
 function Root({ store, history }) {
   return (
     <Provider store={store}>
       <ReduxRouter history={history}>
-        <ThemeProvider theme="light">
+        <AccountTheme>
+          <BrandArtwork />
           <ToasterProvider toaster={toaster}>
             <Routes>
               <Route path={Paths.LOGIN} element={<Login />} />
@@ -39,7 +45,7 @@ function Root({ store, history }) {
               <Route path="*" element={<GhostError />} />
             </Routes>
           </ToasterProvider>
-        </ThemeProvider>
+        </AccountTheme>
       </ReduxRouter>
     </Provider>
   );

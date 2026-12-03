@@ -142,6 +142,10 @@
  *           default: byDefault
  *           description: Default sort order for projects display (personal field)
  *           example: byDefault
+ *         themeMode:
+ *           type: string
+ *           enum: [system, light, dark]
+ *           description: Account appearance preference (personal field; defaults to system)
  *         autoLogoutMode:
  *           type: string
  *           enum: [never, 2m, 5m, 10m, 30m, 12h]
@@ -254,6 +258,8 @@ const LANGUAGES = [
 ];
 
 // TODO: find better way to handle apiKeyHash and apiKeyCreatedAt
+const ThemeModes = ['system', 'light', 'dark'];
+
 const AutoLogoutModes = {
   NEVER: 'never',
   MINUTES_2: '2m',
@@ -287,6 +293,7 @@ const PERSONAL_FIELD_NAMES = [
   'defaultEditorMode',
   'defaultHomeView',
   'defaultProjectsOrder',
+  'themeMode',
   'autoLogoutMode',
 ];
 
@@ -308,6 +315,7 @@ module.exports = {
   EditorModes,
   HomeViews,
   ProjectOrders,
+  ThemeModes,
   AutoLogoutModes,
   LANGUAGES,
   PRIVATE_FIELD_NAMES,
@@ -437,6 +445,12 @@ module.exports = {
     termsAcceptedAt: {
       type: 'ref',
       columnName: 'terms_accepted_at',
+    },
+    themeMode: {
+      type: 'string',
+      isIn: ThemeModes,
+      defaultsTo: 'system',
+      columnName: 'theme_mode',
     },
     autoLogoutMode: {
       type: 'string',

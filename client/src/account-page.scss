@@ -1,0 +1,36 @@
+// Script-free, server-rendered consent and connection pages.
+@use 'appearance';
+@use 'assets/fonts/ws-din-pro/ws-din-pro.css';
+
+body {
+  background: var(--canvas);
+  color: var(--text);
+  font: 1rem/1.5 var(--ui-font);
+  margin: 0;
+  padding: 1rem;
+}
+main {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 0.5rem;
+  margin: 3rem auto;
+  max-width: 40rem;
+  overflow-wrap: anywhere;
+  padding: 1.5rem;
+}
+a {
+  color: var(--selection-text);
+}
+button {
+  background: var(--primary-action);
+  border: 0;
+  border-radius: 0.25rem;
+  color: var(--primary-action-text);
+  cursor: pointer;
+  font: inherit;
+  padding: 0.4rem 1rem;
+}
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

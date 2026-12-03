@@ -5,7 +5,7 @@
 
 :global(#app) {
   .label {
-    border-color: rgba(29, 46, 63, 0.8);
+    border-color: var(--field-border);
 
     i {
       cursor: inherit;

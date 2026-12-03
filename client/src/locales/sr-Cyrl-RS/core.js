@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Изглед',
+      themeMode_system: 'Системски',
+      themeMode_light: 'Светли',
+      themeMode_dark: 'Тамни',
       aboutApp_title: 'О апликацији',
       aboutPlanner_title: 'O PLANNER',
       accessToken: 'Токен за приступ',

@@ -89,6 +89,7 @@ export default class extends BaseModel {
     subscribeToCardWhenCommenting: attr(),
     turnOffRecentCardHighlighting: attr(),
     isDefaultAdmin: attr(),
+    themeMode: attr(),
     autoLogoutMode: attr(),
     isTotpEnabled: attr(),
     totpEnabledAt: attr(),

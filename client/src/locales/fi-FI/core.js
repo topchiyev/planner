@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Ulkoasu',
+      themeMode_system: 'Järjestelmä',
+      themeMode_light: 'Vaalea',
+      themeMode_dark: 'Tumma',
       aboutApp_title: 'Tietoa sovelluksesta',
       aboutPlanner_title: 'Tietoa PLANNERsta',
       accessToken: 'Käyttöoikeustunnus',

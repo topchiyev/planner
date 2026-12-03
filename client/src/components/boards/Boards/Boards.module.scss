@@ -6,12 +6,12 @@
 :global(#app) {
   .addButton {
     background: transparent;
-    color: #fff;
+    color: var(--text);
     margin-right: 0;
     vertical-align: top;
 
     &:hover {
-      background: rgba(34, 36, 38, 0.3);
+      background: var(--selection);
     }
   }
 
@@ -52,7 +52,7 @@
   }
 
   .wrapper {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.24);
+    border-bottom: 1px solid var(--divider);
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;

@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Vzhled',
+      themeMode_system: 'Systém',
+      themeMode_light: 'Světlý',
+      themeMode_dark: 'Tmavý',
       aboutApp_title: 'O aplikaci',
       aboutPlanner_title: 'O PLANNER',
       accessToken: 'Přístupový token',

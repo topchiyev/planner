@@ -66,6 +66,16 @@ export default defineConfig({
     },
   },
   build: {
+    rollupOptions: {
+      input: {
+        index: path.resolve(__dirname, 'index.html'),
+        'account-page': path.resolve(__dirname, 'src/account-page.scss'),
+      },
+      output: {
+        assetFileNames: ({ names }) =>
+          names.includes('account-page.css') ? 'account-page.css' : 'assets/[name]-[hash][extname]',
+      },
+    },
     target: browserslistToEsbuild(['>0.2%', 'not dead', 'not op_mini all']),
   },
 });

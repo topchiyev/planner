@@ -1,0 +1,45 @@
+.source {
+  position: absolute;
+  pointer-events: none;
+}
+
+:global(#icon) polygon {
+  fill: var(--primary-action);
+}
+:global(#text) path {
+  fill: var(--brand-wordmark);
+}
+
+.brand,
+.header {
+  display: inline-flex;
+  vertical-align: middle;
+  max-width: 100%;
+}
+
+.brand {
+  width: 184px;
+}
+.header {
+  width: 116px;
+}
+.full,
+.mark {
+  display: block;
+  width: 100%;
+}
+.mark {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .header {
+    width: 32px;
+    .full {
+      display: none;
+    }
+    .mark {
+      display: block;
+    }
+  }
+}

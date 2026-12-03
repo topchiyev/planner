@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Megjelenés',
+      themeMode_system: 'Rendszer',
+      themeMode_light: 'Világos',
+      themeMode_dark: 'Sötét',
       aboutApp_title: 'Az alkalmazásról',
       aboutPlanner_title: 'PLANNER-ról',
       accessToken: 'Hozzáférési token',

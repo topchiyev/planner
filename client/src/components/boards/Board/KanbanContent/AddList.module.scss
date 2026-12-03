@@ -17,22 +17,22 @@
   .field {
     border: none;
     border-radius: 3px;
-    box-shadow: 0 1px 0 #ccc;
-    color: #333;
+    box-shadow: 0 1px 0 var(--divider);
+    color: var(--text);
     outline: none;
     overflow: hidden;
     width: 100%;
 
     &:focus {
-      border-color: #298fca;
-      box-shadow: 0 0 2px #298fca;
+      border-color: var(--focus-ring);
+      box-shadow: 0 0 2px var(--focus-ring);
     }
   }
 
   .selectTypeButton {
     background: transparent;
     box-shadow: none;
-    color: #6b808c;
+    color: var(--text-muted);
     font-weight: normal;
     margin-left: auto;
     margin-right: 0;
@@ -43,8 +43,8 @@
     transition: none;
 
     &:hover {
-      background: rgba(9, 30, 66, 0.08);
-      color: #092d42;
+      background: var(--selection);
+      color: var(--text);
     }
   }
 
@@ -53,7 +53,7 @@
   }
 
   .wrapper {
-    background: #e2e4e6;
+    background: var(--column);
     border-radius: 3px;
     padding: 4px;
     transition: opacity 40ms ease-in;

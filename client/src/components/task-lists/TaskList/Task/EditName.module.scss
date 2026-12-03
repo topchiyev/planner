@@ -10,11 +10,11 @@
   }
 
   .field {
-    background: #fff;
-    border: 1px solid rgba(9, 30, 66, 0.13);
+    background: var(--surface);
+    border: 1px solid var(--divider);
     border-radius: 3px;
     box-sizing: border-box;
-    color: #17394d;
+    color: var(--text);
     display: block;
     font-size: 14px;
     line-height: 1.5;

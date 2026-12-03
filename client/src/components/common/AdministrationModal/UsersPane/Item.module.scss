@@ -5,12 +5,12 @@
 
 :global(#app) {
   .button {
-    box-shadow: 0 1px 0 #cbcccc;
+    box-shadow: 0 1px 0 var(--divider);
     margin-right: 0;
   }
 
   .icon {
-    color: #888888;
+    color: var(--text-muted);
     margin: 0 0.35714286em 0 0;
   }
 
@@ -23,7 +23,7 @@
   }
 
   .informationApiKey {
-    color: #cf513d;
+    color: var(--danger-text);
 
     .icon {
       color: inherit;
@@ -31,7 +31,7 @@
   }
 
   .note {
-    color: #888888;
+    color: var(--text-muted);
   }
 
   .roleCell {
@@ -45,7 +45,7 @@
   }
 
   .wrapper {
-    color: #212121;
+    color: var(--text);
   }
 
   .wrapperDeactivated {
@@ -72,7 +72,7 @@
     }
 
     .mobileIdentity {
-      color: #6b6b6b;
+      color: var(--text-muted);
       display: block;
       font-size: 13px;
       margin-top: 4px;

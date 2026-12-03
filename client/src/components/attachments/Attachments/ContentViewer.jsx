@@ -6,11 +6,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
-import Frame from 'react-frame-component';
 import { Loader } from 'semantic-ui-react';
 import syntaxHighlighter from '../../../lib/syntax-highlighter';
 
 import Markdown from '../../common/Markdown';
+
+import PreviewFrame from './PreviewFrame';
 
 import styles from './ContentViewer.module.scss';
 
@@ -21,20 +22,6 @@ const Languages = {
 
 const ContentViewer = React.memo(({ src, filename, className }) => {
   const [content, setContent] = useState(null);
-
-  const frameStyles = useMemo(
-    () => [
-      ...Array.from(document.styleSheets).flatMap((styleSheet) =>
-        Array.from(styleSheet.cssRules).map((cssRule) => cssRule.cssText),
-      ),
-      'body{background:rgb(248,248,248);min-width:fit-content;overflow-x:visible}',
-      '.frame-content{padding:40px}',
-      '.frame-content>pre{margin:0}',
-      '.hljs{padding:0}',
-      '::-webkit-scrollbar{height:10px}',
-    ],
-    [],
-  );
 
   const languages = useMemo(
     () => syntaxHighlighter.detectLanguagesByFilename(filename),
@@ -89,12 +76,7 @@ const ContentViewer = React.memo(({ src, filename, className }) => {
   }
 
   return (
-    <Frame
-      head={<style>{frameStyles.join('')}</style>}
-      className={classNames(styles.wrapper, className)}
-    >
-      {contentNode}
-    </Frame>
+    <PreviewFrame className={classNames(styles.wrapper, className)}>{contentNode}</PreviewFrame>
   );
 });
 

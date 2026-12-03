@@ -1,0 +1,65 @@
+/* Shared Slate & Teal tokens. The account preference resolves to one palette, including portalled UI. */
+:root {
+  color-scheme: light;
+  --ui-font: 'WS-Din-Pro', system-ui, sans-serif;
+  --canvas: #f3f5f7;
+  --toolbar: #ffffff;
+  --column: #e9edf0;
+  --surface: #ffffff;
+  --divider: #d7dfe5;
+  --text: #18252e;
+  --text-muted: #4e606d;
+  --primary-action: #00828a;
+  --primary-action-text: #ffffff;
+  --focus-ring: #007480;
+  --selection: #e0f3f3;
+  --selection-text: #005963;
+  --field-surface: #ffffff;
+  --field-border: #879ba7;
+  --card-shadow: 0 8px 28px #243e5014;
+  --brand-wordmark: #000000;
+  --danger-text: #842738;
+  --danger-surface: #fff1f1;
+  --danger-border: #b05b69;
+  --success-text: #1c6241;
+  --success-surface: #e2f5eb;
+  --warning-text: #734300;
+  --warning-surface: #fff0d6;
+}
+
+@mixin dark-palette {
+  color-scheme: dark;
+  --canvas: #111820;
+  --toolbar: #19222c;
+  --column: #1a242f;
+  --surface: #24313e;
+  --divider: #364656;
+  --text: #eaf2f8;
+  --text-muted: #b6c4d0;
+  --primary-action: var(--focus-ring);
+  --primary-action-text: #244653;
+  --focus-ring: #60e1e0;
+  --selection: #153b45;
+  --selection-text: #a2f1f0;
+  --field-surface: #1c2732;
+  --field-border: #6a8194;
+  --card-shadow: 0 8px 28px #0005;
+  --brand-wordmark: var(--text);
+  --danger-text: #ffcbd1;
+  --danger-surface: #432832;
+  --danger-border: #db91a0;
+  --success-text: #a4e7c4;
+  --success-surface: #193b30;
+  --warning-text: #ffdb9c;
+  --warning-surface: #473622;
+}
+
+:root[data-theme='dark'] {
+  @include dark-palette;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include dark-palette;
+  }
+}

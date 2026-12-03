@@ -5,6 +5,6 @@
 
 :global(#app) {
   .expired {
-    color: #cf513d;
+    color: var(--danger-text);
   }
 }

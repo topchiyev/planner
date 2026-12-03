@@ -8,9 +8,9 @@
     background: transparent;
     border: none;
     border-radius: 4px;
-    color: rgba(255, 255, 255, 0.48);
+    color: var(--text-muted);
     cursor: pointer;
-    fill: rgba(255, 255, 255, 0.48);
+    fill: var(--text-muted);
     overflow: hidden;
     padding: 0;
     position: relative;
@@ -25,7 +25,7 @@
   }
 
   .addButtonCover {
-    background: rgba(107, 128, 140, 0.08);
+    background: var(--column);
     bottom: 0;
     content: "";
     left: 0;
@@ -49,6 +49,7 @@
   }
 
   .addButtonTitleWrapper {
+    position: relative;
     display: table;
     height: 100%;
     padding: 35px 21px;
@@ -56,7 +57,7 @@
   }
 
   .card {
-    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1), 0 6px 12px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--card-shadow);
     height: 150px;
     transition: box-shadow 0.2s ease;
 
@@ -96,7 +97,7 @@
   }
 
   .title {
-    color: #6b808c;
+    color: var(--text-muted);
     font-size: 16px;
     padding: 14px 0 14px 2px;
   }

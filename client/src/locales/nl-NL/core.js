@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Weergave',
+      themeMode_system: 'Systeem',
+      themeMode_light: 'Licht',
+      themeMode_dark: 'Donker',
       aboutApp_title: 'Over de app',
       aboutPlanner_title: 'Over PLANNER',
       accessToken: 'Toegangstoken',

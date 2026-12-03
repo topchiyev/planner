@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Ko‘rinish',
+      themeMode_system: 'Tizim',
+      themeMode_light: 'Yorug‘',
+      themeMode_dark: 'Qorong‘i',
       aboutApp_title: 'Ilova haqida',
       aboutPlanner_title: 'PLANNER haqida',
       accessToken: 'Kirish tokeni',

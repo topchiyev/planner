@@ -13,7 +13,7 @@
   }
 
   .attachmentContent {
-    color: #6a808b;
+    color: var(--text-muted);
     font-size: 12px;
     line-height: 20px;
     max-width: 176px;
@@ -60,7 +60,7 @@
   }
 
   .creatorDivider {
-    background: #dce0e4;
+    background: var(--column);
     display: inline-block;
     height: 24px;
     margin: 2px 2px 0 4px;
@@ -77,7 +77,7 @@
   }
 
   .name {
-    color: #17394d;
+    color: var(--text);
     font-size: 14px;
     line-height: 18px;
     margin-bottom: 8px;
@@ -89,8 +89,8 @@
   }
 
   .notification {
-    background: #eb5a46;
-    color: #fff;
+    background: var(--danger-surface);
+    color: var(--danger-text);
     font-size: 12px;
     line-height: 20px;
     padding: 0px 6px;

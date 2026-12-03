@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Εμφάνιση',
+      themeMode_system: 'Σύστημα',
+      themeMode_light: 'Φωτεινό',
+      themeMode_dark: 'Σκούρο',
       aboutApp_title: 'Σχετικά με την εφαρμογή',
       aboutPlanner_title: 'Σχετικά με το PLANNER',
       accessToken: 'Διακριτικό πρόσβασης',

@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Aspect',
+      themeMode_system: 'Sistem',
+      themeMode_light: 'Luminos',
+      themeMode_dark: 'Întunecat',
       aboutApp_title: 'Despre aplicație',
       aboutPlanner_title: 'Despre PLANNER',
       accessToken: 'Token de acces',

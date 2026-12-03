@@ -14,14 +14,14 @@
   }
 
   .colorButtonActive:before {
-    color: #ffffff;
+    color: var(--swatch-ink, #fff);
     content: "Г";
     font-size: 16px;
     line-height: 32px;
     position: absolute;
     right: calc(50% - 5px);
     text-align: center;
-    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.2);
+    text-shadow: none;
     top: calc(50% - 17px);
     transform: rotate(-135deg);
   }
@@ -59,7 +59,7 @@
   }
 
   .text {
-    color: #444444;
+    color: var(--text);
     font-size: 12px;
     font-weight: bold;
     padding-bottom: 6px;

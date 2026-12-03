@@ -43,7 +43,7 @@
   }
 
   .wrapper {
-    background: rgba(0, 0, 0, 0.16);
+    background: var(--toolbar);
     height: 0;
     overflow-y: hidden;
     transition: height 0.2s ease;

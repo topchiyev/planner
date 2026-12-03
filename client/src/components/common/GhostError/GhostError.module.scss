@@ -12,7 +12,7 @@
     top: 100%;
 
     div {
-      background-color: #fff;
+      background-color: var(--text);
       border-radius: 100%;
       flex-grow: 1;
       height: 20px;
@@ -94,7 +94,7 @@
 
       &:before,
       &:after {
-        background: #6b808c;
+        background: var(--text-muted);
         border-radius: 3px;
         content: "";
         height: 3px;
@@ -114,7 +114,7 @@
     &:nth-child(2) {
       animation: shine 4s ease-in-out 1.3s infinite;
       border: 2px solid;
-      border-color: #6b808c;
+      border-color: var(--text-muted);
       border-radius: 50%;
       height: 12px;
       opacity: 0.3;
@@ -133,7 +133,7 @@
 
       &:before,
       &:after {
-        background: #6b808c;
+        background: var(--text-muted);
         border-radius: 3px;
         content: "";
         height: 3px;
@@ -159,7 +159,7 @@
 
       &:before,
       &:after {
-        background: #6b808c;
+        background: var(--text-muted);
         border-radius: 3px;
         content: "";
         height: 3px;
@@ -179,7 +179,7 @@
     &:nth-child(5) {
       animation: shine 1.7s ease-in-out 7s infinite;
       border: 2px solid;
-      border-color: #6b808c;
+      border-color: var(--text-muted);
       border-radius: 50%;
       height: 8px;
       opacity: 0.3;
@@ -198,7 +198,7 @@
 
       &:before,
       &:after {
-        background: #6b808c;
+        background: var(--text-muted);
         border-radius: 3px;
         content: "";
         height: 3px;
@@ -226,7 +226,7 @@
   }
 
   .text {
-    color: #6b808c;
+    color: var(--text-muted);
     font-size: 18px;
     line-height: 1.4;
     margin-bottom: 30px;
@@ -239,7 +239,7 @@
 
   .wrapper {
     align-items: center;
-    color: #fff;
+    color: var(--text);
     display: flex;
     flex-direction: column;
     height: 100%;

@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: '화면 테마',
+      themeMode_system: '시스템',
+      themeMode_light: '라이트',
+      themeMode_dark: '다크',
       aboutApp_title: '앱 소개',
       aboutPlanner_title: 'PLANNER 소개',
       accessToken: '액세스 토큰',

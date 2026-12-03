@@ -21,16 +21,16 @@ const {
 } = require('./oauth-provider');
 const { createDeleteApproval } = require('./delete-approval');
 
-const page = (res, title, body) =>
+const renderPage = (res, stylesheet, title, body, themeMode) =>
   res
     .set(
       'Content-Security-Policy',
-      "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      `default-src 'none'; style-src ${stylesheet}; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
     )
     .set('Referrer-Policy', 'no-referrer')
     .type('html')
     .send(
-      `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
+      `<!doctype html><html lang="en" data-theme="${['light', 'dark'].includes(themeMode) ? themeMode : 'system'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${escapeHtml(stylesheet)}"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
     );
 
 const createOAuth = ({
@@ -45,6 +45,8 @@ const createOAuth = ({
   const issuer = new URL(baseUrl);
   const basePath = issuer.pathname.replace(/\/$/, '');
   const resource = new URL(`${baseUrl}/mcp`);
+  const page = (res, title, body, mode) =>
+    renderPage(res, `${baseUrl}/account-page.css`, title, body, mode);
   const prefix = '/mcp/oauth';
   const paths = { consent: `${basePath}${prefix}/consent` };
   const resourceMetadata = `/.well-known/oauth-protected-resource${resource.pathname}`;
@@ -129,6 +131,7 @@ const createOAuth = ({
       res,
       'Connect Planner to an MCP client',
       `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data you can see and send results to the client.</li>${write}</ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
+      user.themeMode,
     );
   });
 
@@ -165,6 +168,7 @@ const createOAuth = ({
       res,
       'Permanently delete card',
       `<p>Delete <strong>${escapeHtml(card.name)}</strong> (card ${escapeHtml(card.id)}) from Trash? This cannot be undone.</p><form method="post"><button formaction="${escapeHtml(url)}/cancel">Cancel</button> <button formaction="${escapeHtml(url)}/approve">Permanently delete card</button></form>`,
+      user.themeMode,
     );
   });
   app.post(`${prefix}/card-deletion/:token/:decision`, async (req, res) => {
@@ -175,7 +179,12 @@ const createOAuth = ({
     if (!user) return res.sendStatus(401);
     const result = await deleteApproval.decide(token, user.id, decision);
     if (!result) return res.sendStatus(404);
-    return page(res, result === 'deleted' ? 'Card permanently deleted' : 'Deletion cancelled', '');
+    return page(
+      res,
+      result === 'deleted' ? 'Card permanently deleted' : 'Deletion cancelled',
+      '',
+      user.themeMode,
+    );
   });
 
   const connectionsPath = `${basePath}${prefix}/connections`;
@@ -195,6 +204,7 @@ const createOAuth = ({
       res,
       'Planner MCP connections',
       links.length ? `<ul>${links.join('')}</ul>` : '<p>No active connections.</p>',
+      user.themeMode,
     );
   });
   app.post(`${prefix}/connections/:id/disconnect`, async (req, res) => {

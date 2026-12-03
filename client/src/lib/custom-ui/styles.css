@@ -40701,13 +40701,13 @@ textarea {
 *******************************/
 
 .ui.input {
-  color: #17394d;
+  color: var(--text);
 }
 
 .ui.input > input {
   line-height: 20px !important;
   padding: 8px 12px !important;
-  color: #17394d !important;
+  color: var(--text) !important;
   border-radius: 3px !important;
 }
 
@@ -40716,9 +40716,9 @@ textarea {
 *******************************/
 
 .ui.button {
-  background-color: #ebeef0;
+  background-color: var(--column);
   box-shadow: 0 1px 0 0 rgba(9, 45, 66, 0.13);
-  color: #17394d;
+  color: var(--text);
   line-height: 20px;
   min-height: 32px;
   padding: 5px 12px 3px;
@@ -40730,9 +40730,9 @@ textarea {
 ---------------*/
 
 .ui.button:hover {
-  background-color: #dfe3e6;
-  box-shadow: 0 1px 0 0 rgba(9, 45, 66, 0.25);
-  color: #17394d;
+  background-color: var(--selection);
+  box-shadow: 0 1px 0 0 var(--divider);
+  color: var(--selection-text);
 }
 
 .ui.button:hover .icon {
@@ -40744,9 +40744,9 @@ textarea {
 ---------------*/
 
 .ui.button:focus {
-  background-color: #dfe3e6;
-  box-shadow: 0 1px 0 0 rgba(9, 45, 66, 0.25);
-  color: #17394d;
+  background-color: var(--selection);
+  box-shadow: 0 1px 0 0 var(--divider);
+  color: var(--selection-text);
 }
 
 .ui.button:focus .icon {

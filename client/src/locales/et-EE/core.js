@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Välimus',
+      themeMode_system: 'Süsteem',
+      themeMode_light: 'Hele',
+      themeMode_dark: 'Tume',
       aboutApp_title: 'Rakenduse kohta',
       aboutPlanner_title: 'PLANNER kohta',
       accessToken: 'Juurdepääsuluba',

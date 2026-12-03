@@ -69,6 +69,21 @@ const AccountPane = React.memo(() => {
         value={user.language}
         onChange={handleLanguageChange}
       />
+      <fieldset className={styles.appearance}>
+        <legend>{t('common.appearance')}</legend>
+        {['system', 'light', 'dark'].map((mode) => (
+          <label key={mode} htmlFor={`theme-mode-${mode}`}>
+            <input
+              id={`theme-mode-${mode}`}
+              type="radio"
+              name="themeMode"
+              checked={(user.themeMode || 'system') === mode}
+              onChange={() => dispatch(entryActions.updateCurrentUser({ themeMode: mode }))}
+            />
+            <span>{t(`common.themeMode_${mode}`)}</span>
+          </label>
+        ))}
+      </fieldset>
       {(isUsernameEditable || isEmailEditable || isPasswordEditable) && (
         <>
           <Divider horizontal section>

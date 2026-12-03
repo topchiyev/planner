@@ -14,7 +14,7 @@
   }
 
   .title {
-    color: #17394d;
+    color: var(--text);
     font-size: 17px;
     font-weight: 700;
     margin: 0 0 18px;
@@ -31,7 +31,7 @@
   }
 
   .groupTitle {
-    color: #8c8c8c;
+    color: var(--text-muted);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -54,10 +54,10 @@
   }
 
   .key {
-    background: var(--surface-sunken, rgba(0, 0, 0, 0.06));
-    border: 1px solid var(--alpha-navy-10, rgba(0, 0, 0, 0.12));
+    background: var(--column);
+    border: 1px solid var(--divider);
     border-radius: 4px;
-    color: #6b808c;
+    color: var(--text-muted);
     font-family: inherit;
     font-size: 11px;
     line-height: 1.4;
@@ -67,7 +67,7 @@
   }
 
   .label {
-    color: #6b808c;
+    color: var(--text-muted);
     font-size: 13px;
   }
 }

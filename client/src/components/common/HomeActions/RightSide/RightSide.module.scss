@@ -9,10 +9,10 @@
   }
 
   .button {
-    background: rgba(0, 0, 0, 0.24);
+    background: var(--column);
     border: none;
     border-radius: 3px;
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--text-muted);
     cursor: pointer;
     display: inline-block;
     font-size: 13px;
@@ -22,7 +22,7 @@
     width: 43px;
 
     &:hover {
-      background: rgba(0, 0, 0, 0.32);
+      background: var(--selection);
     }
   }
 
@@ -31,10 +31,10 @@
       border-radius: 0;
 
       &:enabled {
-        background: rgba(0, 0, 0, 0.08);
+        background: var(--surface);
 
         &:hover {
-          background: rgba(0, 0, 0, 0.12);
+          background: var(--selection);
         }
       }
 

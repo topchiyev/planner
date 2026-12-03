@@ -11,12 +11,12 @@
 
       .g-md-markup-editor__editor,
       .g-md-wysiwyg-editor__editor {
-        background: #fff;
+        background: var(--surface);
       }
 
       .g-md-markup-editor__toolbar,
       .g-md-wysiwyg-editor__toolbar {
-        background: #f5f6f7;
+        background: var(--toolbar);
         z-index: 2000;
       }
 
@@ -31,11 +31,11 @@
     --g-md-toolbar-padding: 6px 12px;
     --g-md-toolbar-sticky-offset: -21px;
 
-    border: 1px solid rgba(9, 30, 66, 0.13);
+    border: 1px solid var(--divider);
     border-radius: 3px;
   }
 
   .wrapperError {
-    border: 1px solid #cf513d;
+    border: 1px solid var(--danger-border);
   }
 }

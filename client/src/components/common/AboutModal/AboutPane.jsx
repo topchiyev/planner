@@ -5,12 +5,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Divider, Header, Image, Loader, Tab } from 'semantic-ui-react';
+import { Divider, Header, Loader, Tab } from 'semantic-ui-react';
 
 import version from '../../../version';
 import Markdown from '../Markdown';
 
-import logo from '../../../assets/images/logo.png';
+import Brand from '../Brand';
 import changelogUrl from '../../../../../CHANGELOG.md?url';
 
 import styles from './AboutPane.module.scss';
@@ -37,12 +37,15 @@ const AboutPane = React.memo(() => {
 
   return (
     <Tab.Pane attached={false} className={styles.wrapper}>
-      <a href="https://github.com/topchiyev/planner" target="_blank" rel="noreferrer">
-        <Image centered src={logo} size="tiny" alt="Planner repository" />
+      <a
+        href="https://github.com/topchiyev/planner"
+        target="_blank"
+        rel="noreferrer"
+        className={styles.brandLink}
+        aria-label="Planner repository"
+      >
+        <Brand />
       </a>
-      <Header as="h3" textAlign="center">
-        PLANNER
-      </Header>
       <div className={styles.version}>
         v{version}
         <br />

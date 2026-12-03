@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: '外觀',
+      themeMode_system: '跟隨系統',
+      themeMode_light: '淺色',
+      themeMode_dark: '深色',
       aboutApp_title: '關於應用程式',
       aboutPlanner_title: '關於 PLANNER',
       accessToken: '存取權杖',

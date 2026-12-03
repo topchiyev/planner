@@ -4,107 +4,76 @@
  */
 
 :global(#app) {
-  .editButton {
-    background: transparent;
-    box-shadow: none;
-    color: #fff;
-    font-size: 15px;
-    line-height: 34px;
-    margin-left: 8px;
-    opacity: 0;
-    padding: 0;
-    width: 34px;
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
-  }
-
-  .item {
-    cursor: auto;
-    user-select: auto;
-
-    &:before {
-      background: none;
-    }
-
-    &:active,
-    &:hover {
-      background: transparent;
-      color: rgba(255, 255, 255, 0.9);
-
-      .editButton {
-        opacity: 1;
-      }
-    }
-  }
-
-  .itemHoverable:hover {
-    cursor: pointer;
-    background: rgba(0, 0, 0, 0.32);
-  }
-
-  .itemIconEnabled {
-    color: #bdff22;
+  .wrapper {
+    display: flex;
+    flex: 0 0 auto;
+    background: var(--toolbar);
+    border-bottom: 1px solid var(--divider);
   }
 
   .logo {
-    color: #fff;
-    flex: 0 0 auto;
-    letter-spacing: 3.5px;
-    line-height: 50px;
-    padding: 0 16px;
-    text-transform: uppercase;
-
-    &:before {
-      background: none;
-    }
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 0 clamp(6px, 2vw, 16px);
   }
 
   .menu {
     background: transparent;
-    border: none;
-    border-radius: 0;
+    border: 0;
     box-shadow: none;
-    color: #fff;
-    flex: 1 1 auto;
+    flex: 1;
+    min-width: 0;
     height: 50px;
     margin: 0;
-    width: 100%;
+    > :global(.menu) { min-width: 0; }
+    > :global(.right.menu) { flex-shrink: 0; }
+  }
+
+  .item {
+    color: var(--text);
+    cursor: auto;
+    min-width: 0;
+    &:before { background: none; }
+    &:hover .editButton, &:focus-within .editButton { opacity: 1; }
+  }
+
+  .itemHoverable:hover, .editButton:hover {
+    cursor: pointer;
+    background: var(--selection);
+    color: var(--selection-text);
+  }
+
+  .editButton {
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 15px;
+    margin-left: 6px;
+    opacity: 0;
+    padding: 6px;
+  }
+
+  .itemIconEnabled { color: var(--focus-ring); }
+  .title { flex: 0 1 auto; font-size: 20px; font-weight: bold; overflow: hidden; }
+  .projectName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .userName { margin-right: 10px; }
+  @media (max-width: 767px) {
+    .item { padding-inline: 8px; }
+    .userName { display: none; }
   }
 
   .notification {
-    background: #eb5a46;
+    background: var(--danger-surface);
     border-radius: 8px;
-    color: #fff;
-    display: inline-block;
-    font-size: 14px;
+    color: var(--danger-text);
+    font-size: 12px;
     font-weight: bold;
-    height: 16px;
-    left: 22px;
     line-height: 16px;
     min-width: 16px;
     position: absolute;
+    right: 0;
     text-align: center;
-    top: 8px;
-  }
-
-  .title {
-    font-size: 20px;
-    font-weight: bold;
-  }
-
-  .userName {
-    margin-right: 10px;
-
-    @media only screen and (width < 768px) {
-      display: none;
-    }
-  }
-
-  .wrapper {
-    background: rgba(0, 0, 0, 0.24);
-    display: flex;
-    flex: 0 0 auto;
+    top: 6px;
   }
 }

@@ -42,6 +42,10 @@ The runner creates MongoDB indexes and initial records, then starts Planner in t
 
 For development with hot reload, run `npm install`, `npm run server:db:init`, and `npm start` from the repo root once MongoDB and the environment are configured. To run server tests, set `MONGODB_TEST_URI` to a separate test replica set URI and run `npm run server:test`. The suite creates and drops its own isolated database, so use test credentials that can do both.
 
+### Appearance
+
+Open the account menu and choose **Settings → Account → Appearance**. **System** (the default) follows the device as it changes. **Light** and **Dark** override the device for this account, including on other devices. The sign-in page follows the device until an account is loaded.
+
 ### MCP
 
 MCP is off by default. `MCP_ENABLED=true` enables the Streamable HTTP endpoint at `/mcp` (relative to `BASE_URL`). The transport negotiates version `2025-11-25` or compatible revisions such as `2025-06-18` with the SDK. Remote clients require HTTPS and a strong `SECRET_KEY`. Behind a reverse proxy, preserve the public Host, forward the HTTPS scheme, and set `TRUST_PROXY=true` only if clients cannot bypass the trusted proxy. For a subpath install, route the OAuth `/.well-known/` discovery URLs to Planner as well. Plain HTTP is for loopback development only.

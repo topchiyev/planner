@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Tampilan',
+      themeMode_system: 'Sistem',
+      themeMode_light: 'Terang',
+      themeMode_dark: 'Gelap',
       aboutApp_title: 'Tentang aplikasi',
       aboutPlanner_title: 'Tentang PLANNER',
       accessToken: 'Token akses',

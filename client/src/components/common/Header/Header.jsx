@@ -12,6 +12,7 @@ import { Button, Icon, Menu } from 'semantic-ui-react';
 import { Tooltip } from '../../../lib/custom-ui';
 import { usePopup } from '../../../lib/popup';
 
+import Brand from '../Brand';
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import Paths from '../../../constants/Paths';
@@ -97,12 +98,10 @@ const Header = React.memo(() => {
 
   return (
     <div className={styles.wrapper}>
-      {!project && (
-        <Link to={Paths.ROOT} className={classNames(styles.logo, styles.title)}>
-          PLANNER
-        </Link>
-      )}
-      <Menu inverted size="large" className={styles.menu}>
+      <Link to={Paths.ROOT} className={styles.logo}>
+        <Brand compactHeader />
+      </Link>
+      <Menu size="large" className={styles.menu}>
         {project && (
           <Menu.Menu position="left">
             <Tooltip content={t('action.returnToProjects')}>
@@ -115,7 +114,7 @@ const Header = React.memo(() => {
               </Menu.Item>
             </Tooltip>
             <Menu.Item className={classNames(styles.item, styles.title)}>
-              {project.name}
+              <span className={styles.projectName}>{project.name}</span>
               {canEditProject && (
                 <Tooltip content={t('common.openProjectSettings')}>
                   <Button className={styles.editButton} onClick={handleProjectSettingsClick}>

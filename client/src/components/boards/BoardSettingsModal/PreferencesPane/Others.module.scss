@@ -8,7 +8,7 @@
   // gap so only a few pixels separate the two, and carrying the full 16px on
   // its own underside so the next toggle keeps its distance.
   .hint {
-    color: #666666;
+    color: var(--text-muted);
     margin-bottom: 16px;
     margin-top: -12px;
   }

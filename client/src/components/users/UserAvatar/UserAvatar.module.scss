@@ -15,10 +15,10 @@
 
   // TODO: provide for different sizes
   .creatorIndicator {
-    background: #fff;
+    background: var(--surface);
     border-radius: 50%;
     bottom: 0;
-    color: #6a808b;
+    color: var(--text-muted);
     font-size: 12px;
     height: 10px;
     line-height: 10px;
@@ -88,10 +88,12 @@
 
   .backgroundEmerald {
     background: #2ecc71;
+    color: #000;
   }
 
   .backgroundPeterRiver {
     background: #3498db;
+    color: #000;
   }
 
   .backgroundWisteria {
@@ -100,14 +102,17 @@
 
   .backgroundCarrot {
     background: #e67e22;
+    color: #000;
   }
 
   .backgroundAlizarin {
     background: #e74c3c;
+    color: #000;
   }
 
   .backgroundTurquoise {
     background: #1abc9c;
+    color: #000;
   }
 
   .backgroundMidnightBlue {

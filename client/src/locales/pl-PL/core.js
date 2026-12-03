@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Wygląd',
+      themeMode_system: 'Systemowy',
+      themeMode_light: 'Jasny',
+      themeMode_dark: 'Ciemny',
       aboutApp_title: 'O aplikacji',
       aboutPlanner_title: 'O PLANNER',
       accessToken: 'Token dostępu',

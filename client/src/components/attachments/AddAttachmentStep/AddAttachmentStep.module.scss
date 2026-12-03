@@ -5,7 +5,7 @@
 
 :global(#app) {
   .divider {
-    background: #eee;
+    background: var(--divider);
     border: 0;
     height: 1px;
     margin-bottom: 8px;

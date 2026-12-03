@@ -49,7 +49,7 @@ link_generated() {
 }
 
 # Keep the server's own public files intact and serve the frontend in place.
-for asset in assets favicon.ico logo192.png logo512.png manifest.json robots.txt; do
+for asset in assets account-page.css favicon.ico logo192.png logo512.png manifest.json robots.txt; do
   link_generated "../../client/dist/$asset" "server/public/$asset"
 done
 link_generated ../../client/dist/index.ejs server/views/index.ejs

@@ -10,7 +10,7 @@
   }
 
   .attachmentContent {
-    color: #6a808b;
+    color: var(--text-muted);
     font-size: 12px;
     line-height: 20px;
     max-width: 176px;
@@ -45,7 +45,7 @@
   }
 
   .name {
-    color: #17394d;
+    color: var(--text);
     font-size: 14px;
     max-width: 30%;
   }
@@ -55,8 +55,8 @@
   }
 
   .notification {
-    background: #eb5a46;
-    color: #fff;
+    background: var(--danger-surface);
+    color: var(--danger-text);
     font-size: 12px;
     line-height: 20px;
     padding: 0px 6px;

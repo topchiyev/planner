@@ -32,9 +32,9 @@
   }
 
   .contextTitle {
-    background: rgba(0, 0, 0, 0.08);
+    background: var(--surface);
     border-radius: 3px;
-    color: #fff;
+    color: var(--text);
     line-height: 34px;
     padding: 2px 14px;
   }

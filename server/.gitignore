@@ -137,6 +137,7 @@ logs
 /.planner-migration/
 /.planner-lifecycle.lock
 
+/public/account-page.css
 /public/assets
 /public/favicon.ico
 /public/logo192.png

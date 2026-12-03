@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'المظهر',
+      themeMode_system: 'النظام',
+      themeMode_light: 'فاتح',
+      themeMode_dark: 'داكن',
       aboutApp_title: 'حول التطبيق',
       aboutPlanner_title: 'حول PLANNER',
       accessToken: 'رمز الوصول',

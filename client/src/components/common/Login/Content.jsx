@@ -5,10 +5,9 @@
 
 import isEmail from 'validator/lib/isEmail';
 import React, { useCallback, useEffect, useMemo } from 'react';
-import classNames from 'classnames';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation, Trans } from 'react-i18next';
-import { Form, Grid, Header, Message } from 'semantic-ui-react';
+import { Form, Header, Message } from 'semantic-ui-react';
 import { useDidUpdate, usePrevious, useToggle } from '../../../lib/hooks';
 import { Input } from '../../../lib/custom-ui';
 
@@ -21,7 +20,7 @@ import AccessTokenSteps from '../../../constants/AccessTokenSteps';
 import TermsModal from './TermsModal';
 import TotpChallengeModal from './TotpChallengeModal';
 
-import logo from '../../../assets/images/logo.png';
+import Brand from '../Brand';
 
 import styles from './Content.module.scss';
 
@@ -181,99 +180,78 @@ const Content = React.memo(() => {
   }, [focusPasswordFieldState]);
 
   return (
-    <div className={classNames(styles.wrapper, styles.fullHeight)}>
-      <Grid verticalAlign="middle" className={styles.grid}>
-        <Grid.Column computer={6} tablet={16} mobile={16} className={styles.gridItem}>
-          <div className={styles.login}>
-            <div className={styles.form}>
-              <div className={styles.logoWrapper}>
-                <img src={logo} alt="" className={styles.logo} />
-              </div>
-              <Header
-                as="h1"
-                textAlign="center"
-                content={bootstrap.instanceName || 'PLANNER'}
-                className={styles.formTitle}
-              />
-              <Header
-                as="h2"
-                textAlign="center"
-                content={t('common.logIn', {
-                  context: 'title',
-                })}
-                className={styles.formSubtitle}
-              />
-              {message && (
-                <Message
-                  {...{
-                    [message.type]: true,
-                  }}
-                  visible
-                  content={t(message.content)}
-                  onDismiss={handleMessageDismiss}
-                />
-              )}
-              <Form size="large" onSubmit={handleSubmit}>
-                <div className={styles.inputWrapper}>
-                  <div className={styles.inputLabel}>{t('common.emailOrUsername')}</div>
-                  <Input
-                    fluid
-                    ref={handleEmailOrUsernameFieldRef}
-                    name="emailOrUsername"
-                    value={data.emailOrUsername}
-                    maxLength={256}
-                    readOnly={isSubmitting}
-                    className={styles.input}
-                    onChange={handleFieldChange}
-                  />
-                </div>
-                <div className={styles.inputWrapper}>
-                  <div className={styles.inputLabel}>{t('common.password')}</div>
-                  <Input.Password
-                    fluid
-                    ref={handlePasswordFieldRef}
-                    name="password"
-                    value={data.password}
-                    maxLength={256}
-                    readOnly={isSubmitting}
-                    className={styles.input}
-                    onChange={handleFieldChange}
-                  />
-                </div>
-                <Form.Button
-                  fluid
-                  primary
-                  icon="right arrow"
-                  labelPosition="right"
-                  content={t('action.logIn')}
-                  loading={isSubmitting}
-                  disabled={isSubmitting}
-                />
-              </Form>
-            </div>
-            <div className={styles.poweredBy}>
-              <p className={styles.poweredByText}>
-                <Trans i18nKey="common.poweredByPlanner">
-                  {'Powered by '}
-                  <a href="https://github.com/topchiyev/planner" target="_blank" rel="noreferrer">
-                    PLANNER
-                  </a>
-                </Trans>
-              </p>
-            </div>
+    <main className={styles.wrapper}>
+      <section className={styles.login}>
+        <div className={styles.logoWrapper}>
+          <Brand />
+        </div>
+        {bootstrap.instanceName && <p className={styles.instanceName}>{bootstrap.instanceName}</p>}
+        <Header
+          as="h1"
+          className={styles.formTitle}
+          content={t('common.logIn', { context: 'title' })}
+        />
+        {message && (
+          <Message
+            {...{
+              [message.type]: true,
+            }}
+            visible
+            content={t(message.content)}
+            onDismiss={handleMessageDismiss}
+          />
+        )}
+        <Form size="large" onSubmit={handleSubmit}>
+          <div className={styles.inputWrapper}>
+            <label htmlFor="planner-login-user">{t('common.emailOrUsername')}</label>
+            <Input
+              fluid
+              ref={handleEmailOrUsernameFieldRef}
+              id="planner-login-user"
+              autoComplete="username"
+              name="emailOrUsername"
+              value={data.emailOrUsername}
+              maxLength={256}
+              readOnly={isSubmitting}
+              onChange={handleFieldChange}
+            />
           </div>
-        </Grid.Column>
-        <Grid.Column
-          computer={10}
-          only="computer"
-          className={classNames(styles.gridItem, styles.cover)}
-        >
-          <div className={styles.coverOverlay} />
-        </Grid.Column>
-      </Grid>
+          <div className={styles.inputWrapper}>
+            <label htmlFor="planner-login-password">{t('common.password')}</label>
+            <Input.Password
+              fluid
+              ref={handlePasswordFieldRef}
+              id="planner-login-password"
+              autoComplete="current-password"
+              name="password"
+              value={data.password}
+              maxLength={256}
+              readOnly={isSubmitting}
+              onChange={handleFieldChange}
+            />
+          </div>
+          <Form.Button
+            fluid
+            primary
+            icon="right arrow"
+            labelPosition="right"
+            content={t('action.logIn')}
+            loading={isSubmitting}
+            disabled={isSubmitting}
+          />
+        </Form>
+        <p className={styles.poweredByText}>
+          <Trans i18nKey="common.poweredByPlanner">
+            {'Powered by '}
+            <a href="https://github.com/topchiyev/planner" target="_blank" rel="noreferrer">
+              PLANNER
+            </a>
+          </Trans>
+        </p>
+      </section>
       {step === AccessTokenSteps.ACCEPT_TERMS && <TermsModal />}
       {step === AccessTokenSteps.VERIFY_TOTP && <TotpChallengeModal />}
-    </div>
+    </main>
   );
 });
 

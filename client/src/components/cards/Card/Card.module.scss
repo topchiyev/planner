@@ -9,7 +9,7 @@
     box-shadow: none;
     border-radius: 3px;
     box-sizing: content-box;
-    color: #798d99;
+    color: var(--text-muted);
     display: inline-block;
     margin: 0;
     min-height: auto;
@@ -24,8 +24,8 @@
     z-index: 1000;
 
     &:hover {
-      background: #ebeef0;
-      color: #516b7a;
+      background: var(--column);
+      color: var(--text-muted);
     }
   }
 
@@ -49,15 +49,15 @@
   }
 
   .wrapper {
-    background: #fff;
+    background: var(--surface);
     border-radius: 3px;
-    box-shadow: 0 1px 0 #ccc;
+    box-shadow: 0 1px 0 var(--divider);
     overflow: hidden;
     position: relative;
 
     &:hover {
-      background: #f5f6f7;
-      border-bottom-color: rgba(9, 30, 66, 0.25);
+      background: var(--surface);
+      border-bottom-color: var(--divider);
 
       .actionsButton {
         opacity: 1;

@@ -5,10 +5,10 @@
 
 :global(#app) {
   .addButton {
-    background: rgba(0, 0, 0, 0.24);
+    background: var(--column);
     border-radius: 50%;
     box-shadow: none;
-    color: #fff;
+    color: var(--text);
     line-height: 36px;
     margin: 0;
     padding: 0;
@@ -17,7 +17,7 @@
     width: 36px;
 
     &:hover {
-      background: rgba(0, 0, 0, 0.32);
+      background: var(--selection);
     }
   }
 

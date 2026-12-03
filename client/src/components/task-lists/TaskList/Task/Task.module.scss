@@ -31,7 +31,7 @@
     width: 28px;
 
     &:hover {
-      background: rgba(9, 30, 66, 0.08);
+      background: var(--selection);
     }
   }
 
@@ -49,7 +49,7 @@
   }
 
   .contentHoverable:hover {
-    background: rgba(9, 30, 66, 0.04);
+    background: var(--column);
 
     .button {
       opacity: 1;
@@ -57,7 +57,7 @@
   }
 
   .icon {
-    color: rgba(9, 30, 66, 0.24);
+    color: var(--text-muted);
     margin-right: 8px;
   }
 
@@ -68,7 +68,7 @@
   }
 
   .nameCompleted {
-    color: #aaa;
+    color: var(--text-muted);
     text-decoration: line-through;
   }
 
@@ -85,7 +85,7 @@
   .text {
     background: transparent;
     border-radius: 3px;
-    color: #17394d;
+    color: var(--text);
     display: inline-block;
     font-size: 15px;
     line-height: 1.5;
@@ -120,6 +120,6 @@
   }
 
   .wrapperDragging {
-    background: rgba(247, 246, 247, 0.8);
+    background: var(--surface);
   }
 }

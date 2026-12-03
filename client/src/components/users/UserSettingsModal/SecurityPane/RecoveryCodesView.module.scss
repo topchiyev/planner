@@ -5,8 +5,8 @@
 
 :global(#app) {
   .wrapper {
-    background: #fafafa;
-    border: 1px solid #e0e0e0;
+    background: var(--surface);
+    border: 1px solid var(--divider);
     border-radius: 6px;
     padding: 12px;
   }

@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Görünüm',
+      themeMode_system: 'Sistem',
+      themeMode_light: 'Açık',
+      themeMode_dark: 'Koyu',
       aboutApp_title: 'Uygulama hakkında',
       aboutPlanner_title: 'PLANNER Hakkında',
       accessToken: 'Erişim jetonu',

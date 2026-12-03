@@ -5,7 +5,7 @@
 
 :global {
   #app {
-    background: #22252a;
+    background: var(--canvas);
     overflow-x: auto;
 
     &::-webkit-scrollbar {
@@ -19,7 +19,9 @@
       }
 
       &__suggestions {
-        border: 1px solid #d4d4d5;
+        background: var(--surface) !important;
+        color: var(--text);
+        border: 1px solid var(--divider);
         border-radius: 3px;
         border-width: 0;
         box-shadow: 0 8px 16px -4px rgba(9, 45, 66, 0.25),
@@ -31,24 +33,25 @@
           padding: 8px 12px;
 
           &--focused {
-            background-color: rgba(0, 0, 0, 0.05);
-            color: rgba(0, 0, 0, 0.95);
+            background-color: var(--selection);
+            color: var(--selection-text);
           }
         }
       }
     }
 
     .react-datepicker {
+      background: var(--surface);
       border: 0;
-      color: #444444;
+      color: var(--text);
       font-size: 14px;
-      font-family: "Nunitoga", "Helvetica Neue", Arial, Helvetica, sans-serif;
+      font-family: var(--ui-font);
       padding-bottom: 8px;
     }
 
     .react-datepicker__current-month,
     .react-datepicker-time__header {
-      color: #444;
+      color: var(--text);
       font-weight: normal;
       font-size: 14px;
       line-height: 32px;
@@ -57,7 +60,7 @@
     }
 
     .react-datepicker__header {
-      background: #fff;
+      background: var(--surface);
       border: 0;
       padding: 0;
     }
@@ -65,33 +68,34 @@
     .react-datepicker__day-name,
     .react-datepicker__day,
     .react-datepicker__time-name {
-      color: #444;
+      color: var(--text);
       width: 40px;
       margin: 0;
       border-style: solid;
       border-width: 0 0 1px 1px;
-      border-color: rgba(34, 36, 38, 0.15);
+      border-color: var(--divider);
     }
 
     .react-datepicker__day--selected,
     .react-datepicker__day--in-selecting-range,
     .react-datepicker__day--in-range {
       border-radius: 0;
-      color: #fff;
+      color: var(--primary-action-text);
+      background: var(--primary-action);
     }
 
     .react-datepicker__day-names,
     .react-datepicker__week {
-      border-right: 1px solid #c2ccd1;
+      border-right: 1px solid var(--divider);
     }
 
     .react-datepicker__day-names {
-      background: #ebeef0;
-      border-top: 1px solid #c2ccd1;
+      background: var(--column);
+      border-top: 1px solid var(--divider);
     }
 
     .react-datepicker__day--outside-month {
-      color: rgba(68, 68, 68, 0.3);
+      color: var(--text-muted);
     }
 
     .react-datepicker__month {
@@ -118,7 +122,9 @@
     .react-datepicker__day {
       outline: none;
 
-      &:hover {
+      &:hover, &--keyboard-selected {
+        background: var(--selection);
+        color: var(--selection-text);
         border-radius: 0;
       }
     }
@@ -128,9 +134,9 @@
     }
 
     .ui.input.error > input {
-      background-color: #fff6f6 !important;
-      border-color: #e0b4b4 !important;
-      color: #9f3a38 !important;
+      background-color: var(--danger-surface) !important;
+      border-color: var(--danger-border) !important;
+      color: var(--danger-text) !important;
       -webkit-box-shadow: none !important;
       box-shadow: none !important;
     }
@@ -147,9 +153,22 @@
     height: 100%;
   }
 
-  .g-root {
+  #app.g-root {
+    --g-color-base-background: var(--surface);
+    --g-color-base-float: var(--surface);
+    --g-color-base-modal: var(--surface);
+    --g-color-base-generic: var(--column);
+    --g-color-base-selection: var(--selection);
+    --g-color-base-brand: var(--primary-action);
+    --g-color-text-brand-contrast: var(--primary-action-text);
+    --g-color-text-primary: var(--text);
+    --g-color-text-secondary: var(--text-muted);
+    --g-color-text-link: var(--selection-text);
+    --g-color-text-link-hover: var(--selection-text);
+    --g-color-line-generic: var(--divider);
+    --g-color-line-focus: var(--focus-ring);
     --g-font-family-monospace: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace !important;
-    --g-font-family-sans: "Nunitoga", "Helvetica Neue", Arial, Helvetica, sans-serif !important;
+    --g-font-family-sans: var(--ui-font) !important;
 
     .g-md-settings-content__separator,
     .g-md-settings-content__toolbar,
@@ -159,11 +178,14 @@
   }
 
   .yfm {
-    --yfm-color-accent: #2185d0 !important;
-    --yfm-color-link: #1e70bf !important;
-    --yfm-color-text: #17394d !important;
+    --yfm-color-inline-code: var(--text) !important;
+    --yfm-color-inline-code-background: var(--column) !important;
+    --yfm-color-code-background: var(--field-surface) !important;
+    --yfm-color-accent: var(--focus-ring) !important;
+    --yfm-color-link: var(--focus-ring) !important;
+    --yfm-color-text: var(--text) !important;
     --yfm-font-family-monospace: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace !important;
-    --yfm-font-family-sans: "Nunitoga", "Helvetica Neue", Arial, Helvetica, sans-serif !important;
+    --yfm-font-family-sans: var(--ui-font) !important;
 
     font-size: 1em !important;
 
@@ -206,8 +228,8 @@
     }
 
     .mention {
-      color: #0366d6;
-      background-color: #f1f8ff;
+      color: var(--selection-text);
+      background-color: var(--selection);
       border-radius: 3px;
       padding: 0 2px;
     }
@@ -228,20 +250,20 @@
     display: block;
     overflow-x: auto;
     padding: .5em;
-    color: #333;
-    background: #f8f8f8
+    color: var(--text);
+    background: var(--field-surface)
   }
 
   .hljs-comment,
   .hljs-quote {
-    color: #998;
+    color: var(--text-muted);
     font-style: italic
   }
 
   .hljs-keyword,
   .hljs-selector-tag,
   .hljs-subst {
-    color: #333;
+    color: var(--text);
     font-weight: bold;
   }
 
@@ -250,18 +272,18 @@
   .hljs-tag .hljs-attr,
   .hljs-template-variable,
   .hljs-variable {
-    color: teal
+    color: var(--selection-text)
   }
 
   .hljs-doctag,
   .hljs-string {
-    color: #d14
+    color: var(--danger-text)
   }
 
   .hljs-section,
   .hljs-selector-id,
   .hljs-title {
-    color: #900;
+    color: var(--danger-text);
     font-weight: bold;
   }
 
@@ -271,43 +293,43 @@
 
   .hljs-class .hljs-title,
   .hljs-type {
-    color: #458;
+    color: var(--selection-text);
     font-weight: bold;
   }
 
   .hljs-attribute,
   .hljs-name,
   .hljs-tag {
-    color: navy;
+    color: var(--selection-text);
     font-weight: normal
   }
 
   .hljs-link,
   .hljs-regexp {
-    color: #009926
+    color: var(--success-text)
   }
 
   .hljs-bullet,
   .hljs-symbol {
-    color: #990073
+    color: var(--danger-text)
   }
 
   .hljs-built_in,
   .hljs-builtin-name {
-    color: #0086b3
+    color: var(--selection-text)
   }
 
   .hljs-meta {
-    color: #999;
+    color: var(--text-muted);
     font-weight: bold;
   }
 
   .hljs-deletion {
-    background: #fdd
+    background: var(--danger-surface)
   }
 
   .hljs-addition {
-    background: #dfd
+    background: var(--success-surface)
   }
 
   .hljs-emphasis {
@@ -325,12 +347,12 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: rgba(0, 0, 0, 0.1);
+    background: var(--column);
     border-radius: 0px;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--field-border);
     border-radius: 5px;
     cursor: pointer;
     transition: color 0.2s ease;
@@ -338,11 +360,11 @@
   }
 
   ::-webkit-scrollbar-thumb:window-inactive {
-    background: rgba(0, 0, 0, 0.15);
+    background: var(--divider);
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(128, 135, 139, 0.8);
+    background: var(--text-muted);
   }
 }
 
@@ -359,94 +381,117 @@
   /* Backgrounds */
 
   .backgroundMuddyGrey {
+    --swatch-ink: #fff;
     background: #69655a !important;
   }
 
   .backgroundAutumnLeafs {
+    --swatch-ink: #000;
     background: #c9b037 !important;
   }
 
   .backgroundMorningSky {
+    --swatch-ink: #000;
     background: #52b9d5 !important;
   }
 
   .backgroundAntiqueBlue {
+    --swatch-ink: #000;
     background: #6c99bb !important;
   }
 
   .backgroundAntiqueBlueSoft {
+    --swatch-ink: #000;
     background: #c7dcee !important;
   }
 
   .backgroundEggYellow {
+    --swatch-ink: #000;
     background: #f9c423 !important;
   }
 
   .backgroundDesertSand {
+    --swatch-ink: #000;
     background: #fad371 !important;
   }
 
   .backgroundDarkGranite {
+    --swatch-ink: #000;
     background: #8b8680 !important;
   }
 
   .backgroundDarkGraniteSoft {
+    --swatch-ink: #000;
     background: #d8d6d3 !important;
   }
 
   .backgroundFreshSalad {
+    --swatch-ink: #000;
     background: #ced85e !important;
   }
 
   .backgroundLagoonBlue {
+    --swatch-ink: #000;
     background: #109dc0 !important;
   }
 
   .backgroundLagoonBlueSoft {
+    --swatch-ink: #000;
     background: #bfe3ee !important;
   }
 
   .backgroundMidnightBlue {
+    --swatch-ink: #fff;
     background: #0a63a0 !important;
   }
 
   .backgroundLightOrange {
+    --swatch-ink: #000;
     background: #fdae5f !important;
   }
 
   .backgroundPumpkinOrange {
+    --swatch-ink: #000;
     background: #ed9223 !important;
   }
 
   .backgroundPumpkinOrangeSoft {
+    --swatch-ink: #000;
     background: #f6d2a8 !important;
   }
 
   .backgroundLightConcrete {
+    --swatch-ink: #000;
     background: #afb0a4 !important;
   }
 
   .backgroundSunnyGrass {
+    --swatch-ink: #000;
     background: #beca02 !important;
   }
 
   .backgroundNavyBlue {
+    --swatch-ink: #fff;
     background: #1d7299 !important;
   }
 
   .backgroundLilacEyes {
+    --swatch-ink: #fff;
     background: #406cbd !important;
   }
 
   .backgroundApricotRed {
+    --swatch-ink: #000;
     background: #fc736c !important;
   }
 
   .backgroundOrangePeel {
+    --swatch-ink: #000;
     background: #de692f !important;
   }
 
   .backgroundOrangePeelSoft {
+    --swatch-ink: #000;
     background: #f2c6ae !important;
   }
 
@@ -455,110 +500,137 @@
   }
 
   .backgroundBrightMoss {
+    --swatch-ink: #000;
     background: #96b352 !important;
   }
 
   .backgroundBrightMossSoft {
+    --swatch-ink: #000;
     background: #d7e4b6 !important;
   }
 
   .backgroundDeepOcean {
+    --swatch-ink: #fff;
     background: #004c70 !important;
   }
 
   .backgroundSummerSky {
+    --swatch-ink: #000;
     background: #5d9cec !important;
   }
 
   .backgroundBerryRed {
+    --swatch-ink: #000;
     background: #e83855 !important;
   }
 
   .backgroundBerryRedSoft {
+    --swatch-ink: #000;
     background: #f6c6cf !important;
   }
 
   .backgroundLightCocoa {
+    --swatch-ink: #fff;
     background: #a85540 !important;
   }
 
   .backgroundGreyStone {
+    --swatch-ink: #000;
     background: #aab2bd !important;
   }
 
   .backgroundTankGreen {
+    --swatch-ink: #000;
     background: #8aa177 !important;
   }
 
   .backgroundCoralGreen {
+    --swatch-ink: #fff;
     background: #2b6a6c !important;
   }
 
   .backgroundSugarPlum {
+    --swatch-ink: #000;
     background: #7e86c7 !important;
   }
 
   .backgroundPinkTulip {
+    --swatch-ink: #000;
     background: #e34f7c !important;
   }
 
   .backgroundPinkTulipSoft {
+    --swatch-ink: #000;
     background: #f2c1d3 !important;
   }
 
   .backgroundShadyRust {
+    --swatch-ink: #fff;
     background: #87564a !important;
   }
 
   .backgroundWetRock {
+    --swatch-ink: #000;
     background: #83949b !important;
   }
 
   .backgroundWetMoss {
+    --swatch-ink: #000;
     background: #4a8753 !important;
   }
 
   .backgroundTurquoiseSea {
+    --swatch-ink: #000;
     background: #00858a !important;
   }
 
   .backgroundTurquoiseSeaSoft {
+    --swatch-ink: #000;
     background: #b7e1e3 !important;
   }
 
   .backgroundLavenderFields {
+    --swatch-ink: #000;
     background: #b287bd !important;
   }
 
   .backgroundPiggyRed {
+    --swatch-ink: #000;
     background: #f97394 !important;
   }
 
   .backgroundLightMud {
+    --swatch-ink: #000;
     background: #c7a57a !important;
   }
 
   .backgroundLightMudSoft {
+    --swatch-ink: #000;
     background: #e6d4bc !important;
   }
 
   .backgroundGunMetal {
+    --swatch-ink: #fff;
     background: #4f6573 !important;
   }
 
   .backgroundModernGreen {
+    --swatch-ink: #000;
     background: #77ce87 !important;
   }
 
   .backgroundFrenchCoast {
+    --swatch-ink: #000;
     background: #00b4b1 !important;
   }
 
   .backgroundSweetLilac {
+    --swatch-ink: #fff;
     background: #975298 !important;
   }
 
   .backgroundRedBurgundy {
+    --swatch-ink: #000;
     background: #ad5f7d !important;
   }
 

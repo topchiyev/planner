@@ -15,9 +15,9 @@
   }
 
   .wrapper {
-    background: #dce0e4;
+    background: var(--column);
     border-radius: 3px;
-    color: #6a808b;
+    color: var(--text-muted);
     display: inline-block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -27,8 +27,8 @@
   }
 
   .wrapperHoverable:hover {
-    background: #d2d8dc;
-    color: #17394d;
+    background: var(--selection);
+    color: var(--text);
   }
 
   /* Sizes */

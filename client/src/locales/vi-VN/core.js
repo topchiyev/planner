@@ -20,6 +20,10 @@ export default {
 
   translation: {
     common: {
+      appearance: 'Giao diện',
+      themeMode_system: 'Hệ thống',
+      themeMode_light: 'Sáng',
+      themeMode_dark: 'Tối',
       aboutApp_title: 'Về ứng dụng',
       aboutPlanner_title: 'Về PLANNER',
       accessToken: 'Access token',
