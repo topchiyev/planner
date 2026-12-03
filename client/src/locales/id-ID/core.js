@@ -268,7 +268,6 @@ export default {
       forPersonalProjects: 'Untuk proyek pribadi.',
       forTeamBasedProjects: 'Untuk proyek berbasis tim.',
       fromComputer_title: 'Dari komputer',
-      fromTrello: 'Dari Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Kunci lengkap disembunyikan karena alasan keamanan. Buat ulang untuk membuat yang baru.',
       general: 'Umum',
@@ -279,7 +278,6 @@ export default {
       host: 'Host',
       hours: 'Jam',
       identity: 'Identitas',
-      importBoard_title: 'Impor papan',
       information: 'Informasi',
       invalidCurrentPassword: 'Kata sandi saat ini tidak valid',
       kanban: 'Kanban',
@@ -571,7 +569,6 @@ export default {
       goBack: 'Kembali',
       hideHiddenProjects: 'Sembunyikan proyek tersembunyi',
       hideProjectList: 'Sembunyikan daftar proyek',
-      import: 'Impor',
       join: 'Bergabung',
       leave: 'Keluar',
       leaveBoard: 'Keluar dari papan',

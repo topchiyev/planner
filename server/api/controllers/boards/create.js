@@ -8,7 +8,7 @@
  * /projects/{projectId}/boards:
  *   post:
  *     summary: Create board
- *     description: Creates a board within a project. Supports importing from Trello. Requires project manager permissions.
+ *     description: Creates a board within a project. Requires project manager permissions.
  *     tags:
  *       - Boards
  *     operationId: createBoard
@@ -23,7 +23,7 @@
  *     requestBody:
  *       required: true
  *       content:
- *         multipart/form-data:
+ *         application/json:
  *           schema:
  *             type: object
  *             required:
@@ -40,15 +40,6 @@
  *                 maxLength: 128
  *                 description: Name/title of the board
  *                 example: Development Board
- *               importType:
- *                 type: string
- *                 enum: [trello]
- *                 description: Type of import
- *                 example: trello
- *               importFile:
- *                 type: string
- *                 format: binary
- *                 description: Import file
  *               requestId:
  *                 type: string
  *                 maxLength: 128
@@ -82,27 +73,6 @@
  *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
- *       422:
- *         description: Import file upload error
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               required:
- *                 - code
- *                 - message
- *               properties:
- *                 code:
- *                   type: string
- *                   description: Error code
- *                   example: E_UNPROCESSABLE_ENTITY
- *                 message:
- *                   type: string
- *                   enum:
- *                     - No import file was uploaded
- *                     - Invalid import file
- *                   description: Specific error message
- *                   example: No import file was uploaded
  */
 
 const { idInput } = require('../../../utils/inputs');
@@ -111,11 +81,8 @@ const Errors = {
   PROJECT_NOT_FOUND: {
     projectNotFound: 'Project not found',
   },
-  NO_IMPORT_FILE_WAS_UPLOADED: {
-    noImportFileWasUploaded: 'No import file was uploaded',
-  },
-  INVALID_IMPORT_FILE: {
-    invalidImportFile: 'Invalid import file',
+  FILE_UPLOAD_NOT_SUPPORTED: {
+    badRequest: 'Board creation does not accept file uploads',
   },
 };
 
@@ -135,10 +102,6 @@ module.exports = {
       maxLength: 128,
       required: true,
     },
-    importType: {
-      type: 'string',
-      isIn: Object.values(Board.ImportTypes),
-    },
     requestId: {
       type: 'string',
       isNotEmptyString: true,
@@ -150,18 +113,16 @@ module.exports = {
     projectNotFound: {
       responseType: 'notFound',
     },
-    noImportFileWasUploaded: {
-      responseType: 'unprocessableEntity',
-    },
-    invalidImportFile: {
-      responseType: 'unprocessableEntity',
-    },
-    uploadError: {
-      responseType: 'unprocessableEntity',
+    badRequest: {
+      responseType: 'badRequest',
     },
   },
 
-  async fn(inputs, exits) {
+  async fn(inputs) {
+    if (!this.req.isSocket && this.req.is('multipart/form-data')) {
+      throw Errors.FILE_UPLOAD_NOT_SUPPORTED;
+    }
+
     const { currentUser } = this.req;
 
     const project = await Project.qm.getOneById(inputs.projectId);
@@ -176,33 +137,6 @@ module.exports = {
       throw Errors.PROJECT_NOT_FOUND; // Forbidden
     }
 
-    let boardImport;
-    if (inputs.importType) {
-      let files;
-      try {
-        files = await sails.helpers.utils.receiveFile(this.req.file('importFile'), false);
-      } catch (error) {
-        return exits.uploadError(error.message); // TODO: add error
-      }
-
-      if (files.length === 0) {
-        throw Errors.NO_IMPORT_FILE_WAS_UPLOADED;
-      }
-
-      const file = _.last(files);
-
-      if (inputs.importType === Board.ImportTypes.TRELLO) {
-        const trelloBoard = await sails.helpers.boards
-          .processUploadedTrelloImportFile(file)
-          .intercept('invalidFile', () => Errors.INVALID_IMPORT_FILE);
-
-        boardImport = {
-          type: inputs.importType,
-          board: trelloBoard,
-        };
-      }
-    }
-
     const values = _.pick(inputs, ['position', 'name']);
 
     const { board, boardMembership } = await sails.helpers.boards.createOne.with({
@@ -210,17 +144,16 @@ module.exports = {
         ...values,
         project,
       },
-      import: boardImport,
       actorUser: currentUser,
       requestId: inputs.requestId,
       request: this.req,
     });
 
-    return exits.success({
+    return {
       item: board,
       included: {
         boardMemberships: [boardMembership],
       },
-    });
+    };
   },
 };

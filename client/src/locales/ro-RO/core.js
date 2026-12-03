@@ -282,7 +282,6 @@ export default {
       forPersonalProjects: 'Pentru proiecte personale.',
       forTeamBasedProjects: 'Pentru proiecte bazate pe echipă.',
       fromComputer_title: 'De pe computer',
-      fromTrello: 'De pe Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Cheia completă este ascunsă din motive de securitate. Regenerați-o pentru a crea una nouă.',
       general: 'General',
@@ -293,7 +292,6 @@ export default {
       host: 'Gazdă',
       hours: 'Ore',
       identity: 'Identitate',
-      importBoard_title: 'Import tablă',
       information: 'Informații',
       invalidCurrentPassword: 'Parolă actuală nevalidă',
       kanban: 'Kanban',
@@ -575,7 +573,6 @@ export default {
       goBack: 'Înapoi',
       hideHiddenProjects: 'Ascunde proiectele ascunse',
       hideProjectList: 'Ascunde lista de proiecte',
-      import: 'Import',
       join: 'Alăturați-vă',
       leave: 'Părăsiți',
       leaveBoard: 'Părăsiți bordul',

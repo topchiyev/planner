@@ -240,7 +240,6 @@ export default {
       forPersonalProjects: 'Per a projectes personals.',
       forTeamBasedProjects: 'Per a projectes en equip.',
       fromComputer_title: "Des de l'ordinador",
-      fromTrello: 'Des de Trello',
       fullKeyIsHiddenForSecurityReasons:
         'La clau completa està oculta per raons de seguretat. Regenera-la per crear una de nova.',
       general: 'General',
@@ -251,7 +250,6 @@ export default {
       host: 'Amfitrió',
       hours: 'Hores',
       identity: 'Identitat',
-      importBoard_title: 'Importar tauler',
       information: 'Informació',
       invalidCurrentPassword: 'Contrasenya actual incorrecta',
       invalidTotpCode: 'Codi TOTP o de recuperació no vàlid',
@@ -582,7 +580,6 @@ export default {
       goBack: 'Enrere',
       hideHiddenProjects: 'Amagar projectes ocults',
       hideProjectList: 'Ocultar la llista de projectes',
-      import: 'Importar',
       join: 'Unir-se',
       leave: 'Abandonar',
       leaveBoard: 'Abandonar tauler',

@@ -276,7 +276,6 @@ export default {
       forPersonalProjects: 'Személyes projektekhez.',
       forTeamBasedProjects: 'Csapatalapú projektekhez.',
       fromComputer_title: 'Számítógépről',
-      fromTrello: 'Trello-ról',
       fullKeyIsHiddenForSecurityReasons:
         'A teljes kulcs biztonsági okokból rejtett. Generálja újra egy új létrehozásához.',
       general: 'Általános',
@@ -287,7 +286,6 @@ export default {
       host: 'Host',
       hours: 'Órák',
       identity: 'Személyazonosság',
-      importBoard_title: 'Tábla importálása',
       information: 'Információ',
       invalidCurrentPassword: 'Érvénytelen jelenlegi jelszó',
       kanban: 'Kanban',
@@ -572,7 +570,6 @@ export default {
       goBack: 'Vissza',
       hideHiddenProjects: 'Rejtett projektek elrejtése',
       hideProjectList: 'Projektlista elrejtése',
-      import: 'Importálás',
       join: 'Csatlakozás',
       leave: 'Kilépés',
       leaveBoard: 'Tábla elhagyása',

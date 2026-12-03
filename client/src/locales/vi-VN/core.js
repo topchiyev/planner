@@ -272,7 +272,6 @@ export default {
       forPersonalProjects: 'Dành cho các dự án cá nhân.',
       forTeamBasedProjects: 'Dành cho các dự án nhóm.',
       fromComputer_title: 'Từ máy tính',
-      fromTrello: 'Từ Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Mã đầy đủ bị ẩn vì lý do bảo mật. Hãy tạo lại để có mã mới.',
       general: 'Chung',
@@ -283,7 +282,6 @@ export default {
       host: 'Máy chủ (Host)',
       hours: 'Giờ',
       identity: 'Danh tính',
-      importBoard_title: 'Nhập bảng',
       information: 'Thông tin',
       invalidCurrentPassword: 'Mật khẩu hiện tại không hợp lệ',
       kanban: 'Kanban',
@@ -568,7 +566,6 @@ export default {
       goBack: 'Quay lại',
       hideHiddenProjects: 'Không hiển thị dự án đã ẩn',
       hideProjectList: 'Ẩn danh sách dự án',
-      import: 'Nhập',
       join: 'Tham gia',
       leave: 'Rời khỏi',
       leaveBoard: 'Rời khỏi bảng',

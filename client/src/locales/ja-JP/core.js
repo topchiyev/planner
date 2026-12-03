@@ -270,7 +270,6 @@ export default {
       forPersonalProjects: '個人プロジェクト用。',
       forTeamBasedProjects: 'チームベースプロジェクト用。',
       fromComputer_title: 'コンピューターから',
-      fromTrello: 'Trelloから',
       fullKeyIsHiddenForSecurityReasons:
         'セキュリティ上の理由により、完全なキーは非表示になっています。新しいキーを作成するには再生成してください。',
       general: '一般',
@@ -281,7 +280,6 @@ export default {
       host: 'ホスト',
       hours: '時間',
       identity: '身元',
-      importBoard_title: 'インポートボード',
       information: '情報',
       invalidCurrentPassword: '現在のパスワードが無効',
       kanban: 'カンバン',
@@ -568,7 +566,6 @@ export default {
       goBack: '戻る',
       hideHiddenProjects: '非表示のプロジェクトを隠す',
       hideProjectList: 'プロジェクトリストを非表示',
-      import: 'インポート',
       join: '参加',
       leave: '退出',
       leaveBoard: 'ボードから退出',

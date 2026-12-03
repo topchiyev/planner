@@ -278,7 +278,6 @@ export default {
       forPersonalProjects: 'Per progetti personali.',
       forTeamBasedProjects: 'Per progetti di gruppo.',
       fromComputer_title: 'Dal computer',
-      fromTrello: 'Da Trello',
       fullKeyIsHiddenForSecurityReasons:
         'La chiave completa è nascosta per motivi di sicurezza. Rigenerala per crearne una nuova.',
       general: 'Generale',
@@ -289,7 +288,6 @@ export default {
       host: 'Host',
       hours: 'Ore',
       identity: 'Identità',
-      importBoard_title: 'Importa board',
       information: 'Informazione',
       invalidCurrentPassword: 'Password corrente non valida',
       kanban: 'Kanban',
@@ -578,7 +576,6 @@ export default {
       goBack: 'Indietro',
       hideHiddenProjects: 'Nascondi progetti nascosti',
       hideProjectList: 'Nascondi lista dei progetti',
-      import: 'Importa',
       join: 'Entra',
       leave: 'Abbandona',
       leaveBoard: 'Abbandona bacheca',

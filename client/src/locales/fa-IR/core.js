@@ -245,7 +245,6 @@ export default {
       forPersonalProjects: 'برای پروژه‌های شخصی.',
       forTeamBasedProjects: 'برای پروژه‌های تیمی.',
       fromComputer_title: 'از کامپیوتر',
-      fromTrello: 'از Trello',
       fullKeyIsHiddenForSecurityReasons:
         'کلید کامل به دلایل امنیتی مخفی است. آن را بازسازی کنید تا یک کلید جدید ایجاد شود.',
       general: 'عمومی',
@@ -256,7 +255,6 @@ export default {
       host: 'میزبان',
       hours: 'ساعت‌ها',
       identity: 'هویت',
-      importBoard_title: 'وارد کردن برد',
       information: 'اطلاعات',
       invalidCurrentPassword: 'رمز عبور فعلی نامعتبر است',
       invalidTotpCode: 'کد TOTP یا کد بازیابی نامعتبر است',
@@ -573,7 +571,6 @@ export default {
       goBack: 'بازگشت',
       hideHiddenProjects: 'پنهان کردن پروژه‌های مخفی',
       hideProjectList: 'مخفی کردن لیست پروژه‌ها',
-      import: 'وارد کردن',
       join: 'پیوستن',
       leave: 'ترک کردن',
       leaveBoard: 'ترک برد',

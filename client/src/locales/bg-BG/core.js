@@ -248,7 +248,6 @@ export default {
       forPersonalProjects: 'За лични проекти.',
       forTeamBasedProjects: 'За екипни проекти.',
       fromComputer_title: 'От компютър',
-      fromTrello: 'От Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Пълният ключ е скрит от съображения за сигурност. Регенерирайте го, за да създадете нов.',
       general: 'Общ',
@@ -259,7 +258,6 @@ export default {
       host: 'Хост',
       hours: 'Часове',
       identity: 'Самоличност',
-      importBoard_title: 'Импортиране на табло',
       information: 'Информация',
       invalidCurrentPassword: 'Невалидна текуща парола',
       invalidTotpCode: 'Невалиден TOTP код или код за възстановяване',
@@ -579,7 +577,6 @@ export default {
       goBack: 'Назад',
       hideHiddenProjects: 'Скриване на скритите проекти',
       hideProjectList: 'Скриване на списъка с проекти',
-      import: 'Импортиране',
       join: 'Присъединяване',
       leave: 'Напускане',
       leaveBoard: 'Напускане на дъската',

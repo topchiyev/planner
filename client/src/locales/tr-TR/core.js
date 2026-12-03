@@ -277,7 +277,6 @@ export default {
       forPersonalProjects: 'Kişisel projeler için.',
       forTeamBasedProjects: 'Takım tabanlı projeler için.',
       fromComputer_title: 'Bilgisayardan',
-      fromTrello: "Trello'dan",
       fullKeyIsHiddenForSecurityReasons:
         'Tam anahtar güvenlik nedeniyle gizlenmiştir. Yeni bir tane oluşturmak için yeniden oluşturun.',
       general: 'Genel',
@@ -288,7 +287,6 @@ export default {
       host: 'Ana bilgisayar',
       hours: 'Saat',
       identity: 'Kimlik',
-      importBoard_title: 'Panoyu içe aktar',
       information: 'Bilgi',
       invalidCurrentPassword: 'Mevcut şifre yanlış',
       kanban: 'Kanban',
@@ -577,7 +575,6 @@ export default {
       goBack: 'Geri dön',
       hideHiddenProjects: 'Gizli projeleri gizle',
       hideProjectList: 'Proje listesini gizle',
-      import: 'İçe aktar',
       join: 'Katıl',
       leave: 'Ayrıl',
       leaveBoard: 'Panodan ayrıl',

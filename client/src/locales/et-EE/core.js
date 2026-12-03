@@ -273,7 +273,6 @@ export default {
       forPersonalProjects: 'Inimlikuks projektideks.',
       forTeamBasedProjects: 'Töögrupi põhised projektid.',
       fromComputer_title: 'Arvutist',
-      fromTrello: 'Trellost',
       fullKeyIsHiddenForSecurityReasons:
         'Täielik võti on turvakaalutlustel peidetud. Taasta see, et luua uus.',
       general: 'Üldine',
@@ -284,7 +283,6 @@ export default {
       host: 'Host',
       hours: 'Tunnid',
       identity: 'Identiteet',
-      importBoard_title: 'Impordi tahvel',
       information: 'Informatsioon',
       invalidCurrentPassword: 'Vale praegune parool',
       kanban: 'Kanban',
@@ -570,7 +568,6 @@ export default {
       goBack: 'Mine tagasi',
       hideHiddenProjects: 'Peida peidetud projektid',
       hideProjectList: 'Peida projektiloend',
-      import: 'Impordi',
       join: 'Liitu',
       leave: 'Lahku',
       leaveBoard: 'Lahku tahvlilt',

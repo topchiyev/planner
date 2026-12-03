@@ -241,7 +241,6 @@ export default {
       forPersonalProjects: 'Za lične projekte.',
       forTeamBasedProjects: 'Za timske projekte.',
       fromComputer_title: 'Sa računara',
-      fromTrello: 'Sa Trello-a',
       fullKeyIsHiddenForSecurityReasons:
         'Kompletan ključ je sakriven iz bezbednosnih razloga. Regenerišite ga da biste kreirali novi.',
       general: 'Opšte',
@@ -252,7 +251,6 @@ export default {
       host: 'Host',
       hours: 'Sati',
       identity: 'Identitet',
-      importBoard_title: 'Uvezi tablu',
       information: 'Informacije',
       invalidCurrentPassword: 'Neispravna trenutna lozinka',
       invalidTotpCode: 'Neispravan TOTP ili kod za oporavak',
@@ -573,7 +571,6 @@ export default {
       goBack: 'Nazad',
       hideHiddenProjects: 'Sakrij skrivene projekte',
       hideProjectList: 'Sakrij listu projekata',
-      import: 'Uvezi',
       join: 'Pridruži se',
       leave: 'Napusti',
       leaveBoard: 'Napusti tablu',

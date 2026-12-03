@@ -273,7 +273,6 @@ export default {
       forPersonalProjects: 'Shaxsiy loyihalar uchun.',
       forTeamBasedProjects: 'Jamoa loyihalari uchun.',
       fromComputer_title: 'Kompyuterdan',
-      fromTrello: 'Trello dan',
       fullKeyIsHiddenForSecurityReasons:
         "To'liq kalit xavfsizlik sabablariga ko'ra yashirilgan. Yangi yaratish uchun uni qayta yarating.",
       general: 'Umumiy',
@@ -284,7 +283,6 @@ export default {
       host: 'Host',
       hours: 'Soat',
       identity: 'Shaxs',
-      importBoard_title: 'Doskani import qilish',
       information: 'Maʻlumot',
       invalidCurrentPassword: 'Hozirgi parol xato',
       kanban: 'Kanban',
@@ -570,7 +568,6 @@ export default {
       goBack: 'Orqaga qaytish',
       hideHiddenProjects: 'Yashirilgan loyihalarni yashirish',
       hideProjectList: "Loyihalar ro'yxatini yashirish",
-      import: 'Import qilish',
       join: "Qo'shilish",
       leave: 'Tark etish',
       leaveBoard: 'Doskadan chiqish',

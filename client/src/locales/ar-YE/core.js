@@ -268,7 +268,6 @@ export default {
       forPersonalProjects: 'للمشاريع الشخصية.',
       forTeamBasedProjects: 'للمشاريع الجماعية.',
       fromComputer_title: 'من الكمبيوتر',
-      fromTrello: 'من Trello',
       fullKeyIsHiddenForSecurityReasons:
         'المفتاح الكامل مخفي لأسباب أمنية. قم بإعادة إنشائه لإنشاء واحد جديد.',
       general: 'عام',
@@ -279,7 +278,6 @@ export default {
       host: 'المضيف',
       hours: 'ساعات',
       identity: 'الهوية',
-      importBoard_title: 'استيراد اللوحة',
       information: 'المعلومات',
       invalidCurrentPassword: 'كلمة المرور الحالية غير صالحة',
       kanban: 'كانبان',
@@ -563,7 +561,6 @@ export default {
       goBack: 'رجوع',
       hideHiddenProjects: 'إخفاء المشاريع المخفية',
       hideProjectList: 'إخفاء قائمة المشاريع',
-      import: 'استيراد',
       join: 'انضمام',
       leave: 'مغادرة',
       leaveBoard: 'غادر اللوحة',

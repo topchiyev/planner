@@ -289,7 +289,6 @@ export default {
       forPersonalProjects: 'Για προσωπικά έργα.',
       forTeamBasedProjects: 'Για έργα βασισμένα σε ομάδες.',
       fromComputer_title: 'Από υπολογιστή',
-      fromTrello: 'Από Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Το πλήρες κλειδί είναι κρυφό για λόγους ασφαλείας. Αναδημιουργήστε το για να δημιουργήσετε ένα νέο.',
       general: 'Γενικά',
@@ -300,7 +299,6 @@ export default {
       host: 'Κεντρικός υπολογιστής',
       hours: 'Ώρες',
       identity: 'Ταυτότητα',
-      importBoard_title: 'Εισαγωγή πίνακα',
       information: 'Πληροφορίες',
       invalidCurrentPassword: 'Μη έγκυρος τρέχων κωδικός',
       kanban: 'Kanban',
@@ -595,7 +593,6 @@ export default {
       goBack: 'Πίσω',
       hideHiddenProjects: 'Απόκρυψη κρυφών έργων',
       hideProjectList: 'Απόκρυψη λίστας έργων',
-      import: 'Εισαγωγή',
       join: 'Συμμετοχή',
       leave: 'Αποχώρηση',
       leaveBoard: 'Αποχώρηση από τον πίνακα',

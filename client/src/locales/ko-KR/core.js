@@ -228,7 +228,6 @@ export default {
       forPersonalProjects: '개인 프로젝트용.',
       forTeamBasedProjects: '팀 기반 프로젝트용.',
       fromComputer_title: '컴퓨터에서',
-      fromTrello: 'Trello에서',
       fullKeyIsHiddenForSecurityReasons:
         '보안상의 이유로 전체 키가 숨겨져 있습니다. 새 키를 만들려면 재생성하십시오.',
       general: '일반',
@@ -239,7 +238,6 @@ export default {
       host: '호스트',
       hours: '시간',
       identity: '신원',
-      importBoard_title: '보드 가져오기',
       information: '정보',
       invalidCurrentPassword: '잘못된 현재 비밀번호',
       invalidTotpCode: '잘못된 TOTP 또는 복구 코드',
@@ -564,7 +562,6 @@ export default {
       goBack: '뒤로 가기',
       hideHiddenProjects: '숨겨진 프로젝트 숨기기',
       hideProjectList: '프로젝트 목록 숨기기',
-      import: '가져오기',
       join: '참여',
       leave: '떠나기',
       leaveBoard: '보드 떠나기',

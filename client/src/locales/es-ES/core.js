@@ -241,7 +241,6 @@ export default {
       forPersonalProjects: 'Para proyectos personales.',
       forTeamBasedProjects: 'Para proyectos en equipo.',
       fromComputer_title: 'Desde el ordenador',
-      fromTrello: 'Desde Trello',
       fullKeyIsHiddenForSecurityReasons:
         'La clave completa está oculta por razones de seguridad. Regénérala para crear una nueva.',
       general: 'General',
@@ -252,7 +251,6 @@ export default {
       host: 'Host',
       hours: 'Horas',
       identity: 'Identidad',
-      importBoard_title: 'Importar tablero',
       information: 'Información',
       invalidCurrentPassword: 'Contraseña actual incorrecta',
       invalidTotpCode: 'Código TOTP o de recuperación no válido',
@@ -582,7 +580,6 @@ export default {
       goBack: 'Volver',
       hideHiddenProjects: 'Ocultar proyectos ocultos',
       hideProjectList: 'Ocultar la lista de proyectos',
-      import: 'Importar',
       join: 'Unirse',
       leave: 'Abandonar',
       leaveBoard: 'Abandonar tablero',

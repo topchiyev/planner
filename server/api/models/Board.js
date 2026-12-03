@@ -106,13 +106,8 @@ const Views = {
   LIST: 'list',
 };
 
-const ImportTypes = {
-  TRELLO: 'trello',
-};
-
 module.exports = {
   Views,
-  ImportTypes,
 
   attributes: {
     //  ╔═╗╦═╗╦╔╦╗╦╔╦╗╦╦  ╦╔═╗╔═╗

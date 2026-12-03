@@ -16,7 +16,7 @@ import { rememberBoardView } from '../../../utils/board-view-memory';
 import ActionTypes from '../../../constants/ActionTypes';
 import ModalTypes from '../../../constants/ModalTypes';
 
-export function* createBoard(projectId, { import: boardImport, ...data }) {
+export function* createBoard(projectId, data) {
   const localId = yield call(createLocalId);
 
   const nextData = {
@@ -44,19 +44,7 @@ export function* createBoard(projectId, { import: boardImport, ...data }) {
     ({
       item: board,
       included: { boardMemberships },
-    } = yield boardImport
-      ? call(
-          request,
-          api.createBoardWithImport,
-          projectId,
-          {
-            ...nextData,
-            importType: boardImport.type,
-            importFile: boardImport.file,
-          },
-          localId,
-        )
-      : call(request, api.createBoard, projectId, nextData));
+    } = yield call(request, api.createBoard, projectId, nextData));
   } catch (error) {
     yield put(actions.createBoard.failure(localId, error));
     return;

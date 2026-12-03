@@ -281,7 +281,6 @@ export default {
       forPersonalProjects: 'Pro osobní projekty.',
       forTeamBasedProjects: 'Pro týmové projekty.',
       fromComputer_title: 'Z počítače',
-      fromTrello: 'Z Trella',
       fullKeyIsHiddenForSecurityReasons:
         'Celý klíč je z bezpečnostních důvodů skrytý. Vygenerujte ho znovu pro vytvoření nového.',
       general: 'Obecné',
@@ -292,7 +291,6 @@ export default {
       host: 'Host',
       hours: 'Hodiny',
       identity: 'Identita',
-      importBoard_title: 'Importovat nástěnku',
       information: 'Informace',
       invalidCurrentPassword: 'Neplatné aktuální heslo',
       kanban: 'Kanban',
@@ -571,7 +569,6 @@ export default {
       goBack: 'Zpět',
       hideHiddenProjects: 'Nezobrazovat skryté projekty',
       hideProjectList: 'Skrýt seznam projektů',
-      import: 'Import',
       join: 'Připojit',
       leave: 'Opustit',
       leaveBoard: 'Opustit nástěnku',

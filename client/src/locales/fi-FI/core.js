@@ -271,7 +271,6 @@ export default {
       forPersonalProjects: 'Henkilökohtaisiin projekteihin.',
       forTeamBasedProjects: 'Tiimipohjaisiin projekteihin.',
       fromComputer_title: 'Tietokoneelta',
-      fromTrello: 'Trellosta',
       fullKeyIsHiddenForSecurityReasons:
         'Koko avain on piilotettu turvallisuussyistä. Luo se uudelleen saadaksesi uuden.',
       general: 'Yleinen',
@@ -282,7 +281,6 @@ export default {
       host: 'Isäntä',
       hours: 'Tunnit',
       identity: 'Henkilöllisyys',
-      importBoard_title: 'Tuo taulu',
       information: 'Tiedot',
       invalidCurrentPassword: 'Virheellinen nykyinen salasana',
       kanban: 'Kanban',
@@ -573,7 +571,6 @@ export default {
       goBack: 'Palaa takaisin',
       hideHiddenProjects: 'Piilota piilotetut projektit',
       hideProjectList: 'Piilota projektilista',
-      import: 'Tuo',
       join: 'Liity',
       leave: 'Poistu',
       leaveBoard: 'Poistu taululta',

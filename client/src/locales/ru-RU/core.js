@@ -243,7 +243,6 @@ export default {
       forPersonalProjects: 'Для личных проектов.',
       forTeamBasedProjects: 'Для командных проектов.',
       fromComputer_title: 'С компьютера',
-      fromTrello: 'Из Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Полный ключ скрыт по соображениям безопасности. Перегенерируйте его, чтобы создать новый.',
       general: 'Основные',
@@ -254,7 +253,6 @@ export default {
       host: 'Хост',
       hours: 'Часы',
       identity: 'Личность',
-      importBoard_title: 'Импорт доски',
       information: 'Информация',
       invalidCurrentPassword: 'Неверный текущий пароль',
       invalidTotpCode: 'Неверный TOTP-код или код восстановления',
@@ -579,7 +577,6 @@ export default {
       goBack: 'Назад',
       hideHiddenProjects: 'Скрыть скрытые проекты',
       hideProjectList: 'Скрыть список проектов',
-      import: 'Импорт',
       join: 'Присоединиться',
       leave: 'Покинуть',
       leaveBoard: 'Покинуть доску',

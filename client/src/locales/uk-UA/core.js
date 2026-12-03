@@ -287,7 +287,6 @@ export default {
       forPersonalProjects: 'Для особистих проектів.',
       forTeamBasedProjects: 'Для командних проектів.',
       fromComputer_title: "З комп'ютера",
-      fromTrello: 'З Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Повний ключ приховано з міркувань безпеки. Перегенеруйте його, щоб створити новий.',
       general: 'Загальне',
@@ -298,7 +297,6 @@ export default {
       host: 'Хост',
       hours: 'Години',
       identity: 'Особистість',
-      importBoard_title: 'Імпортувати дошку',
       information: 'Інформація',
       invalidCurrentPassword: 'Невірний поточний пароль',
       kanban: 'Канбан',
@@ -576,7 +574,6 @@ export default {
       goBack: 'Назад',
       hideHiddenProjects: 'Сховати приховані проекти',
       hideProjectList: 'Приховати список проектів',
-      import: 'Імпортувати',
       join: 'Приєднатися',
       leave: 'Покинути',
       leaveBoard: 'Залишити дошку',

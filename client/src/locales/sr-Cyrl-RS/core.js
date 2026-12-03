@@ -282,7 +282,6 @@ export default {
       forPersonalProjects: 'За личне пројекте.',
       forTeamBasedProjects: 'За тимске пројекте.',
       fromComputer_title: 'Са рачунара',
-      fromTrello: 'Са Trello-а',
       fullKeyIsHiddenForSecurityReasons:
         'Комплетан кључ је сакривен из безбедносних разлога. Регенеришите га да бисте креирали нови.',
       general: 'Опште',
@@ -293,7 +292,6 @@ export default {
       host: 'Хост',
       hours: 'Сати',
       identity: 'Идентитет',
-      importBoard_title: 'Увези таблу',
       information: 'Информације',
       invalidCurrentPassword: 'Неисправна тренутна лозинка',
       kanban: 'Канбан',
@@ -571,7 +569,6 @@ export default {
       goBack: 'Назад',
       hideHiddenProjects: 'Сакриј скривене пројекте',
       hideProjectList: 'Сакриј листу пројеката',
-      import: 'Увези',
       join: 'Придружи се',
       leave: 'Напусти',
       leaveBoard: 'Напусти таблу',

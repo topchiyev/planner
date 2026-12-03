@@ -288,7 +288,6 @@ export default {
       forPersonalProjects: 'För personliga projekt.',
       forTeamBasedProjects: 'För teambaserade projekt.',
       fromComputer_title: 'Från dator',
-      fromTrello: 'Från Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Den fullständiga nyckeln är dold av säkerhetsskäl. Regenerera den för att skapa en ny.',
       general: 'Allmänt',
@@ -299,7 +298,6 @@ export default {
       host: 'Värd',
       hours: 'Timmar',
       identity: 'Identitet',
-      importBoard_title: 'Importera tavla',
       information: 'Information',
       invalidCurrentPassword: 'Ogiltigt nuvarande lösenord',
       kanban: 'Kanban',
@@ -581,7 +579,6 @@ export default {
       goBack: 'Gå tillbaka',
       hideHiddenProjects: 'Dölj dolda projekt',
       hideProjectList: 'Dölj projektlista',
-      import: 'Importera',
       join: 'Gå med',
       leave: 'Lämna',
       leaveBoard: 'Lämna tavla',

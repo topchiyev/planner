@@ -236,7 +236,6 @@ export default {
       forPersonalProjects: 'For personlige projekter.',
       forTeamBasedProjects: 'For team-baserede projekter.',
       fromComputer_title: 'Fra computer',
-      fromTrello: 'Fra Trello',
       fullKeyIsHiddenForSecurityReasons:
         'Den fulde nøgle er skjult af sikkerhedsmæssige årsager. Regenerer den for at oprette en ny.',
       general: 'Generelt',
@@ -247,7 +246,6 @@ export default {
       host: 'Vært',
       hours: 'Timer',
       identity: 'Identitet',
-      importBoard_title: 'Importer tavle',
       information: 'Information',
       invalidCurrentPassword: 'Nuværende adgangskode er ugyldig',
       invalidTotpCode: 'Ugyldig TOTP- eller gendannelseskode',
@@ -574,7 +572,6 @@ export default {
       goBack: 'Gå tilbage',
       hideHiddenProjects: 'Skjul skjulte projekter',
       hideProjectList: 'Skjul projektliste',
-      import: 'Importer',
       join: 'Deltag',
       leave: 'Forlad',
       leaveBoard: 'Forlad tavle',

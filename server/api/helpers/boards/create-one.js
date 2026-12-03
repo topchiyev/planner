@@ -9,9 +9,6 @@ module.exports = {
       type: 'ref',
       required: true,
     },
-    import: {
-      type: 'json',
-    },
     actorUser: {
       type: 'ref',
       required: true,
@@ -74,7 +71,7 @@ module.exports = {
       }
     }
 
-    const { board, boardMembership, lists } = await Board.qm.createOne(
+    const { board, boardMembership } = await Board.qm.createOne(
       {
         ...values,
         projectId: values.project.id,
@@ -83,10 +80,6 @@ module.exports = {
         user: inputs.actorUser,
       },
     );
-
-    if (inputs.import && inputs.import.type === Board.ImportTypes.TRELLO) {
-      await sails.helpers.boards.importFromTrello(board, lists, inputs.import.board);
-    }
 
     scoper.board = board;
     scoper.boardMemberships = [boardMembership];

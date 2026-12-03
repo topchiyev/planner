@@ -276,7 +276,6 @@ export default {
       forPersonalProjects: 'Voor persoonlijke projecten.',
       forTeamBasedProjects: 'Voor teamgebaseerde projecten.',
       fromComputer_title: 'Van computer',
-      fromTrello: 'Van Trello',
       fullKeyIsHiddenForSecurityReasons:
         'De volledige sleutel is om veiligheidsredenen verborgen. Genereer deze opnieuw om een nieuwe te maken.',
       general: 'Algemeen',
@@ -287,7 +286,6 @@ export default {
       host: 'Host',
       hours: 'Uren',
       identity: 'Identiteit',
-      importBoard_title: 'Bord importeren',
       information: 'Informatie',
       invalidCurrentPassword: 'Ongeldig huidig wachtwoord',
       kanban: 'Kanban',
@@ -576,7 +574,6 @@ export default {
       goBack: 'Terug',
       hideHiddenProjects: 'Verborgen projecten verbergen',
       hideProjectList: 'Projectlijst verbergen',
-      import: 'Importeren',
       join: 'Deelnemen',
       leave: 'Verlaten',
       leaveBoard: 'Bord verlaten',

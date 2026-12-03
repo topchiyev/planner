@@ -288,7 +288,6 @@ export default {
       forPersonalProjects: 'Pour les projets personnels.',
       forTeamBasedProjects: 'Pour les projets basés sur une équipe.',
       fromComputer_title: "Depuis l'ordinateur",
-      fromTrello: 'Depuis Trello',
       fullKeyIsHiddenForSecurityReasons:
         'La clé complète est masquée pour des raisons de sécurité. Régénérez-la pour en créer une nouvelle.',
       general: 'Général',
@@ -299,7 +298,6 @@ export default {
       host: 'Hôte',
       hours: 'Heures',
       identity: 'Identité',
-      importBoard_title: 'Importer un tableau',
       information: 'Information',
       invalidCurrentPassword: 'Mot de passe actuel invalide',
       kanban: 'Kanban',
@@ -580,7 +578,6 @@ export default {
       goBack: 'Retour',
       hideHiddenProjects: 'Ne plus afficher les projets masqués',
       hideProjectList: 'Masquer la liste des projets',
-      import: 'Importer',
       join: 'Rejoindre',
       leave: 'Quitter',
       leaveBoard: 'Quitter le tableau',
