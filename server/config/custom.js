@@ -113,7 +113,7 @@ module.exports.custom = {
   // caught by the first, many sources working on one account by the second.
   //
   // Counted in the process that serves the request, not in shared storage —
-  // PLANNER needs no Redis, and the stock deployment is a single container. Run
+  // PLANNER needs no Redis, and the default deployment is a single process. Run
   // several and each keeps its own count, so the effective ceiling multiplies
   // by the number of processes. Put a limiter in your proxy if that matters.
   authRateLimitWindow: parseInt(process.env.AUTH_RATE_LIMIT_WINDOW, 10) || 60,
@@ -156,7 +156,7 @@ module.exports.custom = {
   smtpPassword: process.env.SMTP_PASSWORD,
   smtpFrom: process.env.SMTP_FROM,
 
-  appriseEnabled: process.env.APPRISE_ENABLED !== 'false',
+  appriseEnabled: process.env.APPRISE_ENABLED === 'true',
   appriseAllowedSchemas: envToArray(process.env.APPRISE_ALLOWED_SCHEMAS),
   appriseBlockedSchemas: envToArray(process.env.APPRISE_BLOCKED_SCHEMAS),
 

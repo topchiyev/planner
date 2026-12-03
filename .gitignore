@@ -1,4 +1,3 @@
-docker-compose.override.yml
 .idea
 .DS_Store
 
@@ -10,6 +9,3 @@ node_modules
 # `npm i --package-lock-only`
 pnpm-lock.yaml
 yarn.lock
-
-# Chart dependencies
-**/charts/*.tgz

@@ -30,10 +30,9 @@ const logFormat = winston.format.combine(
 );
 
 /**
- * Everything is written to the console as well, and that is what Docker and
- * Kubernetes collect. The file is therefore a second copy: useful on a host
- * where nobody reads `docker logs`, redundant where a log collector is already
- * running — and there it also fills up the container's ephemeral storage.
+ * Everything is written to the console as well. The file is useful when there
+ * is no log collector, but duplicates output and uses disk space when a
+ * supervisor already captures it.
  *
  * The transport has to be left unbuilt rather than added and removed again:
  * Winston creates the directory and opens the file inside the constructor, so

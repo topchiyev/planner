@@ -22,7 +22,7 @@ const mockRequest = (ip, ips) => {
 };
 
 /**
- * Mocks the `TRUST_PROXY` environment variable passed through `docker-compose` file.
+ * Mocks the application setting derived from the `TRUST_PROXY` environment variable.
  * @param {boolean} trustProxy Whether the TRUST_PROXY environment variable was enabled.
  */
 const mockProxyFlag = (trustProxy) => {

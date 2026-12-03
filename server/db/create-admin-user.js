@@ -74,7 +74,9 @@ const input = async (fieldName, options = {}) => {
       console.error(RULE);
       console.error('This database was not created by this version of PLANNER.');
       console.error('');
-      console.error('  It lists migrations that this release does not carry. Nothing has been changed.');
+      console.error(
+        '  It lists migrations that this release does not carry. Nothing has been changed.',
+      );
       console.error('');
       console.error('  Upgrade it first, then run this script again:');
       console.error('');

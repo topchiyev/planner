@@ -133,7 +133,14 @@ swagger.json
 
 dist
 logs
+/.planner-build
 
+/public/assets
+/public/favicon.ico
+/public/logo192.png
+/public/logo512.png
+/public/manifest.json
+/public/robots.txt
 views/index.ejs
 
 data/*

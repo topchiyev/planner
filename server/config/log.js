@@ -48,7 +48,7 @@ const resolveLevel = () => {
 // Which levels go to stderr instead of stdout. Empty unless asked for, because
 // every existing instance sends all of it to stdout and where somebody's
 // output lands is not a thing to change under them. `LOG_STDERR_LEVELS=error,warn`
-// is what a container log pipeline wants, so that a failure is distinguishable
+// is useful for log collectors, so that a failure is distinguishable
 // from a routine line without anything having to parse it.
 const resolveStderrLevels = () => {
   const levels = (process.env.LOG_STDERR_LEVELS || '')

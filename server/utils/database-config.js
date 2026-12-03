@@ -53,9 +53,8 @@ const maskPassword = (value) => {
   return `${value.slice(0, schemeEnd + 3)}${credentials.slice(0, passwordStart)}:***@${value.slice(separator + 1)}`;
 };
 
-// start.sh reads the __FILE variants too, but it exports them into the entrypoint
-// only. `docker compose exec`, which is how the documented recovery commands are
-// run, starts from the container's declared environment and would see nothing.
+// Resolve database secrets here so the app and standalone database commands
+// can use either environment variables or secret files.
 const readSecret = (name) => {
   if (process.env[name]) {
     return process.env[name];
@@ -68,15 +67,12 @@ const readSecret = (name) => {
   }
 
   try {
-    // The same first line, carriage returns and newlines stripped, that start.sh reads
     return fs.readFileSync(file, 'utf8').split('\n', 1)[0].replace(/\r/g, '');
   } catch (error) {
     throw new Error(`${name}__FILE is set to "${file}", which could not be read: ${error.message}`);
   }
 };
 
-// Only start.sh used to expand the placeholder, so every `db:` script run by hand
-// sent the literal text to Postgres as the password
 const expandPassword = (value) => {
   if (!value.includes(PASSWORD_PLACEHOLDER)) {
     return value;
@@ -98,7 +94,7 @@ const resolveUrl = () => {
 
   if (!configured) {
     throw new Error(
-      'DATABASE_URL is not set. PLANNER needs a PostgreSQL connection string, for example postgresql://planner:password@postgres:5432/planner. Set DATABASE_URL, or point DATABASE_URL__FILE at a file that holds it.',
+      'DATABASE_URL is not set. PLANNER needs a PostgreSQL connection string, for example postgresql://planner:password@localhost:5432/planner. Set DATABASE_URL, or point DATABASE_URL__FILE at a file that holds it.',
     );
   }
 
@@ -161,7 +157,7 @@ const resolveUrl = () => {
 
   if (!url.pathname.replace(/^\/+/, '')) {
     throw new Error(
-      `DATABASE_URL does not name a database: ${maskPassword(value)}. Expected the database name after the host, for example postgresql://planner:password@postgres:5432/planner.`,
+      `DATABASE_URL does not name a database: ${maskPassword(value)}. Expected the database name after the host, for example postgresql://planner:password@localhost:5432/planner.`,
     );
   }
 

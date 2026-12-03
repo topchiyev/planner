@@ -14,13 +14,29 @@ Planner is a self-hosted project management app for collaborating on Kanban boar
 
 ## Getting started
 
-The default [Compose configuration](docker-compose.yml) builds Planner from this checkout and starts a fresh PostgreSQL database. Before starting, set a unique `SECRET_KEY`, configure the database credentials and administrator, and set `BASE_URL` to the URL users will open. The example uses `http://localhost:3000`.
+You need Linux or macOS with Bash, Node.js 24 or newer with npm, Python 3 with `venv` and pip, and a native build toolchain (a C/C++ compiler and make). Provision a PostgreSQL database and user that can create tables in it; the scripts do not install or start PostgreSQL.
+
+### Build
+
+From the checkout, run:
 
 ```sh
-docker compose up -d --build
+./build.sh linux-x64
 ```
 
-See the [Helm chart](charts/planner/) for Kubernetes. For development, use [the development Compose file](docker-compose-dev.yml) or run `npm install` and `npm start` from the repo root with Node.js 24. Configure the database and app environment using [the server sample](server/.env.sample).
+Use the target's Node.js platform, such as `linux-arm64` or `darwin-arm64`, or omit the argument to detect it. Run the build on that machine: native dependencies are installed for the current host, not cross-compiled. The build stays in the checkout; it does not produce a release archive.
+
+### Configure and run
+
+On first setup, copy [`server/.env.sample`](server/.env.sample) to `server/.env`. Set `DATABASE_URL` to your PostgreSQL connection string, generate `SECRET_KEY` with `openssl rand -hex 32`, and set `BASE_URL` to the address users will open (default listener port: `1337`). To create an admin interactively, run `npm run server:db:create-admin-user` after building, or set the `DEFAULT_ADMIN_*` values in your configuration.
+
+```sh
+./run.sh
+```
+
+The runner applies database migrations and seeds, then starts Planner in the foreground. Stop Planner before rebuilding. Keep `server/.env`, the PostgreSQL database, and `server/data/` (local uploads) backed up separately from the build. No outbound proxy is started; configure a trusted `OUTGOING_PROXY` or enforce egress restrictions at the network level. Apprise notifications are opt-in with `APPRISE_ENABLED=true`.
+
+For development with hot reload, run `npm install`, `npm run server:db:init`, and `npm start` from the repo root once the database and environment are configured.
 
 ## Contributing and licensing
 

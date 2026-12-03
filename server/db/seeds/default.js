@@ -63,9 +63,9 @@ exports.seed = async (knex) => {
     process.env.DEFAULT_ADMIN_EMAIL && process.env.DEFAULT_ADMIN_EMAIL.toLowerCase();
 
   // Nothing in here may throw. The seed runs on every start, not only on the
-  // first one, and a throw here leaves the container in a restart loop with an
-  // instance that used to come up fine. Bad input is reported and skipped; the
-  // interactive `db:create-admin-user` is where invalid input is refused.
+  // first one, and an error here can stop an existing instance from starting.
+  // Bad input is reported and skipped; the interactive `db:create-admin-user`
+  // command is where invalid input is refused.
   const isDefaultAdminEmailUsable =
     defaultAdminEmail && validator.isEmail(defaultAdminEmail) && defaultAdminEmail.length <= 256;
 
