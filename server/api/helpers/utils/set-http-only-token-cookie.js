@@ -22,7 +22,7 @@ module.exports = {
   },
 
   fn(inputs) {
-    inputs.response.cookie('httpOnlyToken', inputs.value, {
+    inputs.response.cookie(sails.config.custom.httpOnlyTokenCookieName, inputs.value, {
       expires: new Date(inputs.accessTokenPayload.exp * 1000),
       path: sails.config.custom.baseUrlPath || '/',
       secure: sails.config.custom.baseUrlSecure,

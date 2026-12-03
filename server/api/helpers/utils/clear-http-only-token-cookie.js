@@ -14,7 +14,7 @@ module.exports = {
   },
 
   fn(inputs) {
-    inputs.response.clearCookie('httpOnlyToken', {
+    inputs.response.clearCookie(sails.config.custom.httpOnlyTokenCookieName, {
       path: sails.config.custom.baseUrlPath || '/',
     });
   },

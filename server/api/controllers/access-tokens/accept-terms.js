@@ -164,7 +164,7 @@ module.exports = {
 
   async fn(inputs) {
     const remoteAddress = getRemoteAddress(this.req);
-    const { httpOnlyToken } = this.req.cookies;
+    const httpOnlyToken = this.req.cookies[sails.config.custom.httpOnlyTokenCookieName];
 
     let payload;
     try {

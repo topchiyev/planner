@@ -5,8 +5,8 @@
 
 const BASE_PATH = window.BASE_PATH || '';
 
-const ACCESS_TOKEN_KEY = 'accessToken';
-const ACCESS_TOKEN_VERSION_KEY = 'accessTokenVersion';
+const ACCESS_TOKEN_KEY = BASE_PATH ? 'plannerAccessToken' : 'accessToken';
+const ACCESS_TOKEN_VERSION_KEY = BASE_PATH ? 'plannerAccessTokenVersion' : 'accessTokenVersion';
 const ACCESS_TOKEN_VERSION = '1';
 
 const POSITION_GAP = 65536;

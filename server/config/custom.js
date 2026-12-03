@@ -97,6 +97,9 @@ module.exports.custom = {
 
   baseUrl,
   baseUrlPath: parsedBasedUrl.pathname.replace(/\/$/, ''), // Remove trailing slash
+  accessTokenCookieName: parsedBasedUrl.pathname === '/' ? 'accessToken' : 'plannerAccessToken',
+  httpOnlyTokenCookieName:
+    parsedBasedUrl.pathname === '/' ? 'httpOnlyToken' : 'plannerHttpOnlyToken',
   baseUrlSecure: parsedBasedUrl.protocol === 'https:',
 
   maxUploadFileSize: envToBytes(process.env.MAX_UPLOAD_FILE_SIZE),

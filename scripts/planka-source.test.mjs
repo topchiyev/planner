@@ -82,6 +82,43 @@ test('detects only the explicitly declared native bundle and follows its declare
   );
 });
 
+test('accepts the declared official digest only with matching local origin and version', (t) => {
+  const f = fixture(t);
+  const compose = f.file('compose.yml');
+  const digest = `ghcr.io/plankanban/planka@sha256:${'a'.repeat(64)}`;
+  const read = (label, repos) => (cmd, args) => {
+    assert.equal(cmd, 'docker');
+    if (args[0] === 'image') {
+      assert.deepEqual(args, ['image', 'inspect', digest]);
+      return JSON.stringify([
+        { RepoDigests: repos, Config: { Labels: { 'org.opencontainers.image.version': label } } },
+      ]);
+    }
+    return JSON.stringify({
+      services: {
+        planka: {
+          image: digest,
+          environment: {
+            BASE_URL: 'https://example.invalid',
+            DATABASE_URL: 'postgres://test@localhost/source',
+          },
+          volumes: [{ type: 'bind', target: '/app/data', source: '/fixture/data' }],
+        },
+      },
+    });
+  };
+  const env = { PLANKA_COMPOSE_FILE: compose, PLANKA_COMPOSE_PAUSE: '1' };
+  assert.equal(detectSource(env, parseEnv, { invoke: read('2.3.1', [digest]) }).pauseSource, true);
+  assert.throws(
+    () => detectSource(env, parseEnv, { invoke: read('2.3.2', [digest]) }),
+    /not installed as version/,
+  );
+  assert.throws(
+    () => detectSource(env, parseEnv, { invoke: read('2.3.1', []) }),
+    /not installed as version/,
+  );
+});
+
 test('does not scan nested or unrelated directories and refuses ambiguous declarations', (t) => {
   const f = native(t);
   const unrelated = fixture(t);

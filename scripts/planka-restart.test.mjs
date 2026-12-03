@@ -49,6 +49,16 @@ test('reads only the selected Compose container; refuses older seed settings or 
     return JSON.stringify(env);
   };
   verifyRestartEnvironment(compose, inspect(['UNRELATED=fixture']));
+  const pausing = {
+    ...compose,
+    pauseSource: true,
+    config: { DEFAULT_ADMIN_EMAIL: 'admin@example.invalid' },
+  };
+  verifyRestartEnvironment(pausing, inspect(['DEFAULT_ADMIN_EMAIL=admin@example.invalid']));
+  assert.throws(
+    () => verifyRestartEnvironment(pausing, inspect(['DATABASE_URL=mismatch'])),
+    /settings differ/,
+  );
   assert.throws(
     () => verifyRestartEnvironment(compose, inspect(['DEFAULT_ADMIN_EMAIL=admin@example.invalid'])),
     /startup can modify/,

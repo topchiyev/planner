@@ -19,7 +19,9 @@ function dockerState(source) {
   if (
     inspected.length !== 1 ||
     current.Config.Image !== source.expectedImage ||
-    !['created', 'exited', 'running'].includes(current.State.Status)
+    !['created', 'exited', 'running', ...(source.pauseSource ? ['paused'] : [])].includes(
+      current.State.Status,
+    )
   )
     fail(failure);
   if (source.storage.type !== 's3') {
@@ -38,7 +40,11 @@ function dockerState(source) {
     if (mounted.length !== 1 || ![mounted[0].Source, mounted[0].Name].includes(source.termsMount))
       fail('The running Planka terms mount does not match the declared configuration.');
   }
-  return { id: current.Id, running: current.State.Running };
+  return {
+    id: current.Id,
+    running: current.State.Running && !current.State.Paused,
+    paused: current.State.Paused === true,
+  };
 }
 
 export function sourceState(source) {
@@ -61,14 +67,27 @@ export function setSourceRunning(source, expectedId, running) {
     fail('The declared Planka service changed during migration; refusing to operate it.');
   if (current.running !== running) {
     const action = running ? 'start' : 'stop';
-    if (source.method === 'compose')
+    if (source.pauseSource) {
+      if (running && !current.paused)
+        fail(
+          'The Planka container exited; recover with its normal lifecycle. The migrator will not restart it.',
+        );
+      command(
+        'docker',
+        [running ? 'unpause' : 'pause', expectedId],
+        {},
+        'Cannot pause or unpause the selected Planka container.',
+      );
+    } else if (source.method === 'compose') {
+      if (current.paused)
+        fail('The selected Planka container is paused. Restore its prior state before continuing.');
       command(
         'docker',
         [...source.composeArgs, action, 'planka'],
         { timeout: 120_000 },
         'Planka could not be stopped or started; check the declared service.',
       );
-    else
+    } else
       command(
         'systemctl',
         [action, '--', source.unit],
@@ -77,6 +96,10 @@ export function setSourceRunning(source, expectedId, running) {
       );
   }
   const final = sourceState(source);
-  if (current.id !== final.id || final.running !== running)
+  if (
+    current.id !== final.id ||
+    final.running !== running ||
+    (source.pauseSource && final.paused !== !running)
+  )
     fail('The declared Planka service did not reach the required running state.');
 }

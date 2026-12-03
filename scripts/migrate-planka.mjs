@@ -49,7 +49,7 @@ if (args.length === 1 && ['--help', '-h'].includes(mode)) {
       }
     } else if (mode === '--preflight') {
       verifyRestartEnvironment(source);
-      verifySchema(source, undefined, { checkRestart: true });
+      verifySchema(source, undefined, { checkRestart: !source.pauseSource });
       await preflight(bundle, source);
       console.log(
         'Preflight passed: destination is clean and endpoints and storage are independent. No import was performed.',

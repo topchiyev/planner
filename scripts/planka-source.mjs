@@ -249,10 +249,28 @@ export function detectSource(env, parseEnv, { invoke = command, roots = defaults
   const app = compose.services?.planka;
   if (
     !app ||
-    !/^ghcr\.io\/plankanban\/planka:2\.3\.1(?:@sha256:[a-f0-9]{64})?$/u.test(app.image || '') ||
+    !/^ghcr\.io\/plankanban\/planka(?::2\.3\.1(?:@sha256:[a-f0-9]{64})?|@sha256:[a-f0-9]{64})$/u.test(
+      app.image || '',
+    ) ||
     app.build
   ) {
     fail(`The Compose planka service must name the official ${version} image explicitly.`);
+  }
+  if (app.image.includes('@sha256:')) {
+    const [image] = JSON.parse(
+      invoke(
+        'docker',
+        ['image', 'inspect', app.image],
+        {},
+        'Cannot verify the declared Planka image digest.',
+      ),
+    );
+    const reference = app.image.replace(':2.3.1@', '@');
+    if (
+      !image?.RepoDigests?.includes(reference) ||
+      image.Config?.Labels?.['org.opencontainers.image.version'] !== version
+    )
+      fail(`The declared official Planka image digest is not installed as version ${version}.`);
   }
   const config = app.environment || {};
   const locate = (file) => {
@@ -282,6 +300,7 @@ export function detectSource(env, parseEnv, { invoke = command, roots = defaults
     ...candidate,
     composeArgs: args,
     expectedImage: app.image,
+    pauseSource: env.PLANKA_COMPOSE_PAUSE === '1',
     config,
     url: baseUrl(config),
     database,

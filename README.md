@@ -32,7 +32,7 @@ The app builds in the checkout. The build stages MongoDB Community 8 executables
 
 You can use the bundled `dist/<platform>/mongodb/bin/mongod` to run a local replica set or connect Planner to a MongoDB replica set you already operate.
 
-On first setup, copy [`server/.env.sample`](server/.env.sample) to `server/.env`. Set `MONGODB_URI` to your MongoDB connection string, including the database name and any required authentication or TLS options. Percent-encode special characters in credentials. Generate `SECRET_KEY` with `openssl rand -hex 32` and set `BASE_URL` to the address users will open (default listener port: `1337`). To create an admin interactively, run `npm run server:db:create-admin-user` after building, or set the `DEFAULT_ADMIN_*` values in your configuration.
+On first setup, copy [`server/.env.sample`](server/.env.sample) to `server/.env`. Set `MONGODB_URI` to your MongoDB connection string, including the database name and any required authentication or TLS options. Percent-encode special characters in credentials. Generate `SECRET_KEY` with `openssl rand -hex 32` and set `BASE_URL` to the address users will open (default listener port: `1337`). Set `BIND_HOST=127.0.0.1` to bind only to loopback behind a local reverse proxy. To create an admin interactively, run `npm run server:db:create-admin-user` after building, or set the `DEFAULT_ADMIN_*` values in your configuration.
 
 ```sh
 ./run.sh

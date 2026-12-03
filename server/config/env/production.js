@@ -69,6 +69,8 @@ customLogger.info(
 );
 
 module.exports = {
+  explicitHost: process.env.BIND_HOST || undefined,
+
   /**
    *
    * Tell Sails what database(s) it should use in production.

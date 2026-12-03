@@ -174,7 +174,7 @@ async function copyS3ToDisk(source, directory, signal) {
   }
 }
 
-export async function stageMedia(source, sourceId, directory, required, signal) {
+export async function stageMedia(source, sourceId, directory, required, signal, acknowledged = []) {
   const output = path.join(directory, 'media');
   await mkdir(output, { mode: 0o700 });
   let items;
@@ -194,11 +194,17 @@ export async function stageMedia(source, sourceId, directory, required, signal) 
   else items = [];
   const byKey = new Map(items.map((item) => [item.key.normalize('NFC'), item]));
   if (byKey.size !== items.length) fail('Planka files contain ambiguous Unicode names.');
+  const missing = [];
   for (const [key, size] of required) {
     const item = byKey.get(key.normalize('NFC'));
-    if (!item || (size !== null && BigInt(item.size) !== size))
+    if (!item) missing.push(key);
+    else if (size !== null && BigInt(item.size) !== size)
       fail('A referenced Planka media file is missing or has the wrong length.');
   }
+  if (JSON.stringify(missing.sort()) !== JSON.stringify([...acknowledged].sort()))
+    fail(
+      'A referenced Planka media file is missing or has the wrong length. Any acknowledgment must match the exact set of missing files.',
+    );
   const terms = path.join(directory, 'legacy-terms');
   if (source.method === 'compose' && source.termsMount) {
     await mkdir(terms, { mode: 0o700 });

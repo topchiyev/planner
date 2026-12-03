@@ -53,7 +53,7 @@ module.exports = function defineCurrentUserHook(sails) {
               if (internalAccessToken && accessToken === internalAccessToken) {
                 req.currentUser = User.INTERNAL;
               } else {
-                const { httpOnlyToken } = req.cookies;
+                const httpOnlyToken = req.cookies[sails.config.custom.httpOnlyTokenCookieName];
 
                 const sessionAndUser = await getSessionAndUserByAccessToken(
                   accessToken,
@@ -99,7 +99,8 @@ module.exports = function defineCurrentUserHook(sails) {
         },
         '/attachments/*': {
           async fn(req, res, next) {
-            const { accessToken, httpOnlyToken } = req.cookies;
+            const accessToken = req.cookies[sails.config.custom.accessTokenCookieName];
+            const httpOnlyToken = req.cookies[sails.config.custom.httpOnlyTokenCookieName];
 
             if (accessToken) {
               const sessionAndUser = await getSessionAndUserByAccessToken(

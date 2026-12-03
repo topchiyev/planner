@@ -27,7 +27,7 @@ function fail(message) {
 }
 
 export function verifyRestartEnvironment(source, invoke = command) {
-  if (startupKeys.some((key) => source.config[key])) fail(refusal);
+  if (!source.pauseSource && startupKeys.some((key) => source.config[key])) fail(refusal);
   if (source.method === 'compose') {
     const ids = invoke(
       'docker',
@@ -53,6 +53,7 @@ export function verifyRestartEnvironment(source, invoke = command) {
     }
     if (!Array.isArray(env) || env.some((value) => typeof value !== 'string')) fail(unverified);
     if (
+      !source.pauseSource &&
       env.some((entry) =>
         startupKeys.some((key) => entry.startsWith(`${key}=`) && entry.length > key.length + 1),
       )

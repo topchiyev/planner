@@ -88,8 +88,33 @@ test('streams S3 bytes to an independent bucket and checks replay, missing origi
   buckets.get('target').set(k, Buffer.from('wrong!!'));
   await assert.rejects(publishMedia({ config }, target, tmp, items, signal), /checksum/);
   await rm(path.join(tmp, 'media'), { recursive: true });
+  const missing = `${k}.missing`;
+  const required = new Map([
+    [k, 7n],
+    [missing, 7n],
+  ]);
   await assert.rejects(
-    stageMedia(source, 'no-container-used', tmp, new Map([[`${k}.missing`, 7n]]), signal),
-    /missing or has the wrong length/,
+    stageMedia(source, 'no-container-used', tmp, required, signal),
+    /wrong length/,
+  );
+  await rm(path.join(tmp, 'media'), { recursive: true });
+  assert.deepEqual(
+    await stageMedia(source, 'no-container-used', tmp, required, signal, [missing]),
+    items,
+  );
+  await rm(path.join(tmp, 'media'), { recursive: true });
+  await assert.rejects(
+    stageMedia(
+      source,
+      'no-container-used',
+      tmp,
+      new Map([
+        [k, 8n],
+        [missing, 7n],
+      ]),
+      signal,
+      [missing],
+    ),
+    /wrong length/,
   );
 });

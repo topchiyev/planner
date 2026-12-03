@@ -29,7 +29,11 @@ The script SHALL refuse a destination already containing user data, workspace da
 - **THEN** the script refuses migration and identifies the conflict without exposing credentials
 
 ### Requirement: Complete and confidential data migration
-The script SHALL copy all application data and stored files from a supported Planka installation, preserving identities, relationships, and credential material. It SHALL preserve data for removed features without enabling them. Unmappable or missing data SHALL cause failure rather than a partial import reported as success. Secrets SHALL NOT appear in diagnostics.
+The script SHALL copy application data and stored files, preserving identities, relationships, and credential material. It SHALL preserve data for removed features without enabling them. Unmappable data, incorrect file lengths, and unacknowledged missing files SHALL cause failure. Secrets SHALL NOT appear in diagnostics.
+
+#### Scenario: An operator acknowledges missing source files
+- **WHEN** the source is already missing referenced files and the operator provides an acknowledgment matching that exact set
+- **THEN** the script retains the references, reports the absence, and does not synthesize any missing contents
 
 #### Scenario: An existing account signs in after migration
 - **WHEN** a local Planka account with a password and configured second factor is migrated
@@ -40,11 +44,15 @@ The script SHALL copy all application data and stored files from a supported Pla
 - **THEN** the data is retained in protected destination migration storage and is not activated or exposed through the application
 
 ### Requirement: Verified import before starting both applications
-The script SHALL use a consistent source snapshot, verify the destination copy, and leave the source data intact. After a successful import it SHALL start Planka through its detected installation method and Planner from the bundle, verify both are healthy, and report where to reach them.
+The script SHALL use a consistent source snapshot, verify the destination copy, and leave the source data intact. After a successful import it SHALL restore Planka through its detected installation method and start Planner from the bundle, verify both are healthy, and report where to reach them.
 
 #### Scenario: Normal Planka startup may change source data
 - **WHEN** source startup options can rewrite accounts or quota settings, a persisted active-user limit can deactivate accounts, or source startup configuration cannot be verified
-- **THEN** migration is refused before changing either application's running state, without changing the source or bypassing its startup procedure
+- **THEN** any mode that would restart the source is refused before changing either application's running state, without changing the source or bypassing its startup procedure
+
+#### Scenario: Compose source is explicitly quiesced without restart
+- **WHEN** an operator explicitly selects pause mode for an already-running verified Compose container
+- **THEN** the migrator pauses that container for capture and unpauses the same process without running startup seeds; it refuses to restart an exited source
 
 #### Scenario: The import succeeds
 - **WHEN** the copy and integrity checks pass

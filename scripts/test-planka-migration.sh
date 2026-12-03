@@ -6,10 +6,12 @@ origin=$PWD
 w=$(mktemp -d)
 mpid=
 blocker=
+proxy=
 export COMPOSE_PROJECT_NAME=planner-full-$$ PLANKA_COMPOSE_FILE="$w/compose.yaml"
 c=(docker compose -f "$PLANKA_COMPOSE_FILE")
 cleanup() {
   if [[ -n "$blocker" ]]; then kill "$blocker" 2>/dev/null || true; fi
+  if [[ -n "$proxy" ]]; then kill "$proxy" 2>/dev/null || true; fi
   if [[ -f "$w/bundle/server/.planner-lifecycle.lock" ]]; then
     local runner
     runner=$(<"$w/bundle/server/.planner-lifecycle.lock")
@@ -24,8 +26,11 @@ trap cleanup EXIT
 port() { node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 source_port=$(port)
 export PORT=$(port)
-export BASE_URL="http://127.0.0.1:$PORT" SECRET_KEY=$(openssl rand -hex 32)
-export SOURCE_URL="http://localhost:$source_port"
+proxy_port=$(port)
+export BASE_URL="http://127.0.0.1:$proxy_port/planner" SECRET_KEY=$(openssl rand -hex 32)
+node -e 'const http=require("node:http"); http.createServer((req,res)=>{const next=http.request({hostname:"127.0.0.1",port:process.env.PORT,path:req.url.replace(/^\/planner\b/,""),method:req.method,headers:req.headers},(up)=>{res.writeHead(up.statusCode,up.headers);up.pipe(res)});next.on("error",()=>{res.writeHead(502);res.end()});req.pipe(next)}).listen(Number(process.argv[1]),"127.0.0.1")' "$proxy_port" & proxy=$!
+export SOURCE_URL="http://127.0.0.1:$source_port"
+export PLANKA_COMPOSE_PAUSE=1
 printf '%s\n' 'services:' '  planka:' '    image: ghcr.io/plankanban/planka:2.3.1' '    environment:' '      DATABASE_URL: postgresql://postgres@postgres/planka' "      BASE_URL: $SOURCE_URL" "      SECRET_KEY: $(openssl rand -hex 32)" '    ports:' "      - 127.0.0.1:$source_port:1337" '    volumes:' '      - data:/app/data' '      - terms:/app/terms/custom' '    depends_on:' '      postgres:' '        condition: service_healthy' '  postgres:' '    image: postgres:17' '    environment:' '      POSTGRES_DB: planka' '      POSTGRES_HOST_AUTH_METHOD: trust' '    healthcheck:' '      test: [CMD-SHELL, pg_isready -h postgres -U postgres -d planka]' '      interval: 1s' '      retries: 20' 'volumes:' '  data:' '  terms:' > "$PLANKA_COMPOSE_FILE"
 "${c[@]}" up -d
 pgsql() { "${c[@]}" exec -T postgres psql -h postgres -U postgres -d planka -XAtq -v ON_ERROR_STOP=1 "$@"; }
@@ -54,6 +59,7 @@ printf '%s\n' \
 "${c[@]}" exec -T -u 0 planka sh -c 'printf "Fixture terms" > /app/terms/custom/en-US.md'
 checksum() { "${c[@]}" exec -T postgres pg_dump -h postgres -U postgres --data-only --no-owner --no-privileges planka | grep -v -E '^\\(un)?restrict' | shasum -a 256 | awk '{ print $1 }'; }
 original=$(checksum)
+started_at=$("${c[@]}" ps -q planka | xargs docker inspect --format "{{.State.StartedAt}}")
 mkdir -p "$w/bundle" "$w/mongo"
 mkdir -p "$w/bundle/server" "$w/bundle/client"
 rsync -a --exclude=.env --exclude=node_modules/ --exclude=dist/ --exclude=.tmp/ --exclude=.planner-migration/ --exclude=.planner-lifecycle.lock --exclude=/data/ --exclude=/config/local.js --exclude=/terms/ server/ "$w/bundle/server/"
@@ -96,11 +102,12 @@ kill "$blocker"; wait "$blocker" || true; blocker=
 node scripts/migrate-planka.mjs --start-only
 [[ $(jq -r .run server/.planner-migration/state.json) == "$run" ]]
 [[ $(checksum) == "$original" ]]
+[[ $("${c[@]}" ps -q planka | xargs docker inspect --format "{{.State.StartedAt}}") == "$started_at" ]]
 [[ $(<server/.planner-migration/legacy-terms/en-US.md) == 'Fixture terms' ]]
 [[ $(curl -fsS "$BASE_URL/api/bootstrap" | jq -r '.item.termsLanguages | length') == 0 ]]
 [[ $(<server/data/protected/user-avatars/fixture-avatar/original.png) == avatar ]]
 [[ $(<server/data/protected/background-images/fixture-background/original.png) == background ]]
-node -e 'const assert=require("node:assert/strict"); const fs=require("node:fs"); const {MongoClient}=require("./server/node_modules/mongodb"); const {authenticator}=require("./server/node_modules/otplib"); (async()=>{const c=new MongoClient(process.env.MONGODB_URI);try{const db=c.db(); const card=await db.collection("card").findOne({_id:"1000000000000000236"}); assert.equal(card.list_id,"1000000000000000235"); assert.ok(fs.readFileSync("server/.planner-migration/planka-snapshot.ndjson","utf8").includes("notification_service")); assert.ok(!(await db.listCollections().toArray()).some(({name})=>name==="notification_service")); assert.equal(fs.readFileSync("server/data/private/attachments/fixture-media/fixture.txt","utf8"),"fixture file"); const post=(route,body)=>fetch(process.env.BASE_URL+route,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); const login=await post("/api/access-tokens",{emailOrUsername:"migration@example.invalid",password:"migration-fixture-password"}); assert.equal(login.status,403); const {pendingToken}=await login.json(); assert.ok(pendingToken); const verified=await post("/api/access-tokens/verify-totp",{pendingToken,code:authenticator.generate(process.env.TOTP_FIXTURE)}); assert.equal(verified.status,200); const token=(await verified.json()).item; assert.equal(typeof token,"string"); const file=await fetch(process.env.BASE_URL+"/attachments/1000000000000000237/download/fixture.txt",{headers:{cookie:`accessToken=${token}`}}); assert.equal(await file.text(),"fixture file"); await db.collection("card").updateOne({_id:card._id},{$set:{name:"Planner only"}}); } finally{await c.close()}})().catch(e=>{console.error(e);process.exitCode=1});'
+node -e 'const assert=require("node:assert/strict"); const fs=require("node:fs"); const {MongoClient}=require("./server/node_modules/mongodb"); const {authenticator}=require("./server/node_modules/otplib"); (async()=>{const c=new MongoClient(process.env.MONGODB_URI);try{const db=c.db(); const card=await db.collection("card").findOne({_id:"1000000000000000236"}); assert.equal(card.list_id,"1000000000000000235"); assert.ok(fs.readFileSync("server/.planner-migration/planka-snapshot.ndjson","utf8").includes("notification_service")); assert.ok(!(await db.listCollections().toArray()).some(({name})=>name==="notification_service")); assert.equal(fs.readFileSync("server/data/private/attachments/fixture-media/fixture.txt","utf8"),"fixture file"); const post=(route,body)=>fetch(process.env.BASE_URL+route,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); const login=await post("/api/access-tokens",{emailOrUsername:"migration@example.invalid",password:"migration-fixture-password"}); assert.equal(login.status,403); const {pendingToken}=await login.json(); assert.ok(pendingToken); const verified=await post("/api/access-tokens/verify-totp",{pendingToken,code:authenticator.generate(process.env.TOTP_FIXTURE)}); assert.equal(verified.status,200); const token=(await verified.json()).item; assert.equal(typeof token,"string"); const file=await fetch(process.env.BASE_URL+"/attachments/1000000000000000237/download/fixture.txt",{headers:{cookie:`accessToken=unrelated-planka-session; plannerAccessToken=${token}`}}); assert.equal(await file.text(),"fixture file"); await db.collection("card").updateOne({_id:card._id},{$set:{name:"Planner only"}}); } finally{await c.close()}})().catch(e=>{console.error(e);process.exitCode=1});'
 [[ $(pgsql -c 'SELECT name FROM card WHERE id=1000000000000000236') == 'Fixture card' ]]
 [[ $(checksum) == "$original" ]]
 if node scripts/migrate-planka.mjs --migrate --confirm-exclusive-source; then exit 1; fi

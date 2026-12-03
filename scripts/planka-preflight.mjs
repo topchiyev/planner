@@ -115,12 +115,10 @@ export async function checkEndpoints(bundle, source, probe = checkPortAvailable)
   const plankaMount = mount(planka);
   if (
     url.hostname === planka.hostname &&
-    (plannerMount === plankaMount ||
-      plannerMount.startsWith(`${plankaMount}/`) ||
-      plankaMount.startsWith(`${plannerMount}/`))
+    (plannerMount === plankaMount || !plannerMount || plankaMount.startsWith(`${plannerMount}/`))
   ) {
     fail(
-      'Planner and Planka would share an endpoint or overlap browser cookie paths. Use a distinct hostname or nonoverlapping paths.',
+      'Planner and Planka would share an endpoint or use an unsupported order of nested paths. Put Planner on the distinct nested path or use another hostname.',
     );
   }
   if (

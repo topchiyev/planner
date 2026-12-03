@@ -68,7 +68,7 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const { httpOnlyToken } = this.req.cookies;
+    const httpOnlyToken = this.req.cookies[sails.config.custom.httpOnlyTokenCookieName];
     let session = await Session.qm.getOneUndeletedByPendingToken(inputs.pendingToken);
 
     if (!session) {

@@ -133,7 +133,9 @@ test('refuses duplicate routes, duplicate configured ports and a real occupied l
   source.config.BASE_URL = bundle.config.BASE_URL;
   await assert.rejects(checkEndpoints(bundle, source), /share an endpoint/);
   source.config.BASE_URL = 'http://127.0.0.1:3000';
-  await assert.rejects(checkEndpoints(bundle, source), /overlap browser cookie paths/);
+  await checkEndpoints(bundle, source, async () => {});
+  source.config.BASE_URL = 'http://127.0.0.1:3000/planner/planka';
+  await assert.rejects(checkEndpoints(bundle, source), /unsupported order of nested paths/);
   source.config.BASE_URL = 'http://localhost:3000';
   source.publishedPorts = [1337];
   await assert.rejects(checkEndpoints(bundle, source), /same TCP listener/);

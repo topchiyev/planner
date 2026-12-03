@@ -16,7 +16,7 @@ import { sourceState, setSourceRunning } from './planka-lifecycle.mjs';
 import { analyze, captureSnapshot, records } from './planka-snapshot.mjs';
 import { hashFile, publishMedia, stageMedia } from './planka-media.mjs';
 import { commitDestination, publishRows, reserveDestination } from './planka-publish.mjs';
-import { MigrationError, s3Storage } from './planka-source.mjs';
+import { command, MigrationError, s3Storage } from './planka-source.mjs';
 
 const fail = (message) => {
   throw new MigrationError(message);
@@ -73,7 +73,27 @@ async function acquire(file) {
   return () => rm(file);
 }
 
-async function fingerprint(bundle, source) {
+async function acknowledgedMedia(bundle) {
+  const file = bundle.config.PLANKA_MISSING_MEDIA_MANIFEST;
+  if (!file) return [];
+  if (!path.isAbsolute(file)) fail('Set an absolute path for the missing Planka media manifest.');
+  let keys;
+  try {
+    keys = JSON.parse(await readFile(file, 'utf8'));
+  } catch (error) {
+    fail('Cannot read the missing Planka media manifest.');
+  }
+  if (
+    !Array.isArray(keys) ||
+    !keys.length ||
+    new Set(keys).size !== keys.length ||
+    keys.some((key) => typeof key !== 'string')
+  )
+    fail('Use a nonempty JSON array of unique missing Planka media keys.');
+  return keys.sort();
+}
+
+async function fingerprint(bundle, source, missing) {
   const settings = (config) =>
     Object.fromEntries(
       Object.entries(config)
@@ -93,7 +113,9 @@ async function fingerprint(bundle, source) {
       await targetUri(bundle),
       settings(bundle.config),
       await fileSecret(bundle.config, (p) => path.resolve(bundle.server, p)),
+      ...(missing.length ? [missing] : []),
       source.method,
+      ...(source.pauseSource ? ['compose-pause'] : []),
       source.root,
       source.file,
       source.unit,
@@ -134,15 +156,36 @@ async function healthy(url, attempts, signal) {
   return false;
 }
 
-async function startPublished(bundle, source, state, directory, signal) {
+function verifySource(source) {
   verifyRestartEnvironment(source);
-  verifySchema(source, undefined, { checkRestart: true });
+  return verifySchema(source, undefined, { checkRestart: !source.pauseSource });
+}
+
+async function startPublished(bundle, source, state, directory, signal) {
+  verifySource(source);
   setSourceRunning(source, state.sourceId, true);
   const plannerUrl = new URL(bundle.config.BASE_URL);
-  const plannerLocal = new URL(
-    `http://127.0.0.1:${bundle.config.PORT || 1337}${plannerUrl.pathname}`,
-  );
-  if (!(await healthy(plannerLocal, 1, signal))) {
+  // BASE_URL's prefix is stripped by the reverse proxy, not by Sails.
+  const plannerLocal = new URL(`http://127.0.0.1:${bundle.config.PORT || 1337}/`);
+  const unit = bundle.config.PLANNER_MIGRATION_SYSTEMD_UNIT;
+  if (!(await healthy(plannerLocal, 1, signal)) && unit) {
+    if (!/^planner(?:-[A-Za-z0-9_-]+)?\.service$/u.test(unit))
+      fail('Select a dedicated Planner systemd service.');
+    const cwd = command(
+      'systemctl',
+      ['show', '--property=WorkingDirectory', '--value', '--', unit],
+      {},
+      'Cannot inspect the Planner service.',
+    ).trim();
+    if (!cwd || path.resolve(cwd) !== path.resolve(bundle.root))
+      fail('The Planner systemd service must use this bundle as WorkingDirectory.');
+    command(
+      'systemctl',
+      ['start', '--', unit],
+      { timeout: 45_000 },
+      'The import is committed but Planner systemd startup failed. Check the service and use --start-only.',
+    );
+  } else if (!unit && !(await healthy(plannerLocal, 1, signal))) {
     const log = await open(path.join(directory, 'planner-start.log'), 'a', 0o600);
     try {
       const child = spawn(path.join(bundle.root, 'run.sh'), [], {
@@ -212,7 +255,8 @@ export async function migrate(bundle, source, action, signal) {
   const directory = path.join(bundle.server, '.planner-migration');
   const stateFile = path.join(directory, 'state.json');
   const lock = path.join(bundle.server, '.planner-lifecycle.lock');
-  const stamp = await fingerprint(bundle, source);
+  const missing = await acknowledgedMedia(bundle);
+  const stamp = await fingerprint(bundle, source, missing);
   if (action === 'start-only') {
     const journal = await readState(stateFile);
     if (journal.phase !== 'committed')
@@ -242,10 +286,11 @@ export async function migrate(bundle, source, action, signal) {
   let released = false;
   try {
     if (action === 'migrate') {
-      verifyRestartEnvironment(source);
-      const schema = verifySchema(source, undefined, { checkRestart: true });
+      const schema = verifySource(source);
       await preflight(bundle, source);
       const initial = sourceState(source);
+      if (source.pauseSource && !initial.running)
+        fail('Start the declared Planka container normally before using pause mode.');
       await mkdir(directory, { mode: 0o700 });
       state = {
         phase: 'capturing',
@@ -261,10 +306,29 @@ export async function migrate(bundle, source, action, signal) {
       const comparison = path.join(directory, 'source-check.ndjson');
       await captureSnapshot(source, schema, snapshotFile, signal);
       const snapshot = await analyze(records(snapshotFile));
-      const items = await stageMedia(source, state.sourceId, directory, snapshot.files, signal);
+      const items = await stageMedia(
+        source,
+        state.sourceId,
+        directory,
+        snapshot.files,
+        signal,
+        missing,
+      );
+      if (missing.length) {
+        await writeState(path.join(directory, 'acknowledged-missing-media.json'), missing);
+        console.error(
+          `Preserving records for ${missing.length} acknowledged missing Planka media files. Their contents are unavailable.`,
+        );
+      }
       await captureSnapshot(source, schema, comparison, signal);
       state.snapshot = (await hashFile(snapshotFile)).sha256;
-      if ((await hashFile(comparison)).sha256 !== state.snapshot || sourceState(source).running)
+      const captured = sourceState(source);
+      if (
+        (await hashFile(comparison)).sha256 !== state.snapshot ||
+        captured.id !== state.sourceId ||
+        captured.running ||
+        (source.pauseSource && !captured.paused)
+      )
         fail('Planka data or running state changed during capture.');
       await rm(comparison);
       const mediaFile = path.join(directory, 'media-inventory.json');
@@ -272,6 +336,7 @@ export async function migrate(bundle, source, action, signal) {
       state.media = (await hashFile(mediaFile)).sha256;
       state.phase = 'verified';
       await writeState(stateFile, state);
+      if (source.pauseSource) setSourceRunning(source, state.sourceId, true);
     } else {
       state = await readState(stateFile);
       if (state.fingerprint !== stamp || state.sourceId !== sourceState(source).id)
@@ -281,8 +346,7 @@ export async function migrate(bundle, source, action, signal) {
       if (!['capturing', 'verified'].includes(state.phase))
         fail('Publication has begun. Use --resume, not --abort.');
       if (state.priorRunning && !sourceState(source).running) {
-        verifyRestartEnvironment(source);
-        verifySchema(source, undefined, { checkRestart: true });
+        verifySource(source);
         setSourceRunning(source, state.sourceId, true);
       }
       await rm(directory, { recursive: true });
@@ -315,8 +379,7 @@ export async function migrate(bundle, source, action, signal) {
     if (state?.priorRunning && !released) {
       try {
         if (!sourceState(source).running) {
-          verifyRestartEnvironment(source);
-          verifySchema(source, undefined, { checkRestart: true });
+          verifySource(source);
           setSourceRunning(source, state.sourceId, true);
         }
       } catch (restartError) {
