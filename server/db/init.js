@@ -5,7 +5,7 @@ const dotenv = require('dotenv');
 const validator = require('validator');
 
 const { connect, sessionOptions, transact } = require('./mongo');
-const { ensureSchema } = require('./schema');
+const { assertStartupAllowed, ensureSchema } = require('./schema');
 const { saveAdmin } = require('./admin');
 const { deactivateExcessUsers } = require('./user-limits');
 
@@ -15,6 +15,7 @@ dotenv.config({ path: path.resolve(__dirname, '../.env'), quiet: true });
   const manager = await connect();
   const { db, client } = manager;
   try {
+    await assertStartupAllowed(db);
     await ensureSchema(db);
     const email = process.env.DEFAULT_ADMIN_EMAIL?.toLowerCase();
     const username = process.env.DEFAULT_ADMIN_USERNAME?.toLowerCase();

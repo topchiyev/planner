@@ -38,7 +38,7 @@ On first setup, copy [`server/.env.sample`](server/.env.sample) to `server/.env`
 ./run.sh
 ```
 
-The runner creates MongoDB indexes and initial records, then starts Planner in the foreground. No terms are bundled. To require acceptance of your own terms, set `TERMS_PATH` to a directory of locale-named Markdown files such as `en-US.md`. Stop Planner before rebuilding. Back up `server/.env`, MongoDB, and `server/data/` (local uploads) separately from the build. Existing PostgreSQL data is not imported. No outbound proxy is started; configure a trusted `OUTGOING_PROXY` or enforce egress restrictions at the network level.
+The runner creates MongoDB indexes and initial records, then starts Planner in the foreground. No terms are bundled. To require acceptance of your own terms, set `TERMS_PATH` to a directory of locale-named Markdown files such as `en-US.md`. Stop Planner before rebuilding. Back up `server/.env`, MongoDB, and `server/data/` (local uploads) separately from the build. Starting Planner does not import existing PostgreSQL data. Use the separate [Planka migration workflow](docs/planka-migration.md) to check and copy a Community 2.3.1 installation into a clean Planner bundle. No outbound proxy is started; configure a trusted `OUTGOING_PROXY` or enforce egress restrictions at the network level.
 
 For development with hot reload, run `npm install`, `npm run server:db:init`, and `npm start` from the repo root once MongoDB and the environment are configured. To run server tests, set `MONGODB_TEST_URI` to a separate test replica set URI and run `npm run server:test`. The suite creates and drops its own isolated database, so use test credentials that can do both.
 

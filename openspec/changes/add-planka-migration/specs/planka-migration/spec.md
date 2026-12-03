@@ -42,6 +42,10 @@ The script SHALL copy all application data and stored files from a supported Pla
 ### Requirement: Verified import before starting both applications
 The script SHALL use a consistent source snapshot, verify the destination copy, and leave the source data intact. After a successful import it SHALL start Planka through its detected installation method and Planner from the bundle, verify both are healthy, and report where to reach them.
 
+#### Scenario: Normal Planka startup may change source data
+- **WHEN** source startup options can rewrite accounts or quota settings, a persisted active-user limit can deactivate accounts, or source startup configuration cannot be verified
+- **THEN** migration is refused before changing either application's running state, without changing the source or bypassing its startup procedure
+
 #### Scenario: The import succeeds
 - **WHEN** the copy and integrity checks pass
 - **THEN** both applications are running independently and Planka's workspace has not been replaced or modified by the import

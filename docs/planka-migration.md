@@ -1,0 +1,67 @@
+# Copy Planka Community 2.3.1 into Planner
+
+The migration makes a one-time copy into a clean Planner bundle. It does not merge, upgrade, or replace the Planka installation. `--detect` and `--preflight` are read-only checks that do not copy data or start or stop either application. Do not initialize the destination first.
+
+From the natively built Planner checkout, configure the destination's `BASE_URL` and `MONGODB_URI` (or `MONGODB_URI__FILE`) as in the [native setup](../README.md#configure-and-run). The detector resolves Planner relative to its own script; it does not search for other Planner installations or run database initialization. Then run:
+
+```sh
+node scripts/migrate-planka.mjs --detect
+```
+
+## Known source locations
+
+Without a selector, detection looks only at `/app/planka` and `/opt/planka`. At each root it checks for the native `server/.env`, `server/app.js`, and `server/db/knexfile.js`, and for the top-level files `compose.yaml`, `compose.yml`, `docker-compose.yaml`, and `docker-compose.yml`. It never searches subdirectories or lists unrelated containers. If more than one candidate exists, select the intended root or exact Compose file explicitly.
+
+### Native Planka (systemd)
+
+```sh
+PLANKA_ROOT=/absolute/path/to/planka PLANKA_SYSTEMD_UNIT=planka.service \
+  node scripts/migrate-planka.mjs --detect
+```
+
+The native checkout must be Community 2.3.1 and have a dedicated systemd service named `planka.service` or `planka-<name>.service` with its `WorkingDirectory` set to the detected `server/` directory. Native local data lives in `server/data/`. Read its `BASE_URL`, PostgreSQL, and storage settings from `server/.env` as data, not as shell code. If systemd supplies different database settings, pass the *same source values* under the `PLANKA_` prefix: `PLANKA_DATABASE_URL`, `PLANKA_DATABASE_URL__FILE`, `PLANKA_DATABASE_PASSWORD`, `PLANKA_DATABASE_PASSWORD__FILE`, or `PLANKA_DATABASE_SCHEMA`. A `__FILE` path is absolute or relative to the source's `server/` directory. Keep secrets in files rather than shell history. Native detection requires `psql` on the operator's PATH.
+
+### Existing upstream Compose deployment
+
+```sh
+PLANKA_COMPOSE_FILE=/absolute/path/to/compose.yml node scripts/migrate-planka.mjs --detect
+```
+
+Use the same Docker context, Compose project name and interpolation inputs as the existing installation. The file must declare the `planka` service using the official `ghcr.io/plankanban/planka:2.3.1` image explicitly, not a floating tag. The service must declare a bind or named volume at `/app/data`, or configure S3 storage. PostgreSQL `__FILE` values must refer to declared Compose file secrets or exact bind-mounted files. For the upstream `postgres` service, its already-running container supplies `psql`; if PostgreSQL is configured externally, it must be reachable with host `psql` using the configured URL and TLS files. No helper containers are launched. Neither method supports an arbitrary shell command as a lifecycle manager.
+
+Detection reads the PostgreSQL migration ledger and lock in a read-only transaction and requires the exact Community 2.3.1 ledger. Specify the PostgreSQL user in the source URL. The check recognizes `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, and `application_name` URL options. It prints no database URLs, credentials, or raw command errors. It does not verify the complete source catalog.
+
+## Read-only destination preflight
+
+Run the same command with `--preflight` in place of `--detect`. Leave Planner stopped. Use a MongoDB replica set with a writable primary and an explicit, dedicated database. The check accepts no application records beyond untouched seed defaults. It refuses unknown collections, a prior migration guard, or startup overrides such as `DEFAULT_ADMIN_EMAIL`, `STORAGE_LIMIT`, or `ACTIVE_USERS_LIMIT`.
+
+Configure a distinct `BASE_URL` and an available fixed `PORT` for Planner, with both public endpoints accessible from the migration host. Use different hostnames if one application serves `/`; the same hostname with overlapping paths can share browser cookies even on different ports. Local Planner storage must be empty aside from empty directories and the checked-in empty `.gitkeep`; it cannot overlap Planka storage. When the source uses a Compose named volume, preflight only accepts a plain local Docker volume, not a volume using driver options to alias another store. For S3, use a separate Planner bucket name and credentials that can list the bucket. An existing object causes refusal.
+
+Preflight also refuses a Planka source whose normal restart could change its data. The upstream startup seed can update accounts when `DEFAULT_ADMIN_EMAIL` is set and apply `STORAGE_LIMIT` or `ACTIVE_USERS_LIMIT`. Remove such overrides only through the normal Planka administration process before attempting migration. A persisted active-user limit also causes refusal. The migrator does not disable the seed or edit credentials, quota settings, or source startup configuration. Compose preflight requires one existing `planka` container whose database environment matches the declared configuration. Native preflight requires that the database settings be in `server/.env` and refuses a unit that can inject unverified environment through `EnvironmentFile`, `PassEnvironment`, or PAM. The narrower `--detect` check can still identify these installations.
+
+A passing preflight reports the state at check time. It does not take a migration lock or copy data.
+
+## Run the migration
+
+1. Back up PostgreSQL and its matching Planka storage. Stop or fence all **other** writers to the source database and file namespace (workers, direct integrations, and other Planka replicas). Leave the selected Planka service and its PostgreSQL available; the migrator stops only the selected app. Keep Planner stopped and reserve its dedicated MongoDB and file storage for this run. For S3, provision separate buckets, and keep the destination empty and free of other writers. The source credentials need read access and the destination credentials need list, read, and write access. Conditional writes must be supported.
+2. Allow protected disk space in the Planner bundle for two PostgreSQL captures and two copies of Compose local files during verification. For a local destination, `server/data` and its staging directory must support same-filesystem rename. Do not use an independently mounted destination `server/data` with this release.
+3. From the built bundle, run:
+
+   ```sh
+   node scripts/migrate-planka.mjs --preflight
+   node scripts/migrate-planka.mjs --migrate --confirm-exclusive-source
+   ```
+
+   The confirmation means no other writer can access the source during the copy. The command compares two read-only PostgreSQL snapshots, verifies file bodies and references, and blocks Planner until the import commits. It starts the original Planka service and the bundled Planner runner, then checks both configured URLs. The Planner runner stays up as a detached process; use your normal supervisor for ongoing operation and avoid starting a second runner on the same bundle.
+4. Sign in to Planner with the same password and TOTP. Existing browser sessions and trusted-device grants are **not** activated in Planner; sign in again. API-key hashes and ordinary integration settings are copied. Planka and Planner do not sync, and integrations configured in both may send notifications or webhooks independently.
+
+The protected journal in `server/.planner-migration/` retains the source record snapshot (including retired notification-service records and old authentication records), custom terms if present, and file checksums. These records are not exposed by Planner. Restrict access and backups of that directory as you would access to the source database. Do not publish or commit the files. The migration does not print source records or credentials.
+
+## Recover an interrupted run
+
+- **Capture incomplete:** Run `node scripts/migrate-planka.mjs --abort` with the original source and target configuration. It restores the prior source running state if necessary and discards the incomplete staging directory. Fix the reported problem before trying a new migration.
+- **Verified or publishing:** Run `node scripts/migrate-planka.mjs --resume` with the original configuration. It checks the staged manifests, continues from the same records and file checksums, and refuses unexpected destination state. Do not initialize or clean up the database by hand. `--abort` refuses once publication has begun.
+- **Committed but a health check failed:** Fix the endpoint or startup problem, then run `node scripts/migrate-planka.mjs --start-only`. This does not reimport data. The protected `planner-start.log` in the journal contains Planner launch diagnostics. If the source cannot be safely restarted automatically, recover it using the original deployment's normal lifecycle and check its startup settings.
+- **Abrupt process termination:** If `server/.planner-lifecycle.lock` remains, verify its recorded PID is no longer a live migration or Planner runner, there is no surviving child process, and no other operator is working on the bundle. Only then remove that stale lock and use the appropriate recovery command above. Never remove the journal or the MongoDB guard to force startup.
+
+A migrated destination is never an acceptable input for a second migration. See `bash scripts/test-planka-migration.sh` for a disposable qualification using the official Compose image and a natively built Planner bundle. It requires Docker Compose, `rsync`, `curl`, and `jq` in addition to the normal build tools.

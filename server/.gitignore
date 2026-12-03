@@ -134,6 +134,8 @@ swagger.json
 dist
 logs
 /.planner-build
+/.planner-migration/
+/.planner-lifecycle.lock
 
 /public/assets
 /public/favicon.ico

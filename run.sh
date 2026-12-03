@@ -39,7 +39,31 @@ for secret in SECRET_KEY DEFAULT_ADMIN_PASSWORD S3_SECRET_ACCESS_KEY SMTP_PASSWO
   load_secret "$secret"
 done
 
+# Hold the same lifecycle lock as the migrator until this Planner exits.
+if ! (umask 077; set -o noclobber; printf '%s\n' "$$" > .planner-lifecycle.lock) 2>/dev/null; then
+  echo 'Planner already owns the lifecycle lock. Stop it normally before starting another process.' >&2
+  exit 1
+fi
+trap 'rm -f -- .planner-lifecycle.lock' EXIT
+if [[ -e .planner-migration && ! -f .planner-migration/committed ]]; then
+  echo 'Planner has an incomplete migration. Use the documented migration recovery procedure.' >&2
+  exit 1
+fi
+
+child=
+stop() {
+  if [[ -n "$child" ]]; then
+    kill -TERM "$child" 2>/dev/null || true
+    wait "$child" || true
+  fi
+  exit 143
+}
+trap stop TERM INT HUP
 mkdir -p .tmp data
 export NODE_ENV=production
-node db/init.js
-exec node app.js --prod
+node db/init.js &
+child=$!
+wait "$child"
+node app.js --prod &
+child=$!
+wait "$child"

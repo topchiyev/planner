@@ -1,7 +1,7 @@
 const { Long } = require('mongodb');
 
 const { connect, reserveIds, sessionOptions, transact } = require('./mongo');
-const { ensureSchema, getUniqueFields } = require('./schema');
+const { assertStartupAllowed, ensureSchema, getUniqueFields } = require('./schema');
 
 const datastores = {};
 const operators = {
@@ -183,6 +183,7 @@ module.exports = {
     connect()
       .then(async (manager) => {
         try {
+          await assertStartupAllowed(manager.db);
           await ensureSchema(manager.db);
           const definitions = Object.fromEntries(
             Object.values(models).map((model) => [model.tableName, model]),

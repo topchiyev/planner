@@ -63,46 +63,45 @@ const indexes = {
   webhook: [index('project_id'), index('board_id'), index('user_id')],
 };
 
+const seedDefaults = (now = new Date()) => ({
+  planner_sequence: {
+    value: Long.fromString('1000000000000000000'),
+  },
+  internal_config: {
+    storage_limit: null,
+    active_users_limit: null,
+    is_initialized: false,
+    created_at: now,
+    updated_at: null,
+  },
+  config: {
+    smtp_host: null,
+    smtp_port: null,
+    smtp_name: null,
+    smtp_secure: false,
+    smtp_tls_reject_unauthorized: true,
+    smtp_user: null,
+    smtp_password: null,
+    smtp_from: null,
+    created_at: now,
+    updated_at: null,
+  },
+  storage_usage: {
+    total: Long.ZERO,
+    user_avatars: Long.ZERO,
+    background_images: Long.ZERO,
+    attachments: Long.ZERO,
+    created_at: now,
+    updated_at: null,
+  },
+});
+
 const ensureSchema = async (db) => {
   await Promise.all(
     Object.entries(indexes).map(([name, specs]) => db.collection(name).createIndexes(specs)),
   );
-
-  const now = new Date();
-  const singletons = {
-    planner_sequence: {
-      value: Long.fromString('1000000000000000000'),
-    },
-    internal_config: {
-      storage_limit: null,
-      active_users_limit: null,
-      is_initialized: false,
-      created_at: now,
-      updated_at: null,
-    },
-    config: {
-      smtp_host: null,
-      smtp_port: null,
-      smtp_name: null,
-      smtp_secure: false,
-      smtp_tls_reject_unauthorized: true,
-      smtp_user: null,
-      smtp_password: null,
-      smtp_from: null,
-      created_at: now,
-      updated_at: null,
-    },
-    storage_usage: {
-      total: Long.ZERO,
-      user_avatars: Long.ZERO,
-      background_images: Long.ZERO,
-      attachments: Long.ZERO,
-      created_at: now,
-      updated_at: null,
-    },
-  };
   await Promise.all(
-    Object.entries(singletons).map(([name, values]) =>
+    Object.entries(seedDefaults()).map(([name, values]) =>
       db
         .collection(name)
         .updateOne(
@@ -127,4 +126,19 @@ const getUniqueFields = (table, name) =>
     )
     .flatMap((spec) => Object.keys(spec.key));
 
-module.exports = { ensureSchema, getUniqueFields };
+const assertStartupAllowed = async (db) => {
+  const guard = await db.collection('planner_import_guard').findOne({ _id: 'main' });
+  if (guard && guard.committed !== true) {
+    throw new Error(
+      'Planner has an incomplete database import. Resume the migration before starting Planner.',
+    );
+  }
+};
+
+module.exports = {
+  assertStartupAllowed,
+  ensureSchema,
+  getUniqueFields,
+  seedDefaults,
+  workspaceCollections: Object.keys(indexes),
+};
