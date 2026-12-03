@@ -96,6 +96,8 @@
 
 const { idInput } = require('../../../utils/inputs');
 
+const { getProjectReadScope } = require('../../../utils/workspace-access');
+
 const Errors = {
   PROJECT_NOT_FOUND: {
     projectNotFound: 'Project not found',
@@ -125,28 +127,18 @@ module.exports = {
       throw Errors.PROJECT_NOT_FOUND;
     }
 
-    const isProjectManager = await sails.helpers.users.isProjectManager(currentUser.id, project.id);
-
-    const boardMemberships = await BoardMembership.qm.getByProjectIdAndUserId(
-      project.id,
-      currentUser.id,
-    );
-
-    let boards;
-    if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-      if (!isProjectManager) {
-        if (boardMemberships.length === 0) {
-          throw Errors.PROJECT_NOT_FOUND; // Forbidden
-        }
-
-        const boardIds = sails.helpers.utils.mapRecords(boardMemberships, 'boardId');
-        boards = await Board.qm.getByIds(boardIds);
-      }
+    const {
+      full,
+      memberships: boardMemberships,
+      allowed,
+    } = await getProjectReadScope(currentUser, project);
+    if (!allowed) {
+      throw Errors.PROJECT_NOT_FOUND; // Forbidden
     }
 
-    if (!boards) {
-      boards = await Board.qm.getByProjectId(project.id);
-    }
+    const boards = full
+      ? await Board.qm.getByProjectId(project.id)
+      : await Board.qm.getByIds(sails.helpers.utils.mapRecords(boardMemberships, 'boardId'));
 
     project.isFavorite = await sails.helpers.users.isProjectFavorite(currentUser.id, project.id);
 

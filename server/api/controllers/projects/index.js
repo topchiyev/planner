@@ -86,50 +86,23 @@
  *         $ref: '#/components/responses/Unauthorized'
  */
 
+const { getWorkspaceReadScope } = require('../../../utils/workspace-access');
+
 module.exports = {
   async fn() {
     const { currentUser } = this.req;
 
-    let sharedProjects;
-    let sharedProjectIds;
-
-    const managerProjectIds = await sails.helpers.users.getManagerProjectIds(currentUser.id);
-    const fullyVisibleProjectIds = [...managerProjectIds];
-
-    if (currentUser.role === User.Roles.ADMIN) {
-      sharedProjects = await Project.qm.getShared({
-        exceptIdOrIds: managerProjectIds,
-      });
-
-      sharedProjectIds = sails.helpers.utils.mapRecords(sharedProjects);
-      fullyVisibleProjectIds.push(...sharedProjectIds);
-    }
-
-    const boardMemberships = await BoardMembership.qm.getByUserId(currentUser.id);
-    const membershipBoardIds = sails.helpers.utils.mapRecords(boardMemberships, 'boardId');
-
-    const membershipBoards = await Board.qm.getByIds(membershipBoardIds, {
-      exceptProjectIdOrIds: fullyVisibleProjectIds,
-    });
-
-    const membershipProjectIds = sails.helpers.utils.mapRecords(
-      membershipBoards,
-      'projectId',
-      true,
-    );
-
-    const projects = await Project.qm.getByIds([...managerProjectIds, ...membershipProjectIds]);
-
-    if (sharedProjectIds) {
-      projects.push(...sharedProjects);
-    }
-
-    // A manager row can outlive its project, so the ids for everything included
-    // below come from the projects that actually exist, never from the memberships
-    const projectIds = sails.helpers.utils.mapRecords(projects);
-
-    const fullyVisibleBoards = await Board.qm.getByProjectIds(fullyVisibleProjectIds);
-    const boards = [...fullyVisibleBoards, ...membershipBoards];
+    const {
+      fullProjectIds,
+      memberOrManagedProjectIds,
+      sharedProjects,
+      partialBoards,
+      memberships: boardMemberships,
+    } = await getWorkspaceReadScope(currentUser);
+    const projects = [...(await Project.qm.getByIds(memberOrManagedProjectIds)), ...sharedProjects];
+    const existingProjectIds = sails.helpers.utils.mapRecords(projects);
+    const fullyVisibleBoards = await Board.qm.getByProjectIds(fullProjectIds);
+    const boards = [...fullyVisibleBoards, ...partialBoards];
 
     const boardIdsSet = new Set(sails.helpers.utils.mapRecords(boards));
 
@@ -138,18 +111,18 @@ module.exports = {
     );
 
     const projectFavorites = await ProjectFavorite.qm.getByProjectIdsAndUserId(
-      projectIds,
+      existingProjectIds,
       currentUser.id,
     );
 
-    const projectManagers = await ProjectManager.qm.getByProjectIds(projectIds);
+    const projectManagers = await ProjectManager.qm.getByProjectIds(existingProjectIds);
 
     const userIds = sails.helpers.utils.mapRecords(projectManagers, 'userId', true);
     const users = await User.qm.getByIds(userIds);
 
-    const backgroundImages = await BackgroundImage.qm.getByProjectIds(projectIds);
+    const backgroundImages = await BackgroundImage.qm.getByProjectIds(existingProjectIds);
 
-    const baseCustomFieldGroups = await BaseCustomFieldGroup.qm.getByProjectIds(projectIds);
+    const baseCustomFieldGroups = await BaseCustomFieldGroup.qm.getByProjectIds(existingProjectIds);
     const baseCustomFieldGroupsIds = sails.helpers.utils.mapRecords(baseCustomFieldGroups);
 
     const customFields =

@@ -1,0 +1,254 @@
+const escapeHtml = require('escape-html');
+
+/* eslint-disable import/no-unresolved, import/extensions -- SDK export-map subpaths */
+const { createMcpExpressApp } = require('@modelcontextprotocol/sdk/server/express.js');
+const {
+  authorizationHandler,
+} = require('@modelcontextprotocol/sdk/server/auth/handlers/authorize.js');
+const { tokenHandler } = require('@modelcontextprotocol/sdk/server/auth/handlers/token.js');
+const {
+  clientRegistrationHandler,
+} = require('@modelcontextprotocol/sdk/server/auth/handlers/register.js');
+const { revocationHandler } = require('@modelcontextprotocol/sdk/server/auth/handlers/revoke.js');
+/* eslint-enable import/no-unresolved, import/extensions */
+
+const {
+  createOAuthProvider,
+  isToken,
+  SCOPES,
+  READ_SCOPE,
+  WRITE_SCOPE,
+} = require('./oauth-provider');
+const { createDeleteApproval } = require('./delete-approval');
+
+const page = (res, title, body) =>
+  res
+    .set(
+      'Content-Security-Policy',
+      "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    )
+    .set('Referrer-Policy', 'no-referrer')
+    .type('html')
+    .send(
+      `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
+    );
+
+const createOAuth = ({
+  baseUrl: configuredUrl,
+  db,
+  findUser,
+  resolveSession,
+  secret,
+  allowedRedirectUris,
+}) => {
+  const baseUrl = configuredUrl.replace(/\/+$/, '');
+  const issuer = new URL(baseUrl);
+  const basePath = issuer.pathname.replace(/\/$/, '');
+  const resource = new URL(`${baseUrl}/mcp`);
+  const prefix = '/mcp/oauth';
+  const paths = { consent: `${basePath}${prefix}/consent` };
+  const resourceMetadata = `/.well-known/oauth-protected-resource${resource.pathname}`;
+  const issuerMetadata = `/.well-known/oauth-authorization-server${basePath}`;
+
+  const { provider, completeConsent, verify, store, getGrant } = createOAuthProvider({
+    baseUrl,
+    resource,
+    paths,
+    db,
+    findUser,
+    secret,
+    allowedRedirectUris,
+  });
+  const deleteApproval = createDeleteApproval({ store, getGrant, baseUrl });
+  const app = createMcpExpressApp({ allowedHosts: [issuer.hostname] });
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.get(resourceMetadata, (_req, res) =>
+    res.json({
+      resource: resource.href,
+      authorization_servers: [baseUrl],
+      scopes_supported: SCOPES,
+      bearer_methods_supported: ['header'],
+    }),
+  );
+  app.get(issuerMetadata, (_req, res) =>
+    res.json({
+      issuer: baseUrl,
+      authorization_endpoint: `${baseUrl}${prefix}/authorize`,
+      token_endpoint: `${baseUrl}${prefix}/token`,
+      registration_endpoint: `${baseUrl}${prefix}/register`,
+      revocation_endpoint: `${baseUrl}${prefix}/revoke`,
+      scopes_supported: SCOPES,
+      response_types_supported: ['code'],
+      code_challenge_methods_supported: ['S256'],
+      grant_types_supported: ['authorization_code', 'refresh_token'],
+      token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
+    }),
+  );
+  app.use(`${prefix}/authorize`, authorizationHandler({ provider }));
+  app.use(`${prefix}/token`, tokenHandler({ provider }));
+  app.use(`${prefix}/register`, clientRegistrationHandler({ clientsStore: provider.clientsStore }));
+  app.use(`${prefix}/revoke`, revocationHandler({ provider }));
+
+  const getUser = async (req) => {
+    const { accessToken, httpOnlyToken } = req.cookies || {};
+    if (!accessToken) return null;
+    return (await resolveSession(accessToken, httpOnlyToken || null))?.user || null;
+  };
+
+  const loadConsent = async (req) => {
+    const { id } = req.params;
+    if (!isToken(id) || id !== req.cookies?.plannerMcpConsent) return null;
+    return store.read('consent', id);
+  };
+
+  app.get(`${prefix}/consent/:id`, async (req, res) => {
+    const interaction = await loadConsent(req);
+    if (!interaction) return res.sendStatus(404);
+    const consentUrl = `${paths.consent}/${req.params.id}`;
+    const user = await getUser(req);
+    if (!user) {
+      return page(
+        res,
+        'Sign in to Planner',
+        `<p><a href="${escapeHtml(`${baseUrl}/login`)}" target="_blank" rel="noopener">Sign in to Planner</a> in a new tab, then return here.</p><p><a href="${escapeHtml(consentUrl)}">Continue after signing in</a></p>`,
+      );
+    }
+
+    const client = await provider.clientsStore.getClient(interaction.clientId);
+    if (!client) return res.sendStatus(404);
+    const label = escapeHtml(client.client_name || new URL(interaction.redirectUri).host);
+    const destination = escapeHtml(new URL(interaction.redirectUri).origin);
+    const write = interaction.scopes.includes(WRITE_SCOPE)
+      ? '<li>Create and modify permitted cards.</li>'
+      : '';
+    return page(
+      res,
+      'Connect Planner to an MCP client',
+      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data you can see and send results to the client.</li>${write}</ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
+    );
+  });
+
+  app.post(`${prefix}/consent/:id/:decision`, async (req, res) => {
+    if (req.headers.origin !== issuer.origin) return res.sendStatus(403);
+    const interaction = await loadConsent(req);
+    if (!interaction || !['approve', 'decline'].includes(req.params.decision))
+      return res.sendStatus(404);
+    const user = await getUser(req);
+    if (!user) return res.sendStatus(401);
+
+    const redirect = await completeConsent(req.params.id, user.id, req.params.decision);
+    if (!redirect) return res.sendStatus(404);
+    res.clearCookie('plannerMcpConsent', { path: paths.consent });
+    return res.redirect(303, redirect.href);
+  });
+
+  const approvalPath = `${basePath}${prefix}/card-deletion`;
+  app.get(`${prefix}/card-deletion/:token`, async (req, res) => {
+    const { token } = req.params;
+    if (!isToken(token)) return res.sendStatus(404);
+    const url = `${approvalPath}/${token}`;
+    const user = await getUser(req);
+    if (!user) {
+      return page(
+        res,
+        'Sign in to Planner',
+        `<p><a href="${escapeHtml(`${baseUrl}/login`)}" target="_blank" rel="noopener">Sign in to Planner</a> in a new tab, then return here.</p><p><a href="${escapeHtml(url)}">Continue after signing in</a></p>`,
+      );
+    }
+    const card = await deleteApproval.show(token, user.id);
+    if (!card) return res.sendStatus(404);
+    return page(
+      res,
+      'Permanently delete card',
+      `<p>Delete <strong>${escapeHtml(card.name)}</strong> (card ${escapeHtml(card.id)}) from Trash? This cannot be undone.</p><form method="post"><button formaction="${escapeHtml(url)}/cancel">Cancel</button> <button formaction="${escapeHtml(url)}/approve">Permanently delete card</button></form>`,
+    );
+  });
+  app.post(`${prefix}/card-deletion/:token/:decision`, async (req, res) => {
+    if (req.headers.origin !== issuer.origin) return res.sendStatus(403);
+    const { token, decision } = req.params;
+    if (!['approve', 'cancel'].includes(decision)) return res.sendStatus(404);
+    const user = await getUser(req);
+    if (!user) return res.sendStatus(401);
+    const result = await deleteApproval.decide(token, user.id, decision);
+    if (!result) return res.sendStatus(404);
+    return page(res, result === 'deleted' ? 'Card permanently deleted' : 'Deletion cancelled', '');
+  });
+
+  const connectionsPath = `${basePath}${prefix}/connections`;
+  app.get(`${prefix}/connections`, async (req, res) => {
+    const user = await getUser(req);
+    if (!user) return res.sendStatus(401);
+    const grants = await store.grants
+      .find({ userId: user.id, revokedAt: null })
+      .sort({ grantedAt: -1 })
+      .limit(100)
+      .toArray();
+    const links = grants.map(
+      (grant) =>
+        `<li>${escapeHtml(grant.displayName)} (${escapeHtml(grant.scopes.join(', '))}) <form method="post" action="${escapeHtml(`${connectionsPath}/${grant._id}/disconnect`)}"><button>Disconnect</button></form></li>`,
+    );
+    return page(
+      res,
+      'Planner MCP connections',
+      links.length ? `<ul>${links.join('')}</ul>` : '<p>No active connections.</p>',
+    );
+  });
+  app.post(`${prefix}/connections/:id/disconnect`, async (req, res) => {
+    if (req.headers.origin !== issuer.origin) return res.sendStatus(403);
+    const user = await getUser(req);
+    if (!user) return res.sendStatus(401);
+    await store.grants.updateOne(
+      { _id: req.params.id, userId: user.id, revokedAt: null },
+      {
+        $set: { revokedAt: new Date() },
+      },
+    );
+    return res.redirect(303, connectionsPath);
+  });
+
+  // Express recognizes error handlers by their four-argument signature.
+  // eslint-disable-next-line no-unused-vars
+  app.use((_error, _req, res, _next) => {
+    if (res.headersSent) res.end();
+    else res.status(500).end();
+  });
+
+  const middleware = (req, res, next) => {
+    const pathname = req.path;
+    const path =
+      basePath && pathname.startsWith(`${basePath}/`) ? pathname.slice(basePath.length) : pathname;
+    if (
+      pathname !== issuerMetadata &&
+      pathname !== resourceMetadata &&
+      !path.startsWith(`${prefix}/`)
+    ) {
+      return next();
+    }
+    if (req.headers.host !== issuer.host || (issuer.protocol === 'https:' && !req.secure)) {
+      return res.status(403).end();
+    }
+    if (path !== pathname && pathname !== issuerMetadata && pathname !== resourceMetadata) {
+      req.url = req.url.slice(basePath.length);
+    }
+    return app(req, res);
+  };
+
+  const authorize = async (req) => {
+    const match = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(req.headers.authorization || '');
+    return match ? verify(match[1]) : null;
+  };
+
+  return {
+    initialize: () => store.initialize(),
+    deleteTool: deleteApproval.tool,
+    middleware,
+    authorize,
+    challenge: `Bearer resource_metadata="${issuer.origin}${resourceMetadata}", scope="${READ_SCOPE}"`,
+  };
+};
+
+module.exports = { createOAuth };

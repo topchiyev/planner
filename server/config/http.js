@@ -49,16 +49,26 @@ module.exports.http = {
      * (This Sails app's routes are handled by the "router" middleware below.)
      *
      */
-    // order: [
-    //   'cookieParser',
-    //   'session',
-    //   'bodyParser',
-    //   'compress',
-    //   'poweredBy',
-    //   'router',
-    //   'www',
-    //   'favicon',
-    // ],
+    order: [
+      'cookieParser',
+      'session',
+      'plannerMcpAuthorization',
+      'bodyParser',
+      'plannerMcp',
+      'compress',
+      'poweredBy',
+      'router',
+      'www',
+      'favicon',
+    ],
+
+    plannerMcpAuthorization(req, res, next) {
+      return sails.hooks.mcp.handleAuthorization(req, res, next);
+    },
+
+    plannerMcp(req, res, next) {
+      return sails.hooks.mcp.handle(req, res, next);
+    },
     /**
      *
      * The body parser that will handle incoming multipart HTTP requests.

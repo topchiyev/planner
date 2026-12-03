@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../db/mongo');
+
 module.exports = {
   inputs: {
     record: {
@@ -28,12 +30,31 @@ module.exports = {
     request: {
       type: 'ref',
     },
+    guard: {
+      type: 'ref',
+    },
   },
 
   async fn(inputs) {
-    await sails.helpers.cards.deleteRelated(inputs.record);
-
-    const card = await Card.qm.deleteOne(inputs.record.id);
+    let card;
+    if (inputs.guard) {
+      const result = await transaction(async () => {
+        if (!(await inputs.guard())) return {};
+        const uploadedFiles = await sails.helpers.cards.deleteRelated.with({
+          recordOrRecords: inputs.record,
+          deferFileCleanup: true,
+        });
+        // The guard reads the expected placement in this transaction. A
+        // concurrent card update conflicts with this deletion.
+        const removed = await Card.qm.deleteOne(inputs.record.id);
+        return { removed, uploadedFiles };
+      });
+      card = result.removed;
+      if (card) sails.helpers.utils.removeUnreferencedUploadedFiles(result.uploadedFiles);
+    } else {
+      await sails.helpers.cards.deleteRelated(inputs.record);
+      card = await Card.qm.deleteOne(inputs.record.id);
+    }
 
     if (card) {
       sails.sockets.broadcast(

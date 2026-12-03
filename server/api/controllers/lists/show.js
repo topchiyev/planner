@@ -114,6 +114,8 @@
 
 const { idInput } = require('../../../utils/inputs');
 
+const { hasBoardRead } = require('../../../utils/workspace-access');
+
 const Errors = {
   LIST_NOT_FOUND: {
     listNotFound: 'List not found',
@@ -145,22 +147,8 @@ module.exports = {
       throw Errors.LIST_NOT_FOUND;
     }
 
-    if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-      const isProjectManager = await sails.helpers.users.isProjectManager(
-        currentUser.id,
-        project.id,
-      );
-
-      if (!isProjectManager) {
-        const boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
-          list.boardId,
-          currentUser.id,
-        );
-
-        if (!boardMembership) {
-          throw Errors.LIST_NOT_FOUND; // Forbidden
-        }
-      }
+    if (!(await hasBoardRead(currentUser, list.boardId, project))) {
+      throw Errors.LIST_NOT_FOUND; // Forbidden
     }
 
     const cards = await Card.qm.getByListId(list.id);

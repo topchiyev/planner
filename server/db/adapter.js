@@ -45,6 +45,14 @@ const toFilter = (table, where) =>
       const convert = (item) => serialize(table, field, item);
       if (value && Object.getPrototypeOf(value) === Object.prototype) {
         const constraints = Object.entries(value).map(([operator, operand]) => {
+          if (operator === 'like') {
+            // Waterline translates contains to LIKE, escaping literal percent signs.
+            const tokens = operand.match(/\\%|%|[^%\\]+|\\/g) || [];
+            const pattern = tokens
+              .map((token) => (token === '%' ? '.*' : RegExp.escape(token === '\\%' ? '%' : token)))
+              .join('');
+            return ['$regex', new RegExp(`^${pattern}$`, 'i')];
+          }
           if (!Object.hasOwn(operators, operator)) {
             throw new Error(`Unsupported Planner datastore operator: ${operator}`);
           }

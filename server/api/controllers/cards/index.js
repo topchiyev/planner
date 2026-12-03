@@ -157,6 +157,8 @@ const moment = require('moment');
 const { isId } = require('../../../utils/validators');
 const { idInput, idsInput } = require('../../../utils/inputs');
 
+const { hasBoardRead } = require('../../../utils/workspace-access');
+
 const Errors = {
   LIST_NOT_FOUND: {
     listNotFound: 'List not found',
@@ -212,22 +214,8 @@ module.exports = {
       .getPathToProjectById(inputs.listId)
       .intercept('pathNotFound', () => Errors.LIST_NOT_FOUND);
 
-    if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-      const isProjectManager = await sails.helpers.users.isProjectManager(
-        currentUser.id,
-        project.id,
-      );
-
-      if (!isProjectManager) {
-        const boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
-          list.boardId,
-          currentUser.id,
-        );
-
-        if (!boardMembership) {
-          throw Errors.LIST_NOT_FOUND; // Forbidden
-        }
-      }
+    if (!(await hasBoardRead(currentUser, list.boardId, project))) {
+      throw Errors.LIST_NOT_FOUND; // Forbidden
     }
 
     let filterUserIds;

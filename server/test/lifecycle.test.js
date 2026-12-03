@@ -1,4 +1,6 @@
 const { randomUUID } = require('crypto');
+const { createServer } = require('node:net');
+const { once } = require('node:events');
 
 const dotenv = require('dotenv');
 const sails = require('sails');
@@ -21,12 +23,20 @@ before(async function setup() {
     /^(mongodb(?:\+srv)?:\/\/[^/]+\/)[^/?]+/,
     (_match, prefix) => `${prefix}${testDb}`,
   );
-  process.env.BASE_URL = 'http://localhost:1337';
+  const reservation = createServer().listen(0, '127.0.0.1');
+  await once(reservation, 'listening');
+  const { port } = reservation.address();
+  await new Promise((resolve) => {
+    reservation.close(resolve);
+  });
+  process.env.BASE_URL = `http://127.0.0.1:${port}`;
   process.env.SECRET_KEY = randomUUID();
   process.env.TERMS_PATH = '';
+  process.env.MCP_ENABLED = 'true';
+  process.env.MCP_OAUTH_REDIRECT_URIS = '';
   dotenv.config({ quiet: true });
   await new Promise((resolve, reject) => {
-    sails.lift({ ...rc('sails'), port: 0 }, (error) => {
+    sails.lift({ ...rc('sails'), port, explicitHost: '127.0.0.1' }, (error) => {
       if (error) reject(error);
       else resolve();
     });

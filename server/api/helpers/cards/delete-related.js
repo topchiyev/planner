@@ -9,6 +9,10 @@ module.exports = {
       type: 'ref',
       required: true,
     },
+    deferFileCleanup: {
+      type: 'boolean',
+      defaultsTo: false,
+    },
   },
 
   async fn(inputs) {
@@ -52,7 +56,9 @@ module.exports = {
       cardId: cardIdOrIds,
     });
 
-    sails.helpers.utils.removeUnreferencedUploadedFiles(uploadedFiles);
+    if (!inputs.deferFileCleanup) {
+      sails.helpers.utils.removeUnreferencedUploadedFiles(uploadedFiles);
+    }
 
     const customFieldGroups = await CustomFieldGroup.qm.delete({
       cardId: cardIdOrIds,
@@ -67,5 +73,7 @@ module.exports = {
     await Action.qm.delete({
       cardId: cardIdOrIds,
     });
+
+    return uploadedFiles;
   },
 };
