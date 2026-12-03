@@ -3,6 +3,15 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { collection, sessionOptions, transaction } = require('../../../../db/mongo');
+
+const incrementComments = (cardId, delta) =>
+  collection('card').updateOne(
+    { _id: cardId },
+    { $inc: { comments_total: delta }, $set: { updated_at: new Date() } },
+    sessionOptions(),
+  );
+
 const LIMIT = 50;
 
 const defaultFind = (criteria, { limit } = {}) =>
@@ -11,23 +20,10 @@ const defaultFind = (criteria, { limit } = {}) =>
 /* Query methods */
 
 const createOne = (values) =>
-  sails.getDatastore().transaction(async (db) => {
-    const comment = await Comment.create({ ...values })
-      .fetch()
-      .usingConnection(db);
-
-    const queryResult = await sails
-      .sendNativeQuery(
-        'UPDATE card SET comments_total = comments_total + 1, updated_at = $1 WHERE id = $2',
-        [new Date().toISOString(), comment.cardId],
-      )
-      .usingConnection(db);
-
-    if (queryResult.rowCount === 0) {
-      throw 'cardNotFound';
-    }
-
-    return comment;
+  transaction(async () => {
+    const { matchedCount } = await incrementComments(values.cardId, 1);
+    if (!matchedCount) throw new Error('cardNotFound');
+    return Comment.create({ ...values }).fetch();
   });
 
 const getByIds = (ids) => defaultFind(ids);
@@ -54,62 +50,24 @@ const updateOne = (criteria, values) => Comment.updateOne(criteria).set({ ...val
 
 // eslint-disable-next-line no-underscore-dangle
 const delete_ = (criteria) =>
-  sails.getDatastore().transaction(async (db) => {
-    const comments = await Comment.destroy(criteria).fetch().usingConnection(db);
-
-    if (comments.length > 0) {
-      const commentsByCardId = _.groupBy(comments, 'cardId');
-
-      const cardIdsByTotal = Object.entries(commentsByCardId).reduce(
-        (result, [cardId, commentsItem]) => ({
-          ...result,
-          [commentsItem.length]: [...(result[commentsItem.length] || []), cardId],
-        }),
-        {},
-      );
-
-      const queryValues = [];
-      let query = 'UPDATE card SET comments_total = comments_total - CASE ';
-
-      Object.entries(cardIdsByTotal).forEach(([total, cardIds]) => {
-        const inValues = cardIds.map((cardId) => {
-          queryValues.push(cardId);
-          return `$${queryValues.length}`;
-        });
-
-        queryValues.push(total);
-        query += `WHEN id IN (${inValues.join(', ')}) THEN $${queryValues.length}::int `;
-      });
-
-      const inValues = Object.keys(commentsByCardId).map((cardId) => {
-        queryValues.push(cardId);
-        return `$${queryValues.length}`;
-      });
-
-      queryValues.push(new Date().toISOString());
-      query += `END, updated_at = $${queryValues.length} WHERE id IN (${inValues.join(', ')})`;
-
-      await sails.sendNativeQuery(query, queryValues).usingConnection(db);
+  transaction(async () => {
+    const comments = await Comment.destroy(criteria).fetch();
+    const byCard = _.groupBy(comments, 'cardId');
+    // eslint-disable-next-line no-restricted-syntax
+    for (const [cardId, group] of Object.entries(byCard)) {
+      // eslint-disable-next-line no-await-in-loop
+      await incrementComments(cardId, -group.length);
     }
-
     return comments;
   });
 
 const deleteOne = (criteria) =>
-  sails.getDatastore().transaction(async (db) => {
-    const comment = await Comment.destroyOne(criteria).usingConnection(db);
-
-    const queryResult = await sails
-      .sendNativeQuery(
-        'UPDATE card SET comments_total = comments_total - 1, updated_at = $1 WHERE id = $2',
-        [new Date().toISOString(), comment.cardId],
-      )
-      .usingConnection(db);
-
-    if (queryResult.rowCount === 0) {
-      throw 'cardNotFound';
+  transaction(async () => {
+    const comment = await Comment.destroyOne(criteria);
+    if (comment) {
+      const { matchedCount } = await incrementComments(comment.cardId, -1);
+      if (!matchedCount) throw new Error('cardNotFound');
     }
-
     return comment;
   });
 

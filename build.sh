@@ -3,8 +3,8 @@ set -euo pipefail
 
 usage() {
   echo "Usage: $0 [platform]"
-  echo "Build on the target machine. Platform is Node.js OS-architecture (e.g. linux-x64 or darwin-arm64)."
-  echo "Omit it to use the current platform."
+  echo "Build on the target machine: linux-x64, linux-arm64, darwin-x64, or darwin-arm64."
+  echo "Omit the platform to detect it. The bundled Linux MongoDB targets Ubuntu 24.04."
 }
 
 if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
@@ -27,12 +27,8 @@ if [[ "$target" != "$platform" ]]; then
   echo "Requested $target, but this Node.js runs on $platform. Build on the target platform; cross-building is not supported." >&2
   exit 1
 fi
-case "$platform" in
-  linux-*|darwin-*) ;;
-  *) echo "Planner build.sh supports Linux and macOS, not $platform." >&2; exit 1 ;;
-esac
-
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+bash scripts/stage-mongodb.sh "$platform"
 
 # Invalidate the previous build before replacing dependencies or generated files.
 rm -f -- server/.planner-build

@@ -9,13 +9,14 @@
 const { read } = require('read');
 const validator = require('validator');
 const zxcvbn = require('zxcvbn');
-const initKnex = require('knex');
+const path = require('path');
+const dotenv = require('dotenv');
 
-const knexfile = require('./knexfile');
+const { connect } = require('./mongo');
+const { ensureSchema } = require('./schema');
+const { saveAdmin } = require('./admin');
 
-const knex = initKnex(knexfile);
-
-const RULE = '─'.repeat(72);
+dotenv.config({ path: path.resolve(__dirname, '../.env'), quiet: true });
 
 // The one question in here that is not a value. Default is no, because the
 // thing it guards is destructive and the answer to a prompt nobody read
@@ -59,40 +60,11 @@ const input = async (fieldName, options = {}) => {
 };
 
 (async () => {
+  const { db, client } = await connect();
   try {
-    try {
-      await knex.migrate.latest();
-    } catch (error) {
-      // A legacy database can still list migrations, none of which this
-      // release carries any more, and knex describes that as a corrupt
-      // directory — which sends people to look at the filesystem instead of at
-      // the upgrade they have not run yet.
-      if (!error.message || !error.message.includes('migration directory is corrupt')) {
-        throw error;
-      }
-
-      console.error(RULE);
-      console.error('This database was not created by this version of PLANNER.');
-      console.error('');
-      console.error(
-        '  It lists migrations that this release does not carry. Nothing has been changed.',
-      );
-      console.error('');
-      console.error('  Upgrade it first, then run this script again:');
-      console.error('');
-      console.error('    npm run db:upgrade');
-      console.error('');
-      console.error(`  knex reported: ${error.message}`);
-      console.error(RULE);
-
-      process.exitCode = 1;
-      return;
-    }
-
-    // Set once the operator has confirmed that an account already on this
-    // instance is the one they mean. From there on the seed updates instead of
-    // inserting, and the closing line has to say so.
-    let isExistingUser = false;
+    await ensureSchema(db);
+    const users = db.collection('user_account');
+    let expectedUser = null;
 
     let isEmailValid = false;
     while (!isEmailValid) {
@@ -106,9 +78,9 @@ const input = async (fieldName, options = {}) => {
       ) {
         console.log('Email must be a valid e-mail address with no more than 256 characters.');
       } else {
-        const existingUser = await knex('user_account')
-          .where('email', process.env.DEFAULT_ADMIN_EMAIL.toLowerCase())
-          .first();
+        const existingUser = await users.findOne({
+          email: process.env.DEFAULT_ADMIN_EMAIL.toLowerCase(),
+        });
 
         if (existingUser) {
           // Refusing outright was the previous answer, and it shut the only
@@ -128,7 +100,9 @@ const input = async (fieldName, options = {}) => {
           console.log('No second account is created.');
 
           isEmailValid = await confirm('Update this account?');
-          isExistingUser = isEmailValid;
+          if (isEmailValid) {
+            expectedUser = existingUser._id;
+          }
 
           if (!isEmailValid) {
             console.log('Left untouched. Enter a different address, or press Ctrl+C to stop.');
@@ -187,10 +161,10 @@ const input = async (fieldName, options = {}) => {
         // Excluding this address keeps the check honest in both directions: no
         // row carries it when the account is new, and when it is not, the
         // account is allowed to keep the username it already has.
-        const existingUsernameUser = await knex('user_account')
-          .where('username', process.env.DEFAULT_ADMIN_USERNAME.toLowerCase())
-          .whereNot('email', process.env.DEFAULT_ADMIN_EMAIL.toLowerCase())
-          .first();
+        const existingUsernameUser = await users.findOne({
+          username: process.env.DEFAULT_ADMIN_USERNAME.toLowerCase(),
+          email: { $ne: process.env.DEFAULT_ADMIN_EMAIL.toLowerCase() },
+        });
 
         if (existingUsernameUser) {
           console.log('Username is already in use.');
@@ -200,21 +174,28 @@ const input = async (fieldName, options = {}) => {
       }
     }
 
-    await knex.seed.run({
-      specific: 'default.js',
-    });
+    await saveAdmin(
+      db,
+      {
+        email: process.env.DEFAULT_ADMIN_EMAIL.toLowerCase(),
+        password: process.env.DEFAULT_ADMIN_PASSWORD,
+        name: process.env.DEFAULT_ADMIN_NAME,
+        username: process.env.DEFAULT_ADMIN_USERNAME.toLowerCase(),
+      },
+      expectedUser,
+    );
 
-    if (isExistingUser) {
+    if (expectedUser) {
       console.log(
         `Updated ${process.env.DEFAULT_ADMIN_EMAIL}. Its password is the one you entered.`,
       );
     } else {
       console.log(`Created ${process.env.DEFAULT_ADMIN_EMAIL} as an admin.`);
     }
-  } catch (error) {
-    process.exitCode = 1;
-    throw error;
   } finally {
-    knex.destroy();
+    await client.close();
   }
-})();
+})().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

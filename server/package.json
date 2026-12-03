@@ -7,18 +7,18 @@
     "db:clean-orphaned-records": "node db/clean-orphaned-records.js",
     "db:create-admin-user": "node db/create-admin-user.js",
     "db:init": "node db/init.js",
-    "db:migrate": "knex migrate:latest --cwd db",
-    "db:seed": "knex seed:run --cwd db",
-    "db:upgrade": "node db/upgrade.js",
     "postinstall": "patch-package && npm run setup-python",
     "lint": "eslint . --max-warnings=0 --report-unused-disable-directives && echo '✔  Your .js files look good.'",
     "setup-python": "node setup-python.js",
     "start": "nodemon",
     "start:prod": "cross-env NODE_ENV=production node app.js --prod",
     "swagger:generate": "node generate-swagger.js",
-    "test": "mocha test/lifecycle.test.js test/integration/**/*.test.js test/utils/**/*.test.js"
+    "test": "mocha test/lifecycle.test.js 'test/integration/**/*.test.js' 'test/utils/**/*.test.js'"
   },
   "eslintConfig": {
+    "parserOptions": {
+      "ecmaVersion": 2024
+    },
     "plugins": [
       "prettier"
     ],
@@ -28,6 +28,7 @@
     ],
     "rules": {
       "no-throw-literal": "off",
+      "no-underscore-dangle": ["error", { "allow": ["_id"] }],
       "no-undef": "off",
       "prettier/prettier": [
         "error",
@@ -67,20 +68,18 @@
     "ico-to-png": "^0.2.2",
     "istextorbinary": "^9.5.0",
     "jsonwebtoken": "^9.0.3",
-    "knex": "^3.1.0",
     "lodash": "^4.18.1",
     "mime-types": "^3.0.2",
     "moment": "^2.30.1",
+    "mongodb": "^7.9.1",
     "nodemailer": "^9.1.1",
     "otplib": "^12.0.1",
     "patch-package": "^8.0.1",
-    "pg": "^8.20.0",
     "read": "^5.0.1",
     "rimraf": "^6.1.3",
     "sails": "^1.5.17",
     "sails-hook-orm": "^4.0.3",
     "sails-hook-sockets": "^3.0.2",
-    "sails-postgresql": "^5.0.1",
     "serve-static": "^2.2.1",
     "sharp": "^0.35.5",
     "ua-parser-js": "^2.0.10",

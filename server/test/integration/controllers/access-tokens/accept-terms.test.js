@@ -1,11 +1,3 @@
-/*
- * Requires a PostgreSQL datastore: the code under test uses native SQL paths that
- * sails-disk (the default in config/env/test.js) does not support. Run with
- * NODE_ENV=test and the datastore overridden, e.g. sails_datastores__default__adapter=sails-postgresql
- * and sails_datastores__default__url=postgresql://user:pass@localhost/db.
- * The suite temporarily toggles the instance-wide isInitialized flag and restores it in `after`.
- */
-
 const { expect } = require('chai');
 const request = require('supertest');
 const bcrypt = require('bcrypt');

@@ -3,10 +3,7 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-const { makeRowToModelTransformer, makeWhereQueryBuilder } = require('../helpers');
-
-const buildWhereQuery = makeWhereQueryBuilder(List);
-const transformRowToModel = makeRowToModelTransformer(List);
+const { transaction } = require('../../../../db/mongo');
 
 const defaultFind = (criteria, { sort = 'id' } = {}) => List.find(criteria).sort(sort);
 
@@ -54,36 +51,24 @@ const getOneTrashByBoardId = (boardId) =>
 
 const updateOne = async (criteria, values) => {
   if (values.boardId || values.type) {
-    return sails.getDatastore().transaction(async (db) => {
-      const [whereQuery, whereQueryValues] = buildWhereQuery(criteria);
-
-      const queryResult = await sails
-        .sendNativeQuery(
-          `SELECT board_id, type FROM list WHERE ${whereQuery} LIMIT 1 FOR UPDATE`,
-          whereQueryValues,
-        )
-        .usingConnection(db);
-
-      if (queryResult.rowCount === 0) {
+    return transaction(async () => {
+      // The ensuing update conflicts and retries if another transaction
+      // changed the list after this snapshot was taken.
+      const prev = await List.findOne(criteria);
+      if (!prev) {
         return { list: null };
       }
 
-      const prev = transformRowToModel(queryResult.rows[0]);
-
-      const list = await List.updateOne(criteria)
-        .set({ ...values })
-        .usingConnection(db);
+      const list = await List.updateOne(criteria).set({ ...values });
 
       let tasks = [];
       if (list) {
         if (list.boardId !== prev.boardId) {
           await Card.update({
             listId: list.id,
-          })
-            .set({
-              boardId: list.boardId,
-            })
-            .usingConnection(db);
+          }).set({
+            boardId: list.boardId,
+          });
         }
 
         const prevTypeState = List.TYPE_STATE_BY_TYPE[prev.type];
@@ -103,8 +88,7 @@ const updateOne = async (criteria, values) => {
             .set({
               isClosed,
             })
-            .fetch()
-            .usingConnection(db);
+            .fetch();
 
           if (cards.length > 0) {
             tasks = await Task.update({
@@ -113,8 +97,7 @@ const updateOne = async (criteria, values) => {
               .set({
                 isCompleted: isClosed,
               })
-              .fetch()
-              .usingConnection(db);
+              .fetch();
           }
         }
       }

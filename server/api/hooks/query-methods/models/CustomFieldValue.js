@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { collection, generateIds, sessionOptions } = require('../../../../db/mongo');
+
 const { makeRowToModelTransformer } = require('../helpers');
 
 const transformRowToModel = makeRowToModelTransformer(CustomFieldValue);
@@ -20,23 +22,34 @@ const defaultFind = (criteria, { customFieldGroupIdOrIds } = {}) => {
 const create = (arrayOfValues) => CustomFieldValue.createEach(arrayOfValues).fetch();
 
 const createOrUpdateOne = async (values) => {
-  const query = `
-    INSERT INTO custom_field_value (card_id, custom_field_group_id, custom_field_id, content, created_at)
-    VALUES ($1, $2, $3, $4, $5)
-    ON CONFLICT (card_id, custom_field_group_id, custom_field_id)
-    DO UPDATE SET content = EXCLUDED.content, updated_at = EXCLUDED.created_at
-    RETURNING *
-  `;
+  const filter = {
+    card_id: values.cardId,
+    custom_field_group_id: values.customFieldGroupId,
+    custom_field_id: values.customFieldId,
+  };
+  const now = new Date();
+  const target = collection('custom_field_value');
+  const options = { ...sessionOptions(), returnDocument: 'after' };
+  const update = { $set: { content: values.content, updated_at: now } };
+  const updated = await target.findOneAndUpdate(filter, update, options);
+  if (updated) return transformRowToModel(updated);
 
-  const queryResult = await sails.sendNativeQuery(query, [
-    values.cardId,
-    values.customFieldGroupId,
-    values.customFieldId,
-    values.content,
-    new Date().toISOString(),
-  ]);
-
-  return transformRowToModel(queryResult.rows[0]);
+  const [id] = await generateIds(1);
+  const created = {
+    _id: id,
+    ...filter,
+    content: values.content,
+    created_at: now,
+    updated_at: null,
+  };
+  try {
+    await target.insertOne(created, sessionOptions());
+    return transformRowToModel(created);
+  } catch (error) {
+    // Another writer may have inserted the same card/group/field first.
+    if (error.code !== 11000) throw error;
+    return transformRowToModel(await target.findOneAndUpdate(filter, update, options));
+  }
 };
 
 const getByIds = (ids) => defaultFind(ids);

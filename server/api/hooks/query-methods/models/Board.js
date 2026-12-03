@@ -3,33 +3,29 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../../db/mongo');
+
 const defaultFind = (criteria, { sort = 'id' } = {}) => Board.find(criteria).sort(sort);
 
 /* Query methods */
 
 const createOne = (values, { user } = {}) =>
-  sails.getDatastore().transaction(async (db) => {
-    const board = await Board.create({ ...values })
-      .fetch()
-      .usingConnection(db);
+  transaction(async () => {
+    const board = await Board.create({ ...values }).fetch();
 
     const boardMembership = await BoardMembership.create({
       projectId: board.projectId,
       boardId: board.id,
       userId: user.id,
       role: BoardMembership.Roles.EDITOR,
-    })
-      .fetch()
-      .usingConnection(db);
+    }).fetch();
 
     const lists = await List.createEach(
       [List.Types.ARCHIVE, List.Types.TRASH].map((type) => ({
         type,
         boardId: board.id,
       })),
-    )
-      .fetch()
-      .usingConnection(db);
+    ).fetch();
 
     return { board, boardMembership, lists };
   });

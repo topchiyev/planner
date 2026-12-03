@@ -33,7 +33,7 @@ module.exports.models = {
    *
    */
 
-  // schema: true,
+  schema: true,
 
   /**
    *
@@ -67,7 +67,7 @@ module.exports.models = {
   attributes: {
     id: {
       type: 'string',
-      autoIncrement: true,
+      columnName: '_id',
     },
     createdAt: {
       type: 'ref',

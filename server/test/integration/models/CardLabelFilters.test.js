@@ -1,82 +1,70 @@
-const { expect } = require('chai');
+const assert = require('node:assert/strict');
 
-describe('Card label filters', () => {
-  let originalSendNativeQuery;
-  let nativeQueryCalls;
+describe('Card filters on MongoDB', () => {
+  let listId;
+  let boardId;
+  let included;
+  let excluded;
+  let membershipUserId;
+  let cards;
 
-  beforeEach(() => {
-    nativeQueryCalls = [];
-    originalSendNativeQuery = sails.sendNativeQuery;
-
-    sails.sendNativeQuery = async (query, values) => {
-      nativeQueryCalls.push({ query, values });
-
-      return {
-        rows: [
-          {
-            id: 'card-1',
-            list_id: 'list-1',
-            board_id: 'board-1',
-            type: Card.Types.PROJECT,
-            position: null,
-            name: 'Frontend task',
-            list_changed_at: new Date('2026-01-01T00:00:00.000Z'),
-          },
-        ],
-      };
-    };
-  });
-
-  afterEach(() => {
-    sails.sendNativeQuery = originalSendNativeQuery;
-  });
-
-  it('uses an included label condition when labelIds are provided', async () => {
-    await Card.qm.getByEndlessListId('list-1', {
-      labelIds: ['label-1', 'label-2'],
+  before(async () => {
+    [boardId, listId, included, excluded, membershipUserId] =
+      await sails.helpers.utils.generateIds(5);
+    cards = await Card.createEach(
+      ['Frontend task', 'Backend task', 'Frontend unlabelled', 'Docs'].map((name) => ({
+        boardId,
+        listId,
+        name,
+        type: Card.Types.PROJECT,
+        listChangedAt: '2026-01-01T00:00:00.000Z',
+      })),
+    ).fetch();
+    await CardLabel.createEach([
+      { cardId: cards[0].id, labelId: included },
+      { cardId: cards[1].id, labelId: included },
+      { cardId: cards[1].id, labelId: excluded },
+    ]);
+    await CardMembership.create({ cardId: cards[0].id, userId: membershipUserId });
+    const taskList = await TaskList.create({
+      cardId: cards[2].id,
+      position: 1,
+      name: 'Tasks',
+    }).fetch();
+    await Task.create({
+      taskListId: taskList.id,
+      assigneeUserId: membershipUserId,
+      position: 1,
+      name: 'Assigned task',
     });
-
-    expect(nativeQueryCalls).to.have.length(1);
-    expect(nativeQueryCalls[0].query).to.include('LEFT JOIN card_label');
-    expect(nativeQueryCalls[0].query).to.include('card_label.label_id IN ($2, $3)');
-    expect(nativeQueryCalls[0].values).to.deep.equal(['list-1', 'label-1', 'label-2']);
   });
 
-  it('uses a NOT EXISTS condition when excludedLabelIds are provided', async () => {
-    await Card.qm.getByEndlessListId('list-1', {
-      excludedLabelIds: ['label-1', 'label-2'],
-    });
+  const assertCards = async (filters, expected) => {
+    const found = await Card.qm.getByEndlessListId(listId, filters);
+    assert.deepEqual(
+      found.map(({ id }) => id),
+      expected.map((index) => cards[index].id),
+    );
+  };
 
-    expect(nativeQueryCalls).to.have.length(1);
-    expect(nativeQueryCalls[0].query).to.include('NOT EXISTS');
-    expect(nativeQueryCalls[0].query).to.include('excluded_card_label.card_id = card.id');
-    expect(nativeQueryCalls[0].query).to.include('excluded_card_label.label_id IN ($2, $3)');
-    expect(nativeQueryCalls[0].values).to.deep.equal(['list-1', 'label-1', 'label-2']);
+  it('includes matching labels and returns newest IDs first', () =>
+    assertCards({ labelIds: [included] }, [1, 0]));
+
+  it('excludes a card with any excluded label and retains unlabelled cards', () =>
+    assertCards({ excludedLabelIds: [excluded] }, [3, 2, 0]));
+
+  it('combines inclusion and exclusion', () =>
+    assertCards({ labelIds: [included], excludedLabelIds: [excluded] }, [0]));
+
+  it('matches literal search and search expressions with label filters', async () => {
+    await assertCards({ search: 'task', excludedLabelIds: [included] }, []);
+    await assertCards({ search: '/^frontend', excludedLabelIds: [included] }, [2]);
+    await assertCards({ search: '/[' }, []);
   });
 
-  it('combines included and excluded labels with AND semantics', async () => {
-    await Card.qm.getByEndlessListId('list-1', {
-      labelIds: ['label-1'],
-      excludedLabelIds: ['label-2'],
-    });
+  it('includes members and task assignees without duplicates', () =>
+    assertCards({ userIds: [membershipUserId] }, [2, 0]));
 
-    expect(nativeQueryCalls).to.have.length(1);
-    expect(nativeQueryCalls[0].query).to.include('card_label.label_id IN ($2)');
-    expect(nativeQueryCalls[0].query).to.include('NOT EXISTS');
-    expect(nativeQueryCalls[0].query).to.include('excluded_card_label.label_id IN ($3)');
-    expect(nativeQueryCalls[0].values).to.deep.equal(['list-1', 'label-1', 'label-2']);
-  });
-
-  it('combines search and excluded label filters', async () => {
-    await Card.qm.getByEndlessListId('list-1', {
-      search: 'task',
-      excludedLabelIds: ['label-1'],
-    });
-
-    expect(nativeQueryCalls).to.have.length(1);
-    expect(nativeQueryCalls[0].query).to.include('card.name ILIKE ALL');
-    expect(nativeQueryCalls[0].query).to.include('NOT EXISTS');
-    expect(nativeQueryCalls[0].query).to.include('excluded_card_label.label_id IN ($3)');
-    expect(nativeQueryCalls[0].values).to.deep.equal(['list-1', 'task', 'label-1']);
-  });
+  it('uses the ID as a tiebreaker for cards with the same cursor date', () =>
+    assertCards({ before: { listChangedAt: cards[1].listChangedAt, id: cards[1].id } }, [0]));
 });

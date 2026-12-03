@@ -22,8 +22,8 @@ if [[ ! -f .planner-build || "$(<.planner-build)" != "$runtime" || ! -d node_mod
   exit 1
 fi
 
-# Preserve file-based secrets passed by a service manager. Database secret
-# files are resolved by the app and DB tools, including from server/.env.
+# Preserve file-based secrets passed by a service manager. The app and DB
+# tools read MONGODB_URI__FILE directly, including from server/.env.
 load_secret() {
   local name=$1 file=${1}__FILE value
   if [[ -z "${!name:-}" && -n "${!file:-}" ]]; then

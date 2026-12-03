@@ -1,0 +1,131 @@
+const { Long } = require('mongodb');
+
+const index = (...fields) => ({ key: Object.fromEntries(fields.map((field) => [field, 1])) });
+const unique = (...fields) => ({ ...index(...fields), unique: true });
+const optionalUnique = (field) => ({
+  ...unique(field),
+  partialFilterExpression: { [field]: { $type: 'string' } },
+});
+
+const indexes = {
+  user_account: [
+    unique('email'),
+    optionalUnique('username'),
+    optionalUnique('api_key_hash'),
+    index('is_deactivated', 'role'),
+  ],
+  session: [
+    optionalUnique('access_token'),
+    optionalUnique('pending_token'),
+    index('user_id'),
+    index('remote_address'),
+  ],
+  trusted_device: [index('user_id', 'expires_at')],
+  project: [index('owner_project_manager_id')],
+  project_manager: [unique('project_id', 'user_id'), index('user_id')],
+  project_favorite: [unique('project_id', 'user_id'), index('user_id')],
+  background_image: [index('project_id')],
+  base_custom_field_group: [index('project_id')],
+  board: [index('project_id', 'position')],
+  board_membership: [unique('board_id', 'user_id'), index('project_id'), index('user_id')],
+  board_subscription: [unique('board_id', 'user_id'), index('user_id')],
+  list: [index('board_id', 'position'), index('board_id', 'type')],
+  label: [index('board_id', 'position')],
+  card: [
+    index('board_id'),
+    { key: { list_id: 1, list_changed_at: -1, _id: -1 } },
+    index('list_id', 'position'),
+    index('creator_user_id'),
+  ],
+  card_membership: [unique('card_id', 'user_id'), index('user_id', 'card_id')],
+  card_subscription: [unique('card_id', 'user_id'), index('user_id')],
+  card_label: [unique('card_id', 'label_id'), index('label_id', 'card_id')],
+  task_list: [index('card_id', 'position')],
+  task: [index('task_list_id', 'position'), index('assignee_user_id'), index('linked_card_id')],
+  attachment: [index('card_id'), index('creator_user_id')],
+  custom_field_group: [index('board_id'), index('card_id'), index('base_custom_field_group_id')],
+  custom_field: [index('base_custom_field_group_id'), index('custom_field_group_id')],
+  custom_field_value: [
+    unique('card_id', 'custom_field_group_id', 'custom_field_id'),
+    index('custom_field_group_id'),
+    index('custom_field_id'),
+  ],
+  comment: [index('card_id', '_id'), index('user_id')],
+  action: [index('board_id', '_id'), index('card_id', '_id'), index('user_id')],
+  notification: [
+    index('user_id', 'is_read', '_id'),
+    index('creator_user_id'),
+    index('card_id'),
+    index('comment_id'),
+    index('action_id'),
+  ],
+  notification_service: [index('board_id'), index('user_id')],
+  uploaded_file: [index('type'), index('references_total')],
+  webhook: [index('project_id'), index('board_id'), index('user_id')],
+};
+
+const ensureSchema = async (db) => {
+  await Promise.all(
+    Object.entries(indexes).map(([name, specs]) => db.collection(name).createIndexes(specs)),
+  );
+
+  const now = new Date();
+  const singletons = {
+    planner_sequence: {
+      value: Long.fromString('1000000000000000000'),
+    },
+    internal_config: {
+      storage_limit: null,
+      active_users_limit: null,
+      is_initialized: false,
+      created_at: now,
+      updated_at: null,
+    },
+    config: {
+      smtp_host: null,
+      smtp_port: null,
+      smtp_name: null,
+      smtp_secure: false,
+      smtp_tls_reject_unauthorized: true,
+      smtp_user: null,
+      smtp_password: null,
+      smtp_from: null,
+      created_at: now,
+      updated_at: null,
+    },
+    storage_usage: {
+      total: Long.ZERO,
+      user_avatars: Long.ZERO,
+      background_images: Long.ZERO,
+      attachments: Long.ZERO,
+      created_at: now,
+      updated_at: null,
+    },
+  };
+  await Promise.all(
+    Object.entries(singletons).map(([name, values]) =>
+      db
+        .collection(name)
+        .updateOne(
+          { _id: name === 'planner_sequence' ? 'main' : '1' },
+          { $setOnInsert: values },
+          { upsert: true },
+        ),
+    ),
+  );
+};
+
+// Bulk insert errors can report only the generated index name, without
+// the key pattern that a single-document error supplies.
+const getUniqueFields = (table, name) =>
+  (indexes[table] || [])
+    .filter(
+      (spec) =>
+        spec.unique &&
+        Object.keys(spec.key)
+          .map((field) => `${field}_1`)
+          .join('_') === name,
+    )
+    .flatMap((spec) => Object.keys(spec.key));
+
+module.exports = { ensureSchema, getUniqueFields };

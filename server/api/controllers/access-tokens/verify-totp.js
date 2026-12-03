@@ -47,6 +47,8 @@
 
 const bcrypt = require('bcrypt');
 
+const { collection } = require('../../../db/mongo');
+
 const { getRemoteAddress } = require('../../../utils/remote-address');
 
 const {
@@ -165,16 +167,18 @@ module.exports = {
       // Incremented in the database rather than read-then-written, so two
       // requests racing on the same pending token cannot each see the old
       // count and spend the budget twice.
-      const queryResult = await sails.sendNativeQuery(
-        'UPDATE session SET pending_token_attempts = pending_token_attempts + 1, updated_at = $1 WHERE id = $2 RETURNING pending_token_attempts',
-        [new Date().toISOString(), pendingSession.id],
+      const row = await collection('session').findOneAndUpdate(
+        { _id: pendingSession.id, pending_token: inputs.pendingToken, deleted_at: null },
+        { $inc: { pending_token_attempts: 1 }, $set: { updated_at: new Date() } },
+        { returnDocument: 'after' },
       );
-
-      const [row] = queryResult.rows;
 
       if (row && row.pending_token_attempts > sails.config.custom.totpMaxAttempts) {
         sails.log.warn(`TOTP attempts exhausted, dropping session (IP: ${remoteAddress})`);
-        await Session.qm.deleteOneById(pendingSession.id);
+        await Session.qm.updateOne(
+          { id: pendingSession.id, pendingToken: inputs.pendingToken, deletedAt: null },
+          { deletedAt: new Date() },
+        );
 
         throw Errors.INVALID_PENDING_TOKEN;
       }
@@ -188,20 +192,13 @@ module.exports = {
         (_value, idx) => idx !== consumedRecoveryIndex,
       );
 
-      // Compare-and-set: only swap the array if it still matches the state we read.
-      // A second concurrent verify-totp using the same recovery code will see
-      // rowCount = 0 here and be rejected as INVALID_TOTP_CODE — preventing replay.
-      const queryResult = await sails.sendNativeQuery(
-        'UPDATE user_account SET totp_recovery_codes = $1::jsonb, updated_at = $2 WHERE id = $3 AND totp_recovery_codes = $4::jsonb',
-        [
-          JSON.stringify(remaining),
-          new Date().toISOString(),
-          user.id,
-          JSON.stringify(previousRecoveryCodes),
-        ],
+      // Compare and set the prior array so a recovery code can only be used once.
+      const { matchedCount } = await collection('user_account').updateOne(
+        { _id: user.id, totp_recovery_codes: { $eq: previousRecoveryCodes } },
+        { $set: { totp_recovery_codes: remaining, updated_at: new Date() } },
       );
 
-      if (queryResult.rowCount === 0) {
+      if (!matchedCount) {
         sails.log.warn(`Recovery code race detected, rejecting (IP: ${remoteAddress})`);
         throw Errors.INVALID_TOTP_CODE;
       }

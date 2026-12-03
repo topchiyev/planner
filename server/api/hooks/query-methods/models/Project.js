@@ -3,29 +3,25 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../../db/mongo');
+
 const defaultFind = (criteria) => Project.find(criteria).sort('id');
 
 /* Query methods */
 
 const createOne = (values, { user } = {}) =>
-  sails.getDatastore().transaction(async (db) => {
-    let project = await Project.create({ ...values })
-      .fetch()
-      .usingConnection(db);
+  transaction(async () => {
+    let project = await Project.create({ ...values }).fetch();
 
     const projectManager = await ProjectManager.create({
       projectId: project.id,
       userId: user.id,
-    })
-      .fetch()
-      .usingConnection(db);
+    }).fetch();
 
     if (values.type === Project.Types.PRIVATE) {
-      project = await Project.updateOne(project.id)
-        .set({
-          ownerProjectManagerId: projectManager.id,
-        })
-        .usingConnection(db);
+      project = await Project.updateOne(project.id).set({
+        ownerProjectManagerId: projectManager.id,
+      });
     }
 
     return { project, projectManager };

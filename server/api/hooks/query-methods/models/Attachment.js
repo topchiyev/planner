@@ -5,91 +5,37 @@
 
 // TODO: refactor?
 
+const { transaction } = require('../../../../db/mongo');
+const { updateReferences, updateReferenceGroups } = require('../../../../db/file-references');
+
 const defaultFind = (criteria) => Attachment.find(criteria).sort('id');
 
 /* Query methods */
 
 const create = (arrayOfValues) => {
-  const arrayOfFileValues = arrayOfValues.filter(({ type }) => type === Attachment.Types.FILE);
+  const files = arrayOfValues.filter(({ type }) => type === Attachment.Types.FILE);
+  if (!files.length) return Attachment.createEach(arrayOfValues).fetch();
 
-  if (arrayOfFileValues.length > 0) {
-    const arrayOfValuesByUploadedFileId = _.groupBy(arrayOfFileValues, 'data.uploadedFileId');
-    const uploadedFileIds = Object.keys(arrayOfValuesByUploadedFileId);
-
-    const uploadedFileIdsByTotal = Object.entries(arrayOfValuesByUploadedFileId).reduce(
-      (result, [uploadedFileId, arrayOfValuesItem]) => ({
-        ...result,
-        [arrayOfValuesItem.length]: [...(result[arrayOfValuesItem.length] || []), uploadedFileId],
-      }),
-      {},
-    );
-
-    return sails.getDatastore().transaction(async (db) => {
-      const queryValues = [];
-      let query = `UPDATE uploaded_file SET references_total = references_total + CASE `;
-
-      Object.entries(uploadedFileIdsByTotal).forEach(([total, uploadedFileIdsItem]) => {
-        const inValues = uploadedFileIdsItem.map((uploadedFileId) => {
-          queryValues.push(uploadedFileId);
-          return `$${queryValues.length}`;
-        });
-
-        queryValues.push(total);
-        query += `WHEN id IN (${inValues.join(', ')}) THEN $${queryValues.length}::int `;
-      });
-
-      const inValues = uploadedFileIds.map((uploadedFileId) => {
-        queryValues.push(uploadedFileId);
-        return `$${queryValues.length}`;
-      });
-
-      queryValues.push(new Date().toISOString());
-      query += `END, updated_at = $${queryValues.length} WHERE id IN (${inValues.join(', ')}) AND references_total IS NOT NULL RETURNING id`;
-
-      const queryResult = await sails.sendNativeQuery(query, queryValues).usingConnection(db);
-      const nextUploadedFileIds = sails.helpers.utils.mapRecords(queryResult.rows);
-
-      if (nextUploadedFileIds.length < uploadedFileIds.length) {
-        const nextUploadedFileIdsSet = new Set(nextUploadedFileIds);
-
-        // eslint-disable-next-line no-param-reassign
-        arrayOfValues = arrayOfValues.filter(
-          (values) =>
-            values.type !== Attachment.Types.FILE ||
-            nextUploadedFileIdsSet.has(values.data.uploadedFileId),
-        );
-      }
-
-      return Attachment.createEach(arrayOfValues).fetch().usingConnection(db);
-    });
-  }
-
-  return Attachment.createEach(arrayOfValues).fetch();
+  return transaction(async () => {
+    const referenced = await updateReferenceGroups(files, (item) => item.data.uploadedFileId, 1);
+    const ids = new Set(referenced.map((file) => file._id));
+    return Attachment.createEach(
+      arrayOfValues.filter(
+        (item) => item.type !== Attachment.Types.FILE || ids.has(item.data.uploadedFileId),
+      ),
+    ).fetch();
+  });
 };
 
 const createOne = (values) => {
-  if (values.type === Attachment.Types.FILE) {
-    return sails.getDatastore().transaction(async (db) => {
-      const attachment = await Attachment.create({ ...values })
-        .fetch()
-        .usingConnection(db);
+  if (values.type !== Attachment.Types.FILE) return Attachment.create({ ...values }).fetch();
 
-      const queryResult = await sails
-        .sendNativeQuery(
-          'UPDATE uploaded_file SET references_total = references_total + 1, updated_at = $1 WHERE id = $2 AND references_total IS NOT NULL',
-          [new Date().toISOString(), values.data.uploadedFileId],
-        )
-        .usingConnection(db);
-
-      if (queryResult.rowCount === 0) {
-        throw 'uploadedFileNotFound';
-      }
-
-      return attachment;
-    });
-  }
-
-  return Attachment.create({ ...values }).fetch();
+  return transaction(async () => {
+    if (!(await updateReferences(values.data.uploadedFileId, 1))) {
+      throw new Error('uploadedFileNotFound');
+    }
+    return Attachment.create({ ...values }).fetch();
+  });
 };
 
 const getByIds = (ids) => defaultFind(ids);
@@ -122,78 +68,22 @@ const updateOne = (criteria, values) => Attachment.updateOne(criteria).set({ ...
 
 // eslint-disable-next-line no-underscore-dangle
 const delete_ = (criteria) =>
-  sails.getDatastore().transaction(async (db) => {
-    const attachments = await Attachment.destroy(criteria).fetch().usingConnection(db);
-    const fileAttachments = attachments.filter(({ type }) => type === Attachment.Types.FILE);
-
-    let uploadedFiles = [];
-    if (fileAttachments.length > 0) {
-      const attachmentsByUploadedFileId = _.groupBy(fileAttachments, 'data.uploadedFileId');
-
-      const uploadedFileIdsByTotal = Object.entries(attachmentsByUploadedFileId).reduce(
-        (result, [uploadedFileId, attachmentsItem]) => ({
-          ...result,
-          [attachmentsItem.length]: [...(result[attachmentsItem.length] || []), uploadedFileId],
-        }),
-        {},
-      );
-
-      const queryValues = [];
-      let query = 'UPDATE uploaded_file SET references_total = CASE WHEN references_total = CASE ';
-
-      Object.entries(uploadedFileIdsByTotal).forEach(([total, uploadedFileIds]) => {
-        const inValues = uploadedFileIds.map((uploadedFileId) => {
-          queryValues.push(uploadedFileId);
-          return `$${queryValues.length}`;
-        });
-
-        queryValues.push(total);
-        query += `WHEN id IN (${inValues.join(', ')}) THEN $${queryValues.length}::int `;
-      });
-
-      query += 'END THEN NULL ELSE references_total - CASE ';
-
-      Object.entries(uploadedFileIdsByTotal).forEach(([total, uploadedFileIds]) => {
-        const inValues = uploadedFileIds.map((uploadedFileId) => {
-          queryValues.push(uploadedFileId);
-          return `$${queryValues.length}`;
-        });
-
-        queryValues.push(total);
-        query += `WHEN id IN (${inValues.join(', ')}) THEN $${queryValues.length}::int `;
-      });
-
-      const inValues = Object.keys(attachmentsByUploadedFileId).map((uploadedFileId) => {
-        queryValues.push(uploadedFileId);
-        return `$${queryValues.length}`;
-      });
-
-      queryValues.push(new Date().toISOString());
-      query += `END END, updated_at = $${queryValues.length} WHERE id IN (${inValues.join(', ')}) AND references_total IS NOT NULL RETURNING *`;
-
-      const queryResult = await sails.sendNativeQuery(query, queryValues).usingConnection(db);
-      uploadedFiles = queryResult.rows.map((row) => UploadedFile.qm.transformRowToModel(row));
-    }
-
-    return { attachments, uploadedFiles };
+  transaction(async () => {
+    const attachments = await Attachment.destroy(criteria).fetch();
+    const files = attachments.filter(({ type }) => type === Attachment.Types.FILE);
+    const updated = await updateReferenceGroups(files, (item) => item.data.uploadedFileId, -1);
+    return { attachments, uploadedFiles: updated.map(UploadedFile.qm.transformRowToModel) };
   });
 
 const deleteOne = (criteria) =>
-  sails.getDatastore().transaction(async (db) => {
-    const attachment = await Attachment.destroyOne(criteria).usingConnection(db);
-
-    let uploadedFile;
-    if (attachment.type === Attachment.Types.FILE) {
-      const queryResult = await sails
-        .sendNativeQuery(
-          'UPDATE uploaded_file SET references_total = CASE WHEN references_total > 1 THEN references_total - 1 END, updated_at = $1 WHERE id = $2 RETURNING *',
-          [new Date().toISOString(), attachment.data.uploadedFileId],
-        )
-        .usingConnection(db);
-
-      uploadedFile = UploadedFile.qm.transformRowToModel(queryResult.rows[0]);
-    }
-
+  transaction(async () => {
+    const attachment = await Attachment.destroyOne(criteria);
+    const uploadedFile =
+      attachment?.type === Attachment.Types.FILE
+        ? UploadedFile.qm.transformRowToModel(
+            await updateReferences(attachment.data.uploadedFileId, -1),
+          )
+        : undefined;
     return { attachment, uploadedFile };
   });
 

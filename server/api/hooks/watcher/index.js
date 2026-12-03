@@ -37,7 +37,8 @@ module.exports = function defineWatcherHook(sails) {
     async initialize() {
       sails.log.info('Initializing custom hook (`watcher`)');
 
-      setInterval(checkSocketConnectionsToLogout, 60 * 1000);
+      const interval = setInterval(checkSocketConnectionsToLogout, 60 * 1000);
+      sails.once('lower', () => clearInterval(interval));
     },
   };
 };

@@ -10,12 +10,11 @@ on:
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     env:
-      POSTGRES_USERNAME: planner
-      POSTGRES_PASSWORD: planner
-      POSTGRES_DATABASE: planner
+      MONGODB_URI: mongodb://127.0.0.1:27017/planner_ci?replicaSet=planner-ci
+      MONGODB_TEST_URI: mongodb://127.0.0.1:27017/planner_test?replicaSet=planner-ci
 
     steps:
       - name: Checkout repository
@@ -35,15 +34,41 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Set up PostgreSQL
-        uses: ikalnytskyi/action-setup-postgres@v5
+      - name: Cache MongoDB archive
+        uses: actions/cache@v4
         with:
-          username: ${{ env.POSTGRES_USERNAME }}
-          password: ${{ env.POSTGRES_PASSWORD }}
-          database: ${{ env.POSTGRES_DATABASE }}
+          path: ~/.cache/planner/mongodb
+          key: mongodb-linux-x64-${{ hashFiles('scripts/stage-mongodb.sh') }}
 
       - name: Build Planner
         run: ./build.sh linux-x64
+
+      - name: Start an isolated MongoDB replica set
+        run: |
+          mkdir "$RUNNER_TEMP/mongo-data"
+          dist/linux-x64/mongodb/bin/mongod --bind_ip 127.0.0.1 --port 27017 --replSet planner-ci \
+            --dbpath "$RUNNER_TEMP/mongo-data" --logpath "$RUNNER_TEMP/mongodb.log" --fork
+          cd server
+          node <<'JS'
+          const { MongoClient } = require('mongodb');
+          async function initiate() {
+            const client = new MongoClient('mongodb://127.0.0.1:27017/admin?directConnection=true');
+            try {
+              await client.db().command({
+                replSetInitiate: {
+                  _id: 'planner-ci',
+                  members: [{ _id: 0, host: '127.0.0.1:27017' }],
+                },
+              });
+            } finally {
+              await client.close();
+            }
+          }
+          initiate().catch((error) => { console.error(error); process.exitCode = 1; });
+          JS
+
+      - name: Run server tests
+        run: npm run server:test
 
       - name: Start Planner for testing
         env:
@@ -53,7 +78,6 @@ jobs:
           DEFAULT_ADMIN_NAME: Demo Demo
           DEFAULT_ADMIN_USERNAME: demo
         run: |
-          export DATABASE_URL="postgresql://${POSTGRES_USERNAME}:${POSTGRES_PASSWORD}@localhost/${POSTGRES_DATABASE}"
           export SECRET_KEY="$(openssl rand -hex 32)"
           ./run.sh > "${RUNNER_TEMP}/planner.log" 2>&1 &
           planner_pid=$!
@@ -73,8 +97,22 @@ jobs:
 
       - name: Seed database with terms signature
         run: |
-          TERMS_SIGNATURE=$(sha256sum terms/_template/en-US.md | awk '{print $1}')
-          PGPASSWORD=$POSTGRES_PASSWORD psql -h localhost -U $POSTGRES_USERNAME -d $POSTGRES_DATABASE -c "UPDATE user_account SET terms_signature = '$TERMS_SIGNATURE';"
+          export TERMS_SIGNATURE="$(sha256sum terms/_template/en-US.md | awk '{print $1}')"
+          node <<'JS'
+          const { connect } = require('./db/mongo');
+          async function seedTerms() {
+            const { client, db } = await connect();
+            try {
+              await db.collection('user_account').updateOne(
+                { email: 'demo@demo.demo' },
+                { $set: { terms_signature: process.env.TERMS_SIGNATURE } },
+              );
+            } finally {
+              await client.close();
+            }
+          }
+          seedTerms().catch((error) => { console.error(error); process.exitCode = 1; });
+          JS
         working-directory: ./server
 
       - name: Run UI tests

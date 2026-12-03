@@ -14,7 +14,7 @@ Planner is a self-hosted project management app for collaborating on Kanban boar
 
 ## Getting started
 
-You need Linux or macOS with Bash, Node.js 24 or newer with npm, Python 3 with `venv` and pip, and a native build toolchain (a C/C++ compiler and make). Provision a PostgreSQL database and user that can create tables in it; the scripts do not install or start PostgreSQL.
+You need Linux or macOS with Bash, Node.js 24 or newer with npm, Python 3 with `venv` and pip, and a native build toolchain (a C/C++ compiler and make). Provision a MongoDB 8 replica set and give the application user `readWrite` access to a dedicated database. A single-node replica set works for development; a standalone MongoDB server does not support the transactions Planner needs. The build supplies MongoDB binaries, but the scripts do not configure or start a replica set.
 
 ### Build
 
@@ -24,19 +24,23 @@ From the checkout, run:
 ./build.sh linux-x64
 ```
 
-Use the target's Node.js platform, such as `linux-arm64` or `darwin-arm64`, or omit the argument to detect it. Run the build on that machine: native dependencies are installed for the current host, not cross-compiled. The build stays in the checkout; it does not produce a release archive.
+Run the build on the target machine; native dependencies are not cross-compiled. Supported targets are `linux-x64`, `linux-arm64`, `darwin-x64`, and `darwin-arm64`. Omit the argument to detect your platform. The Linux MongoDB binaries target Ubuntu 24.04.
+
+The app builds in the checkout. The build stages MongoDB Community 8 executables and their license and notices in `dist/<platform>/mongodb/`, without creating a release archive. On the first build for a platform, it downloads and verifies the pinned archive. Later builds reuse the verified archive from `${XDG_CACHE_HOME:-$HOME/.cache}/planner/mongodb`. Set `PLANNER_MONGODB_CACHE_DIR` to use a different cache. A cache miss or checksum failure requires `curl` and internet access. Keep database files outside `dist/`; rebuilding replaces the MongoDB bundle.
 
 ### Configure and run
 
-On first setup, copy [`server/.env.sample`](server/.env.sample) to `server/.env`. Set `DATABASE_URL` to your PostgreSQL connection string, generate `SECRET_KEY` with `openssl rand -hex 32`, and set `BASE_URL` to the address users will open (default listener port: `1337`). To create an admin interactively, run `npm run server:db:create-admin-user` after building, or set the `DEFAULT_ADMIN_*` values in your configuration.
+You can use the bundled `dist/<platform>/mongodb/bin/mongod` to run a local replica set or connect Planner to a MongoDB replica set you already operate.
+
+On first setup, copy [`server/.env.sample`](server/.env.sample) to `server/.env`. Set `MONGODB_URI` to your MongoDB connection string, including the database name and any required authentication or TLS options. Percent-encode special characters in credentials. Generate `SECRET_KEY` with `openssl rand -hex 32` and set `BASE_URL` to the address users will open (default listener port: `1337`). To create an admin interactively, run `npm run server:db:create-admin-user` after building, or set the `DEFAULT_ADMIN_*` values in your configuration.
 
 ```sh
 ./run.sh
 ```
 
-The runner applies database migrations and seeds, then starts Planner in the foreground. Stop Planner before rebuilding. Keep `server/.env`, the PostgreSQL database, and `server/data/` (local uploads) backed up separately from the build. No outbound proxy is started; configure a trusted `OUTGOING_PROXY` or enforce egress restrictions at the network level. Apprise notifications are opt-in with `APPRISE_ENABLED=true`.
+The runner creates MongoDB indexes and initial records, then starts Planner in the foreground. Stop Planner before rebuilding. Back up `server/.env`, MongoDB, and `server/data/` (local uploads) separately from the build. Existing PostgreSQL data is not imported. No outbound proxy is started; configure a trusted `OUTGOING_PROXY` or enforce egress restrictions at the network level. Apprise notifications are opt-in with `APPRISE_ENABLED=true`.
 
-For development with hot reload, run `npm install`, `npm run server:db:init`, and `npm start` from the repo root once the database and environment are configured.
+For development with hot reload, run `npm install`, `npm run server:db:init`, and `npm start` from the repo root once MongoDB and the environment are configured. To run server tests, set `MONGODB_TEST_URI` to a separate test replica set URI and run `npm run server:test`. The suite creates and drops its own isolated database, so use test credentials that can do both.
 
 ## Contributing and licensing
 

@@ -3,6 +3,10 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { Long } = require('mongodb');
+
+const { collection, sessionOptions, transaction } = require('../../../../db/mongo');
+
 const { makeRowToModelTransformer } = require('../helpers');
 
 const COLUMN_NAME_BY_TYPE = {
@@ -11,40 +15,33 @@ const COLUMN_NAME_BY_TYPE = {
   [UploadedFile.Types.ATTACHMENT]: 'attachments',
 };
 
-const transformRowToModel = makeRowToModelTransformer(UploadedFile);
+const transform = makeRowToModelTransformer(UploadedFile);
+const transformRowToModel = (row) =>
+  row ? { ...transform(row), size: String(row.size) } : undefined;
 
-/* Query methods */
+const updateStorage = ({ size, type }, direction) => {
+  const delta = Long.fromString(size).multiply(Long.fromNumber(direction));
+  return collection('storage_usage').updateOne(
+    { _id: StorageUsage.MAIN_ID },
+    {
+      $inc: { total: delta, [COLUMN_NAME_BY_TYPE[type]]: delta },
+      $set: { updated_at: new Date() },
+    },
+    sessionOptions(),
+  );
+};
 
 const createOne = (values) =>
-  sails.getDatastore().transaction(async (db) => {
-    const uploadedFile = await UploadedFile.create({ ...values })
-      .fetch()
-      .usingConnection(db);
-
-    const columnName = COLUMN_NAME_BY_TYPE[uploadedFile.type];
-
-    await sails
-      .sendNativeQuery(
-        `UPDATE storage_usage SET total = total + $1, ${columnName} = ${columnName} + $1, updated_at = $2 WHERE id = $3`,
-        [uploadedFile.size, new Date().toISOString(), StorageUsage.MAIN_ID],
-      )
-      .usingConnection(db);
-
+  transaction(async () => {
+    const uploadedFile = await UploadedFile.create({ ...values }).fetch();
+    await updateStorage(uploadedFile, 1);
     return uploadedFile;
   });
 
 const deleteOne = (criteria) =>
-  sails.getDatastore().transaction(async (db) => {
-    const uploadedFile = await UploadedFile.destroyOne(criteria).usingConnection(db);
-    const columnName = COLUMN_NAME_BY_TYPE[uploadedFile.type];
-
-    await sails
-      .sendNativeQuery(
-        `UPDATE storage_usage SET total = total - $1, ${columnName} = ${columnName} - $1, updated_at = $2 WHERE id = $3`,
-        [uploadedFile.size, new Date().toISOString(), StorageUsage.MAIN_ID],
-      )
-      .usingConnection(db);
-
+  transaction(async () => {
+    const uploadedFile = await UploadedFile.destroyOne(criteria);
+    if (uploadedFile) await updateStorage(uploadedFile, -1);
     return uploadedFile;
   });
 

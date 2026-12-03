@@ -45,14 +45,12 @@ module.exports = {
       });
     } catch (error) {
       if (error.code === 'E_UNIQUE') {
-        throw 'emailAlreadyInUse';
-      }
-
-      if (
-        error.name === 'AdapterError' &&
-        error.raw.constraint === 'user_account_username_unique'
-      ) {
-        throw 'usernameAlreadyInUse';
+        if (error.attrNames.includes('username')) {
+          throw 'usernameAlreadyInUse';
+        }
+        if (error.attrNames.includes('email')) {
+          throw 'emailAlreadyInUse';
+        }
       }
 
       if (error.message === 'activeLimitReached') {

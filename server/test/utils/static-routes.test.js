@@ -1,6 +1,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { finished } = require('stream/promises');
 const { expect } = require('chai');
 
 const { resolveStaticPathSegment } = require('../../config/routes');
@@ -83,7 +84,8 @@ describe('LocalFileManager.read with a narrower root', () => {
       withHeaders: true,
       rootPathSegment: 'protected/user-avatars',
     });
-    stream.destroy();
+    stream.resume();
+    await finished(stream);
   });
 
   it('rejects a sibling directory of the uploads root', async () => {
@@ -101,6 +103,7 @@ describe('LocalFileManager.read with a narrower root', () => {
 
   it('still allows it without a narrower root', async () => {
     const stream = await new LocalFileManager().read('private/attachments/1/secret.txt');
-    stream.destroy();
+    stream.resume();
+    await finished(stream);
   });
 });
