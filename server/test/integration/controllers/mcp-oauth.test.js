@@ -171,6 +171,11 @@ describe('Planner MCP OAuth', () => {
     assert.match(unauthenticated.text, /Sign in to Planner/);
     await form(interaction, 'approve', []).expect(401);
     const browserCookies = await signIn();
+    await call('get', interaction.headers.location)
+      .set('Cookie', [...cookies(interaction), ...browserCookies].join('; '))
+      .expect('Referrer-Policy', 'same-origin')
+      .expect(200);
+    await form(interaction, 'approve', browserCookies).set('Origin', 'null').expect(403);
     const decline = await form(interaction, 'decline', browserCookies).expect(303);
     assert.equal(new URL(decline.headers.location).searchParams.get('error'), 'access_denied');
     await form(interaction, 'approve', browserCookies).expect(404);

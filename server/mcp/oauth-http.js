@@ -27,7 +27,8 @@ const renderPage = (res, stylesheet, title, body, themeMode) =>
       'Content-Security-Policy',
       `default-src 'none'; style-src ${stylesheet}; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
     )
-    .set('Referrer-Policy', 'no-referrer')
+    // Keep the Origin header on same-origin form POSTs without sending referrers off-site.
+    .set('Referrer-Policy', 'same-origin')
     .type('html')
     .send(
       `<!doctype html><html lang="en" data-theme="${['light', 'dark'].includes(themeMode) ? themeMode : 'system'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${escapeHtml(stylesheet)}"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
