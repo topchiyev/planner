@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import plannerVersion from '../server/version.js';
 import { verifySchema } from './planka-schema.mjs';
 import { verifyRestartEnvironment } from './planka-restart.mjs';
 import {
@@ -127,7 +128,7 @@ async function fingerprint(bundle, source, missing) {
   );
 }
 
-async function healthy(url, attempts, signal) {
+async function healthy(url, expectedVersion, attempts, signal) {
   let endpoint;
   try {
     endpoint = new URL(`${url.href.replace(/\/+$/u, '')}/api/bootstrap`);
@@ -144,7 +145,7 @@ async function healthy(url, attempts, signal) {
       if (
         response.ok &&
         response.headers.get('content-type')?.startsWith('application/json') &&
-        (await response.json())?.item?.version === '2.3.1'
+        (await response.json())?.item?.version === expectedVersion
       )
         return true;
       await response.body?.cancel().catch(() => {});
@@ -168,7 +169,8 @@ async function startPublished(bundle, source, state, directory, signal) {
   // BASE_URL's prefix is stripped by the reverse proxy, not by Sails.
   const plannerLocal = new URL(`http://127.0.0.1:${bundle.config.PORT || 1337}/`);
   const unit = bundle.config.PLANNER_MIGRATION_SYSTEMD_UNIT;
-  if (!(await healthy(plannerLocal, 1, signal)) && unit) {
+  const plannerReady = await healthy(plannerLocal, plannerVersion, 1, signal);
+  if (!plannerReady && unit) {
     if (!/^planner(?:-[A-Za-z0-9_-]+)?\.service$/u.test(unit))
       fail('Select a dedicated Planner systemd service.');
     const cwd = command(
@@ -185,7 +187,7 @@ async function startPublished(bundle, source, state, directory, signal) {
       { timeout: 45_000 },
       'The import is committed but Planner systemd startup failed. Check the service and use --start-only.',
     );
-  } else if (!unit && !(await healthy(plannerLocal, 1, signal))) {
+  } else if (!plannerReady) {
     const log = await open(path.join(directory, 'planner-start.log'), 'a', 0o600);
     try {
       const child = spawn(path.join(bundle.root, 'run.sh'), [], {
@@ -204,9 +206,9 @@ async function startPublished(bundle, source, state, directory, signal) {
     }
   }
   const statuses = await Promise.all([
-    healthy(source.url, 25, signal),
-    healthy(plannerUrl, 25, signal),
-    healthy(plannerLocal, 25, signal),
+    healthy(source.url, '2.3.1', 25, signal),
+    healthy(plannerUrl, plannerVersion, 25, signal),
+    healthy(plannerLocal, plannerVersion, 25, signal),
   ]);
   if (!statuses.every(Boolean))
     fail(
