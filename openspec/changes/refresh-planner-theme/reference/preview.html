@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Planner · Approved Slate & Teal reference</title>
+    <link
+      rel="stylesheet"
+      href="/client/src/assets/fonts/ws-din-pro/ws-din-pro.css"
+    />
+    <link rel="stylesheet" href="./palette.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--background, #fff);
+        color: var(--foreground, #181c26);
+        font:
+          14px/1.5 "WS-Din-Pro",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1400px;
+        margin: auto;
+        padding: 20px;
+      }
+      .review {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 20px;
+        margin: 0 0 20px;
+      }
+      .eyebrow {
+        color: var(--muted-foreground, #52596a);
+        font-size: 11px;
+        font-weight: 750;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-size: clamp(24px, 4vw, 37px);
+        line-height: 1;
+        letter-spacing: -0.055em;
+        margin: 5px 0 7px;
+      }
+      .review p {
+        margin: 0;
+        color: var(--muted-foreground, #52596a);
+      }
+      .switch {
+        display: flex;
+        gap: 3px;
+        border: 1px solid var(--border, #d7dae3);
+        background: var(--card, #f6f7fa);
+        border-radius: 9px;
+        padding: 3px;
+        flex-shrink: 0;
+      }
+      .switch button {
+        border: 0;
+        border-radius: 6px;
+        padding: 6px 12px;
+        background: none;
+        color: var(--card-foreground, #202636);
+        font: inherit;
+        cursor: pointer;
+      }
+      .switch button:hover {
+        background: var(--accent, #e7eaf4);
+        color: var(--accent-foreground, #131929);
+      }
+      .switch button[aria-pressed="true"] {
+        background: var(--primary, #006773);
+        color: var(--primary-foreground, #fff);
+        font-weight: 650;
+      }
+      .views {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+        gap: 15px;
+      }
+      .view {
+        min-width: 0;
+      }
+      .caption {
+        color: var(--muted-foreground, #52596a);
+        font-size: 11px;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        font-weight: 750;
+        margin: 0 0 7px;
+      }
+      .screen {
+        border: 1px solid var(--divider);
+        border-radius: 9px;
+        overflow: hidden;
+        background: var(--canvas);
+        min-height: 375px;
+      }
+      .shell,
+      .tools,
+      .boardtab {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--toolbar);
+        border-bottom: 1px solid var(--divider);
+      }
+      .shell {
+        height: 44px;
+        padding: 0 12px;
+        font-size: 13px;
+        font-weight: 680;
+      }
+      .back {
+        font-size: 22px;
+        line-height: 1;
+        color: var(--text-muted);
+        margin-right: 4px;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .avatar {
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        width: 24px;
+        height: 24px;
+        background: var(--selection);
+        color: var(--selection-text);
+        font-size: 9px;
+        font-weight: 760;
+      }
+      .boardtab {
+        padding: 10px 12px 0;
+        min-height: 43px;
+      }
+      .tab {
+        padding: 6px 10px 8px;
+        border-bottom: 2px solid var(--focus-ring, var(--primary-action));
+        font-weight: 720;
+        font-size: 12px;
+      }
+      .tools {
+        padding: 8px 10px;
+        flex-wrap: wrap;
+        font-size: 10px;
+        color: var(--text-muted);
+      }
+      .chip,
+      .search {
+        border: 1px solid var(--divider);
+        background: var(--canvas);
+        border-radius: 5px;
+        padding: 3px 6px;
+        white-space: nowrap;
+      }
+      .chip.active {
+        background: var(--selection);
+        color: var(--selection-text);
+        border-color: transparent;
+        font-weight: 680;
+      }
+      .search {
+        flex-grow: 1;
+        min-width: 78px;
+        max-width: 165px;
+      }
+      .lanes {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(112px, 1fr));
+        gap: 7px;
+        padding: 10px;
+        overflow: auto;
+        align-items: start;
+      }
+      .lane {
+        background: var(--column);
+        border: 1px solid var(--divider);
+        border-radius: 7px;
+        padding: 6px;
+        min-width: 0;
+      }
+      .lane h3 {
+        font-size: 11px;
+        line-height: 1.25;
+        margin: 2px 0 7px;
+        display: flex;
+        justify-content: space-between;
+        gap: 3px;
+      }
+      .lane h3 span {
+        font-size: 9px;
+        font-weight: 550;
+        color: var(--text-muted);
+      }
+      .task {
+        background: var(--surface);
+        border: 1px solid var(--divider);
+        border-radius: 5px;
+        padding: 8px 6px;
+        margin: 5px 0;
+        font-size: 11px;
+        font-weight: 580;
+        line-height: 1.33;
+        min-height: 33px;
+      }
+      .add {
+        font-size: 10px;
+        padding: 1px 3px;
+        color: var(--text-muted);
+      }
+      .login {
+        display: grid;
+        place-items: center;
+        padding: 23px;
+      }
+      .formcard {
+        width: min(100%, 290px);
+        background: var(--surface);
+        border: 1px solid var(--divider);
+        border-radius: 10px;
+        padding: 25px 24px;
+        box-shadow: var(--card-shadow);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 15px;
+        font-weight: 780;
+        font-size: 19px;
+        letter-spacing: -0.04em;
+      }
+      .formcard h2 {
+        margin: 0 0 14px;
+        text-align: center;
+        letter-spacing: -0.035em;
+        font-size: 20px;
+      }
+      .field {
+        display: block;
+        font-weight: 640;
+        font-size: 11px;
+        margin: 0 0 11px;
+      }
+      .field input {
+        display: block;
+        width: 100%;
+        margin-top: 4px;
+        background: var(--field-surface);
+        color: var(--text);
+        border: 1px solid var(--field-border);
+        border-radius: 6px;
+        height: 32px;
+        padding: 0 8px;
+        font: inherit;
+      }
+      .field input:focus,
+      .submit:focus-visible {
+        outline: 2px solid var(--focus-ring, var(--primary-action));
+        outline-offset: 2px;
+      }
+      .submit {
+        width: 100%;
+        border: 0;
+        border-radius: 6px;
+        background: var(--primary-action);
+        color: var(--primary-action-text);
+        height: 34px;
+        font:
+          700 12px "WS-Din-Pro",
+          system-ui,
+          sans-serif;
+        margin-top: 2px;
+      }
+      .palette {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 12px 0 0;
+        color: var(--muted-foreground, #52596a);
+        font-size: 11px;
+      }
+      .palette span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .palette i {
+        width: 12px;
+        height: 12px;
+        border: 1px solid var(--divider);
+        border-radius: 3px;
+        background: var(--swatch);
+      }
+      @media (max-width: 850px) {
+        .views {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .review {
+          align-items: start;
+        }
+      }
+      @media (max-width: 490px) {
+        main {
+          padding: 12px;
+        }
+        .review {
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+      }
+
+      .lockup-panel {
+        border: 1px solid var(--divider);
+        border-radius: 11px;
+        background: var(--toolbar);
+        padding: 12px 16px 18px;
+        margin-bottom: 17px;
+      }
+      .lockup-note {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .lockup-note .caption {
+        margin: 0;
+        color: var(--text-muted);
+      }
+      .lockup-large {
+        display: flex;
+        justify-content: center;
+        padding: 17px 10px 7px;
+      }
+      .lockup-large svg {
+        display: block;
+        width: min(100%, 490px);
+        height: auto;
+        overflow: visible;
+      }
+      .brand-lockup svg {
+        display: block;
+        width: min(100%, 192px);
+        height: auto;
+      }
+      .supplied-branding [data-brand-part="text"] {
+        fill: var(--brand-wordmark);
+      }
+      .supplied-branding [data-brand-part="icon"] {
+        fill: var(--primary-action);
+      }
+      .supplied-branding {
+        display: contents;
+      }
+      .workspace-logo {
+        display: block;
+        flex: none;
+        width: 94px;
+        overflow: hidden;
+        line-height: 0;
+        padding-right: 0;
+      }
+      .workspace-logo svg {
+        display: block;
+        width: 94px;
+        height: auto;
+      }
+      .workspace-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        border-left: 1px solid var(--divider);
+        padding-left: 9px;
+      }
+      @media (max-width: 560px) {
+        .workspace-logo {
+          width: 28px;
+        }
+        .workspace-name {
+          padding-left: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="review">
+        <div>
+          <div class="eyebrow">Planner · Button text preview</div>
+          <h1>Slate &amp; Teal</h1>
+          <p>
+            Sign-in card and signed-in header, with the supplied logo and
+            WS-Din-Pro. The switch is for preview only.
+          </p>
+        </div>
+        <div class="switch" aria-label="Preview palette">
+          <button type="button" data-mode="light" aria-pressed="true">
+            Light</button
+          ><button type="button" data-mode="dark" aria-pressed="false">
+            Dark
+          </button>
+        </div>
+      </div>
+      <div class="theme" id="theme" data-mode="light">
+        <section class="lockup-panel" aria-label="Supplied Planner branding">
+          <div class="lockup-note">
+            <span class="caption">Supplied logo</span>
+          </div>
+          <div class="lockup-large">
+            <span
+              class="supplied-branding"
+              data-branding
+              aria-label="Planner"
+            ></span>
+          </div>
+        </section>
+        <div class="views">
+          <section class="view">
+            <h2 class="caption">Workspace</h2>
+            <div class="screen">
+              <div class="shell">
+                <span class="back" aria-hidden="true">‹</span
+                ><span class="workspace-logo"
+                  ><span
+                    class="supplied-branding"
+                    data-branding
+                    aria-label="Planner"
+                  ></span> </span
+                ><span class="workspace-name">Product Studio</span
+                ><span class="spacer"></span><span class="avatar">AM</span>
+              </div>
+              <div class="boardtab">
+                <span class="tab">Website Launch</span>
+              </div>
+              <div class="tools">
+                <span>Members</span><span class="chip active">All</span
+                ><span class="chip">No member</span><span>Labels</span
+                ><span class="chip">All</span
+                ><span class="search">Search cards…</span
+                ><span class="spacer"></span
+                ><span class="chip active" aria-label="Board view">▥</span
+                ><span class="chip" aria-label="List view">☰</span>
+              </div>
+              <div class="lanes">
+                <div class="lane">
+                  <h3>Backlog <span>3</span></h3>
+                  <div class="task">Gather customer feedback</div>
+                  <div class="task">Audit help center</div>
+                  <div class="task">Draft checklist</div>
+                  <div class="add">+ Add card</div>
+                </div>
+                <div class="lane">
+                  <h3>In progress <span>2</span></h3>
+                  <div class="task">Build landing page</div>
+                  <div class="task">Refine typography</div>
+                  <div class="add">+ Add card</div>
+                </div>
+                <div class="lane">
+                  <h3>In review <span>2</span></h3>
+                  <div class="task">Review illustrations</div>
+                  <div class="task">Check keyboard access</div>
+                  <div class="add">+ Add card</div>
+                </div>
+                <div class="lane">
+                  <h3>Done <span>2</span></h3>
+                  <div class="task">Approve brand colors</div>
+                  <div class="task">Set launch date</div>
+                  <div class="add">+ Add card</div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="view">
+            <h2 class="caption">Sign-in page</h2>
+            <div class="screen login">
+              <form
+                class="formcard"
+                onsubmit="return false;"
+                aria-label="Sign-in prototype"
+              >
+                <div class="brand brand-lockup">
+                  <span
+                    class="supplied-branding"
+                    data-branding
+                    aria-label="Planner"
+                  ></span>
+                </div>
+                <h2>Log in</h2>
+                <label class="field"
+                  >E-mail or username<input
+                    type="text"
+                    autocomplete="off" /></label
+                ><label class="field"
+                  >Password<input type="password" autocomplete="off" /></label
+                ><button class="submit" type="submit">Log in</button>
+              </form>
+            </div>
+          </section>
+        </div>
+        <div class="palette">
+          <span><i style="--swatch: var(--canvas)"></i>Canvas</span
+          ><span><i style="--swatch: var(--surface)"></i>Card</span
+          ><span
+            ><i style="--swatch: var(--primary-action)"></i>Primary action</span
+          ><span
+            ><i style="--swatch: var(--focus-ring, var(--primary-action))"></i
+            >Focus</span
+          >
+        </div>
+      </div>
+    </main>
+    <script>
+      for (const button of document.querySelectorAll(".switch button"))
+        button.onclick = () => {
+          document.getElementById("theme").dataset.mode = button.dataset.mode;
+          document
+            .querySelectorAll(".switch button")
+            .forEach((b) =>
+              b.setAttribute("aria-pressed", String(b === button)),
+            );
+        };
+      // Reuse geometry from the master SVG and style its two named groups independently.
+      async function loadBranding() {
+        const response = await fetch("/client/src/assets/images/branding.svg");
+        if (!response.ok)
+          throw new Error(
+            "Branding asset not found. Serve this preview from the repo root.",
+          );
+        const documentSvg = new DOMParser().parseFromString(
+          await response.text(),
+          "image/svg+xml",
+        );
+        const master = documentSvg.documentElement;
+        const ns = "http://www.w3.org/2000/svg";
+        if (master.localName !== "svg") throw new Error("Invalid branding SVG");
+        for (const slot of document.querySelectorAll("[data-branding]")) {
+          const svg = document.createElementNS(ns, "svg");
+          svg.setAttribute("viewBox", master.getAttribute("viewBox"));
+          svg.setAttribute("aria-hidden", "true");
+          for (const [name, shape, attribute] of [
+            ["text", "path", "d"],
+            ["icon", "polygon", "points"],
+          ]) {
+            const group = document.createElementNS(ns, "g");
+            group.dataset.brandPart = name;
+            const elements = master.querySelectorAll(
+              `g[id="${name}"] > ${shape}`,
+            );
+            if (!elements.length) throw new Error(`Missing ${name} geometry`);
+            for (const element of elements) {
+              const part = document.createElementNS(ns, shape);
+              part.setAttribute(attribute, element.getAttribute(attribute));
+              group.append(part);
+            }
+            svg.append(group);
+          }
+          slot.replaceChildren(svg);
+        }
+      }
+      loadBranding().catch((error) => {
+        document.querySelectorAll("[data-branding]").forEach((slot) => {
+          slot.textContent = "Planner";
+        });
+        console.error(error);
+      });
+    </script>
+  </body>
+</html>
