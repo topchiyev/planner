@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Aangepast veld toevoegen',
       addManager_title: 'Manager toevoegen',
       addMember_title: 'Lid toevoegen',
-      addNotificationService_title: 'Meldingsservice toevoegen',
       addTaskList_title: 'Takenlijst toevoegen',
       addUser_title: 'Gebruiker toevoegen',
       admin: 'Beheerder',
@@ -72,8 +71,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Weet u zeker dat u dit label wilt verwijderen?',
       areYouSureYouWantToDeleteThisList:
         'Weet u zeker dat u deze lijst wilt verwijderen? Alle kaarten worden naar de prullenbak verplaatst.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Weet u zeker dat u deze meldingsservice wilt verwijderen?',
       areYouSureYouWantToDeleteThisProject: 'Weet u zeker dat u dit project wilt verwijderen?',
       areYouSureYouWantToDeleteThisTask: 'Weet u zeker dat u deze taak wilt verwijderen?',
       areYouSureYouWantToDeleteThisTaskList: 'Weet u zeker dat u deze takenlijst wilt verwijderen?',
@@ -233,7 +230,6 @@ export default {
       deleteFilter_title: 'Filter verwijderen',
       deleteLabel_title: 'Label verwijderen',
       deleteList_title: 'Lijst verwijderen',
-      deleteNotificationService_title: 'Meldingsservice verwijderen',
       deleteProject_title: 'Project verwijderen',
       deleteTaskList_title: 'Takenlijst verwijderen',
       deleteTask_title: 'Taak verwijderen',
@@ -342,8 +338,6 @@ export default {
       others: 'Anderen',
       passwordIsSet: 'Wachtwoord is ingesteld',
       phone: 'Telefoon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER gebruikt <1><0>Apprise</0></1> om meldingen naar meer dan 100 populaire services te sturen.',
       port: 'Poort',
       preferences: 'Voorkeuren',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -545,7 +539,6 @@ export default {
       deleteLabel: 'Label verwijderen',
       deleteList: 'Lijst verwijderen',
       deleteList_title: 'Lijst verwijderen',
-      deleteNotificationService: 'Meldingsservice verwijderen',
       deleteProject: 'Project verwijderen',
       deleteProject_title: 'Project verwijderen',
       deleteTask: 'Taak verwijderen',

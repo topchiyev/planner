@@ -12,7 +12,6 @@ import entryActions from '../../../entry-actions';
 import { useClosableModal } from '../../../hooks';
 import AccountPane from './AccountPane';
 import PreferencesPane from './PreferencesPane';
-import NotificationsPane from './NotificationsPane';
 import SecurityPane from './SecurityPane';
 
 const UserSettingsModal = React.memo(() => {
@@ -37,12 +36,6 @@ const UserSettingsModal = React.memo(() => {
         context: 'title',
       }),
       render: () => <PreferencesPane />,
-    },
-    {
-      menuItem: t('common.notifications', {
-        context: 'title',
-      }),
-      render: () => <NotificationsPane />,
     },
     {
       menuItem: t('common.security', {

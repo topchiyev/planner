@@ -7,9 +7,8 @@
     "db:clean-orphaned-records": "node db/clean-orphaned-records.js",
     "db:create-admin-user": "node db/create-admin-user.js",
     "db:init": "node db/init.js",
-    "postinstall": "patch-package && npm run setup-python",
+    "postinstall": "patch-package",
     "lint": "eslint . --max-warnings=0 --report-unused-disable-directives && echo '✔  Your .js files look good.'",
-    "setup-python": "node setup-python.js",
     "start": "nodemon",
     "start:prod": "cross-env NODE_ENV=production node app.js --prod",
     "swagger:generate": "node generate-swagger.js",
@@ -28,7 +27,14 @@
     ],
     "rules": {
       "no-throw-literal": "off",
-      "no-underscore-dangle": ["error", { "allow": ["_id"] }],
+      "no-underscore-dangle": [
+        "error",
+        {
+          "allow": [
+            "_id"
+          ]
+        }
+      ],
       "no-undef": "off",
       "prettier/prettier": [
         "error",
@@ -61,7 +67,6 @@
     "dotenv": "^17.3.1",
     "dotenv-cli": "^11.0.0",
     "escape-html": "^1.0.3",
-    "escape-markdown": "^1.0.4",
     "file-type": "^21.3.2",
     "fs-extra": "^11.3.4",
     "i18n-2": "^0.7.3",

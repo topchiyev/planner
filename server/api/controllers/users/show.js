@@ -36,20 +36,9 @@
  *               type: object
  *               required:
  *                 - item
- *                 - included
  *               properties:
  *                 item:
  *                   $ref: '#/components/schemas/User'
- *                 included:
- *                   type: object
- *                   required:
- *                     - notificationServices
- *                   properties:
- *                     notificationServices:
- *                       type: array
- *                       description: Related notification services (for current user)
- *                       items:
- *                         $ref: '#/components/schemas/NotificationService'
  *       400:
  *         $ref: '#/components/responses/ValidationError'
  *       401:
@@ -96,11 +85,9 @@ module.exports = {
     const { currentUser } = this.req;
 
     let user;
-    let notificationServices = [];
 
     if (inputs.id === CURRENT_USER_ID || inputs.id === currentUser.id) {
       user = currentUser;
-      notificationServices = await NotificationService.qm.getByUserId(currentUser.id);
 
       if (inputs.subscribe && this.req.isSocket) {
         sails.sockets.join(this.req, `user:${user.id}`);
@@ -119,9 +106,6 @@ module.exports = {
 
     return {
       item: sails.helpers.users.presentOne(user, currentUser),
-      included: {
-        notificationServices,
-      },
     };
   },
 };

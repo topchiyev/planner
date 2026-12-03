@@ -23,6 +23,7 @@ before(async function setup() {
   );
   process.env.BASE_URL = 'http://localhost:1337';
   process.env.SECRET_KEY = randomUUID();
+  process.env.TERMS_PATH = '';
   dotenv.config({ quiet: true });
   await new Promise((resolve, reject) => {
     sails.lift({ ...rc('sails'), port: 0 }, (error) => {

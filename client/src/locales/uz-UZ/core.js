@@ -32,7 +32,6 @@ export default {
       addCustomField_title: "Maxsus maydon qo'shish",
       addManager_title: "Boshqaruvchi qo'shish",
       addMember_title: "Yangi a'zo qo'shish",
-      addNotificationService_title: "Bildirishnoma xizmatini qo'shish",
       addTaskList_title: "Vazifalar ro'yxatini qo'shish",
       addUser_title: "Foydalanuvchi qo'shish",
       admin: 'Administrator',
@@ -69,8 +68,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: "Ushbu yorliqni o'chirmoqchimisiz?",
       areYouSureYouWantToDeleteThisList:
         "Ushbu ro'yxatni o'chirmoqchimisiz? Barcha kartalar axlat qutisiga ko'chiriladi.",
-      areYouSureYouWantToDeleteThisNotificationService:
-        "Ushbu bildirishnoma xizmatini o'chirmoqchimisiz?",
       areYouSureYouWantToDeleteThisProject: "Ushbu loyihani o'chirmoqchimisiz?",
       areYouSureYouWantToDeleteThisTask: "Ushbu topshiriqni o'chirmoqchimisiz?",
       areYouSureYouWantToDeleteThisTaskList: "Ushbu vazifalar ro'yxatini o'chirmoqchimisiz?",
@@ -230,7 +227,6 @@ export default {
       deleteFilter_title: "Filterni o'chirish",
       deleteLabel_title: "Yorliqni o'chirish",
       deleteList_title: "Ro'yxatni o'chirish",
-      deleteNotificationService_title: "Bildirishnoma xizmatini o'chirish",
       deleteProject_title: "Loyihani o'chirish",
       deleteTaskList_title: "Vazifalar ro'yxatini o'chirish",
       deleteTask_title: "Vazifani o'chirish",
@@ -339,8 +335,6 @@ export default {
       others: 'Boshqalar',
       passwordIsSet: "Parol o'rnatilgan",
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER 100 dan ortiq mashhur xizmatlarga bildirishnomalar yuborish uchun <1><0>Apprise</0></1> dan foydalanadi.',
       port: 'Port',
       preferences: 'Afzalliklar',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -539,7 +533,6 @@ export default {
       deleteLabel: "Yorliqni o'chirish",
       deleteList: "Ro'yxatni o'chirish",
       deleteList_title: "Ro'yxatni o'chirish",
-      deleteNotificationService: "Bildirishnoma xizmatini o'chirish",
       deleteProject: "Loyihani o'chirish",
       deleteProject_title: "Loyihani o'chirish",
       deleteTask: "Vazifani o'chirish",

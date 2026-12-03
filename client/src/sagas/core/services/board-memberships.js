@@ -74,7 +74,6 @@ export function* handleBoardMembershipCreate(boardMembership, users) {
   let customFields2;
   let customFieldValues;
   let notificationsToDelete;
-  let notificationServices;
 
   if (isCurrentUser && !isExternalAccessibleForCurrentUser) {
     const { boardId } = yield select(selectors.selectPath);
@@ -87,7 +86,6 @@ export function* handleBoardMembershipCreate(boardMembership, users) {
           backgroundImages,
           baseCustomFieldGroups,
           boards,
-          notificationServices,
           users: users1,
           boardMemberships: boardMemberships1,
           customFields: customFields1,
@@ -160,7 +158,6 @@ export function* handleBoardMembershipCreate(boardMembership, users) {
       mergeRecords(customFields1, customFields2),
       customFieldValues,
       notificationsToDelete,
-      notificationServices,
     ),
   );
 }

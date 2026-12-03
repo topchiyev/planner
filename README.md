@@ -14,7 +14,7 @@ Planner is a self-hosted project management app for collaborating on Kanban boar
 
 ## Getting started
 
-You need Linux or macOS with Bash, Node.js 24 or newer with npm, Python 3 with `venv` and pip, and a native build toolchain (a C/C++ compiler and make). Provision a MongoDB 8 replica set and give the application user `readWrite` access to a dedicated database. A single-node replica set works for development; a standalone MongoDB server does not support the transactions Planner needs. The build supplies MongoDB binaries, but the scripts do not configure or start a replica set.
+You need Linux or macOS with Bash, Node.js 24 or newer with npm, and a native build toolchain (Python 3 for Node.js native dependencies, a C/C++ compiler, and make). Provision a MongoDB 8 replica set and give the application user `readWrite` access to a dedicated database. A single-node replica set works for development; a standalone MongoDB server does not support the transactions Planner needs. The build supplies MongoDB binaries, but the scripts do not configure or start a replica set.
 
 ### Build
 
@@ -38,7 +38,7 @@ On first setup, copy [`server/.env.sample`](server/.env.sample) to `server/.env`
 ./run.sh
 ```
 
-The runner creates MongoDB indexes and initial records, then starts Planner in the foreground. Stop Planner before rebuilding. Back up `server/.env`, MongoDB, and `server/data/` (local uploads) separately from the build. Existing PostgreSQL data is not imported. No outbound proxy is started; configure a trusted `OUTGOING_PROXY` or enforce egress restrictions at the network level. Apprise notifications are opt-in with `APPRISE_ENABLED=true`.
+The runner creates MongoDB indexes and initial records, then starts Planner in the foreground. No terms are bundled. To require acceptance of your own terms, set `TERMS_PATH` to a directory of locale-named Markdown files such as `en-US.md`. Stop Planner before rebuilding. Back up `server/.env`, MongoDB, and `server/data/` (local uploads) separately from the build. Existing PostgreSQL data is not imported. No outbound proxy is started; configure a trusted `OUTGOING_PROXY` or enforce egress restrictions at the network level.
 
 For development with hot reload, run `npm install`, `npm run server:db:init`, and `npm start` from the repo root once MongoDB and the environment are configured. To run server tests, set `MONGODB_TEST_URI` to a separate test replica set URI and run `npm run server:test`. The suite creates and drops its own isolated database, so use test credentials that can do both.
 

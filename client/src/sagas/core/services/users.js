@@ -106,7 +106,6 @@ export function* handleUserUpdate(user) {
   let customFields2;
   let customFieldValues;
   let notificationsToDelete;
-  let notificationServices;
 
   if (isCurrentUser && isChangedToAdminOrProjectOwner) {
     const { boardId } = yield select(selectors.selectPath);
@@ -125,7 +124,6 @@ export function* handleUserUpdate(user) {
           backgroundImages,
           baseCustomFieldGroups,
           boards,
-          notificationServices,
           users: users2,
           boardMemberships: boardMemberships1,
           customFields: customFields1,
@@ -200,7 +198,6 @@ export function* handleUserUpdate(user) {
       mergeRecords(customFields1, customFields2),
       customFieldValues,
       notificationsToDelete,
-      notificationServices,
     ),
   );
 

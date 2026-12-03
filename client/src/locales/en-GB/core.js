@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Add Custom Field',
       addManager_title: 'Add Manager',
       addMember_title: 'Add Member',
-      addNotificationService_title: 'Add Notification Service',
       addTaskList_title: 'Add Task List',
       addUser_title: 'Add User',
       admin: 'Admin',
@@ -71,8 +70,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Are you sure you want to delete this label?',
       areYouSureYouWantToDeleteThisList:
         'Are you sure you want to delete this list? All cards will be moved to trash.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Are you sure you want to delete this notification service?',
       areYouSureYouWantToDeleteThisProject: 'Are you sure you want to delete this project?',
       areYouSureYouWantToDeleteThisTask: 'Are you sure you want to delete this task?',
       areYouSureYouWantToDeleteThisTaskList: 'Are you sure you want to delete this task list?',
@@ -224,7 +221,6 @@ export default {
       deleteFilter_title: 'Delete Filter',
       deleteLabel_title: 'Delete Label',
       deleteList_title: 'Delete List',
-      deleteNotificationService_title: 'Delete Notification Service',
       deleteProject_title: 'Delete Project',
       deleteTaskList_title: 'Delete Task List',
       deleteTask_title: 'Delete Task',
@@ -339,8 +335,6 @@ export default {
       others: 'Others',
       passwordIsSet: 'Password is set',
       phone: 'Phone',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER uses <1><0>Apprise</0></1> to send notifications to over 100 popular services.',
       port: 'Port',
       preferences: 'Preferences',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -538,7 +532,6 @@ export default {
       deleteLabel: 'Delete label',
       deleteList: 'Delete list',
       deleteList_title: 'Delete List',
-      deleteNotificationService: 'Delete notification service',
       deleteProject: 'Delete project',
       deleteProject_title: 'Delete Project',
       deleteTask: 'Delete task',

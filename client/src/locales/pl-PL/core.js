@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Dodaj własne pole',
       addManager_title: 'Dodaj zarządcę',
       addMember_title: 'Dodaj członka',
-      addNotificationService_title: 'Dodaj serwis powiadomień',
       addTaskList_title: 'Dodaj listę zadań',
       addUser_title: 'Dodaj użytkownika',
       admin: 'Administrator',
@@ -71,8 +70,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Jesteś pewien, że chcesz usunąć to oznaczenie?',
       areYouSureYouWantToDeleteThisList:
         'Jesteś pewien, że chcesz usunąć tę listę? Wszystkie karty zostaną przeniesione do kosza.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Jesteś pewien, że chcesz usunąć tę usługę powiadomień?',
       areYouSureYouWantToDeleteThisProject: 'Jesteś pewien, że chcesz usunąć ten projekt?',
       areYouSureYouWantToDeleteThisTask: 'Jesteś pewien, że chcesz usunąć to zadanie?',
       areYouSureYouWantToDeleteThisTaskList: 'Jesteś pewien, że chcesz usunąć tę listę zadań?',
@@ -235,7 +232,6 @@ export default {
       deleteFilter_title: 'Usuń filtr',
       deleteLabel_title: 'Usuń oznaczenie',
       deleteList_title: 'Usuń listę',
-      deleteNotificationService_title: 'Usuń serwis powiadomień',
       deleteProject_title: 'Usuń projekt',
       deleteTaskList_title: 'Usuń listę zadań',
       deleteTask_title: 'Usuń zadanie',
@@ -350,8 +346,6 @@ export default {
       others: 'Inne',
       passwordIsSet: 'Hasło jest ustawione',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER używa <1><0>Apprise</0></1> do wysyłania powiadomień do ponad 100 popularnych serwisów.',
       port: 'Port',
       preferences: 'Preferencje',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -546,7 +540,6 @@ export default {
       deleteLabel: 'Usuń oznaczenie',
       deleteList: 'Usuń listę',
       deleteList_title: 'Usuń listę',
-      deleteNotificationService: 'Usuń serwis powiadomień',
       deleteProject: 'Usuń projekt',
       deleteProject_title: 'Usuń projekt',
       deleteTask: 'Usuń zadanie',

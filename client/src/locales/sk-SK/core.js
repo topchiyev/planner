@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Pridať vlastné pole',
       addManager_title: 'Pridať správcu',
       addMember_title: 'Pridať člena',
-      addNotificationService_title: 'Pridať notifikačnú službu',
       addTaskList_title: 'Pridať zoznam úloh',
       addUser_title: 'Pridať používateľa',
       admin: 'Správca',
@@ -68,8 +67,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Naozaj chcete zmazať tento štítok?',
       areYouSureYouWantToDeleteThisList:
         'Naozaj chcete zmazať tento zoznam? Všetky karty budú presunuté do koša.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Naozaj chcete zmazať túto notifikačnú službu?',
       areYouSureYouWantToDeleteThisProject: 'Naozaj chcete zmazať tento projekt?',
       areYouSureYouWantToDeleteThisTask: 'Naozaj chcete zmazať túto úlohu?',
       areYouSureYouWantToDeleteThisTaskList: 'Naozaj chcete zmazať tento zoznam úloh?',
@@ -238,7 +235,6 @@ export default {
       deleteFilter_title: 'Zmazať filter',
       deleteLabel_title: 'Zmazať štítok',
       deleteList_title: 'Zmazať zoznam',
-      deleteNotificationService_title: 'Zmazať notifikačnú službu',
       deleteProject_title: 'Zmazať projekt',
       deleteTaskList_title: 'Zmazať zoznam úloh',
       deleteTask_title: 'Zmazať úlohu',
@@ -347,8 +343,6 @@ export default {
       others: 'Ostatní',
       passwordIsSet: 'Heslo je nastavené',
       phone: 'Telefón',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER používa <1><0>Apprise</0></1> na posielanie oznámení do viac ako 100 populárnych služieb.',
       port: 'Port',
       preferences: 'Voľby',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -539,7 +533,6 @@ export default {
       deleteLabel: 'Zmazať štítok',
       deleteList: 'Zmazať zoznam',
       deleteList_title: 'Zmazať zoznam',
-      deleteNotificationService: 'Zmazať notifikačnú službu',
       deleteProject: 'Zmazať projekt',
       deleteProject_title: 'Zmazať projekt',
       deleteTask: 'Zmazať úlohu',

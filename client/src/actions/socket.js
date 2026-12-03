@@ -35,7 +35,6 @@ const handleSocketReconnect = (
   customFields,
   customFieldValues,
   notifications,
-  notificationServices,
 ) => ({
   type: ActionTypes.SOCKET_RECONNECT_HANDLE,
   payload: {
@@ -63,7 +62,6 @@ const handleSocketReconnect = (
     customFields,
     customFieldValues,
     notifications,
-    notificationServices,
   },
 });
 

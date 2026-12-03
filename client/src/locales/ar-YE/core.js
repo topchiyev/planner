@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'إضافة حقل مخصص',
       addManager_title: 'إضافة مدير',
       addMember_title: 'إضافة عضو',
-      addNotificationService_title: 'إضافة خدمة إشعارات',
       addTaskList_title: 'إضافة قائمة مهام',
       addUser_title: 'إضافة مستخدم',
       admin: 'مدير',
@@ -68,8 +67,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'هل أنت متأكد أنك تريد حذف هذا الملصق؟',
       areYouSureYouWantToDeleteThisList:
         'هل أنت متأكد أنك تريد حذف هذه القائمة؟ سيتم نقل جميع البطاقات إلى سلة المهملات.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'هل أنت متأكد أنك تريد حذف خدمة الإشعارات هذه؟',
       areYouSureYouWantToDeleteThisProject: 'هل أنت متأكد أنك تريد حذف هذا المشروع؟',
       areYouSureYouWantToDeleteThisTask: 'هل أنت متأكد أنك تريد حذف هذه المهمة؟',
       areYouSureYouWantToDeleteThisTaskList: 'هل أنت متأكد أنك تريد حذف قائمة المهام هذه؟',
@@ -225,7 +222,6 @@ export default {
       deleteFilter_title: 'حذف التصفية',
       deleteLabel_title: 'حذف الملصق',
       deleteList_title: 'حذف القائمة',
-      deleteNotificationService_title: 'حذف خدمة الإشعارات',
       deleteProject_title: 'حذف المشروع',
       deleteTaskList_title: 'حذف قائمة المهام',
       deleteTask_title: 'حذف المهمة',
@@ -340,8 +336,6 @@ export default {
       others: 'آخرون',
       passwordIsSet: 'تم تعيين كلمة المرور',
       phone: 'الهاتف',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'تستخدم بلانكا <1><0>Apprise</0></1> لإرسال الإشعارات إلى أكثر من 100 خدمة شائعة.',
       port: 'المنفذ',
       preferences: 'التفضيلات',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -532,7 +526,6 @@ export default {
       deleteLabel: 'حذف الملصق',
       deleteList: 'حذف القائمة',
       deleteList_title: 'حذف القائمة',
-      deleteNotificationService: 'حذف خدمة الإشعارات',
       deleteProject: 'حذف المشروع',
       deleteProject_title: 'حذف المشروع',
       deleteTask: 'حذف المهمة',

@@ -66,7 +66,6 @@ export function* handleProjectCreate({ id }) {
   let boards;
   let boardMemberships;
   let customFields;
-  let notificationServices;
 
   try {
     ({
@@ -79,7 +78,6 @@ export function* handleProjectCreate({ id }) {
         boards,
         boardMemberships,
         customFields,
-        notificationServices,
       },
     } = yield call(request, api.getProject, id));
   } catch {
@@ -96,7 +94,6 @@ export function* handleProjectCreate({ id }) {
       boards,
       boardMemberships,
       customFields,
-      notificationServices,
     ),
   );
 }
@@ -163,7 +160,6 @@ export function* handleProjectUpdate(project) {
   let customFields2;
   let customFieldValues;
   let notificationsToDelete;
-  let notificationServices;
 
   if (isCurrentUserAdmin && isChangedToShared && !isExternalAccessibleForCurrentUser) {
     const { boardId } = yield select(selectors.selectPath);
@@ -176,7 +172,6 @@ export function* handleProjectUpdate(project) {
           backgroundImages,
           baseCustomFieldGroups,
           boards,
-          notificationServices,
           users: users1,
           boardMemberships: boardMemberships1,
           customFields: customFields1,
@@ -250,7 +245,6 @@ export function* handleProjectUpdate(project) {
       mergeRecords(customFields1, customFields2),
       customFieldValues,
       notificationsToDelete,
-      notificationServices,
     ),
   );
 

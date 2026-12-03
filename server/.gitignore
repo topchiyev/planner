@@ -146,6 +146,4 @@ views/index.ejs
 data/*
 !data/.gitkeep
 
-terms/*
-!terms/_template
-!terms/cloud
+/terms/

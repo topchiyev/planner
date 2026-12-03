@@ -300,27 +300,6 @@ export const selectNotificationIdsForCurrentUser = createSelector(
   },
 );
 
-export const selectNotificationServiceIdsForCurrentUser = createSelector(
-  orm,
-  (state) => selectCurrentUserId(state),
-  ({ User }, id) => {
-    if (!id) {
-      return id;
-    }
-
-    const userModel = User.withId(id);
-
-    if (!userModel) {
-      return userModel;
-    }
-
-    return userModel
-      .getNotificationServicesQuerySet()
-      .toRefArray()
-      .map((notificationService) => notificationService.id);
-  },
-);
-
 export const selectIsFavoritesActiveForCurrentUser = createSelector(
   orm,
   (state) => selectCurrentUserId(state),
@@ -358,6 +337,5 @@ export default {
   selectProjectsToListsWithEditorRightsForCurrentUser,
   selectBoardIdsForCurrentUser,
   selectNotificationIdsForCurrentUser,
-  selectNotificationServiceIdsForCurrentUser,
   selectIsFavoritesActiveForCurrentUser,
 };

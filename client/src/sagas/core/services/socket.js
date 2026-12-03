@@ -45,7 +45,6 @@ export function* handleSocketReconnect() {
   let customFields;
   let customFieldValues;
   let notifications;
-  let notificationServices;
 
   try {
     ({ item: bootstrap } = yield call(request, api.getBootstrap));
@@ -73,7 +72,6 @@ export function* handleSocketReconnect() {
       customFields,
       customFieldValues,
       notifications,
-      notificationServices,
     } = yield call(requests.fetchCore));
   } catch {
     return;
@@ -105,7 +103,6 @@ export function* handleSocketReconnect() {
       customFields,
       customFieldValues,
       notifications,
-      notificationServices,
     ),
   );
 

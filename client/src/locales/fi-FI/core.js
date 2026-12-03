@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Lisää mukautettu kenttä',
       addManager_title: 'Lisää ylläpitäjä',
       addMember_title: 'Lisää jäsen',
-      addNotificationService_title: 'Lisää ilmoituspalvelu',
       addTaskList_title: 'Lisää tehtävälista',
       addUser_title: 'Lisää käyttäjä',
       admin: 'Ylläpitäjä',
@@ -69,8 +68,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Haluatko varmasti poistaa tämän tunnisteen?',
       areYouSureYouWantToDeleteThisList:
         'Haluatko varmasti poistaa tämän listan? Kaikki kortit siirretään roskakoriin.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Haluatko varmasti poistaa tämän ilmoituspalvelun?',
       areYouSureYouWantToDeleteThisProject: 'Haluatko varmasti poistaa tämän projektin?',
       areYouSureYouWantToDeleteThisTask: 'Haluatko varmasti poistaa tämän tehtävän?',
       areYouSureYouWantToDeleteThisTaskList: 'Haluatko varmasti poistaa tämän tehtävälistan?',
@@ -228,7 +225,6 @@ export default {
       deleteFilter_title: 'Poista suodatin',
       deleteLabel_title: 'Poista tunniste',
       deleteList_title: 'Poista lista',
-      deleteNotificationService_title: 'Poista ilmoituspalvelu',
       deleteProject_title: 'Poista projekti',
       deleteTaskList_title: 'Poista tehtävälista',
       deleteTask_title: 'Poista tehtävä',
@@ -343,8 +339,6 @@ export default {
       others: 'Muut',
       passwordIsSet: 'Salasana on asetettu',
       phone: 'Puhelin',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER käyttää <1><0>Apprise</0></1> lähettääkseen ilmoituksia yli 100 suosittuun palveluun.',
       port: 'Portti',
       preferences: 'Asetukset',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -542,7 +536,6 @@ export default {
       deleteLabel: 'Poista tunniste',
       deleteList: 'Poista lista',
       deleteList_title: 'Poista lista',
-      deleteNotificationService: 'Poista ilmoituspalvelu',
       deleteProject: 'Poista projekti',
       deleteProject_title: 'Poista projekti',
       deleteTask: 'Poista tehtävä',

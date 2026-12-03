@@ -156,16 +156,12 @@ module.exports.custom = {
   smtpPassword: process.env.SMTP_PASSWORD,
   smtpFrom: process.env.SMTP_FROM,
 
-  appriseEnabled: process.env.APPRISE_ENABLED === 'true',
-  appriseAllowedSchemas: envToArray(process.env.APPRISE_ALLOWED_SCHEMAS),
-  appriseBlockedSchemas: envToArray(process.env.APPRISE_BLOCKED_SCHEMAS),
-
   gravatarBaseUrl: process.env.GRAVATAR_BASE_URL,
 
   /* Internal */
 
   internalAccessToken: process.env.INTERNAL_ACCESS_TOKEN,
-  termsType: process.env.TERMS_TYPE || 'custom',
+  termsPath: process.env.TERMS_PATH,
   customerPanelUrl: process.env.CUSTOMER_PANEL_URL,
   demoMode: process.env.DEMO_MODE === 'true',
 };

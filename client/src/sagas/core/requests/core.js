@@ -13,10 +13,7 @@ import { isUserAdminOrProjectOwner } from '../../../utils/record-helpers';
 import { UserRoles } from '../../../constants/Enums';
 
 export function* fetchCore() {
-  const {
-    item: user,
-    included: { notificationServices: notificationServices1 },
-  } = yield call(request, api.getCurrentUser, true);
+  const { item: user } = yield call(request, api.getCurrentUser, true);
 
   let config;
   let webhooks;
@@ -41,7 +38,6 @@ export function* fetchCore() {
       users: users2,
       boardMemberships: boardMemberships1,
       customFields: customFields1,
-      notificationServices: notificationServices2,
     },
   } = yield call(request, api.getProjects);
 
@@ -131,7 +127,6 @@ export function* fetchCore() {
     boardMemberships: mergeRecords(boardMemberships1, boardMemberships2),
     cards: mergeRecords(card && [card], cards1),
     customFields: mergeRecords(customFields1, customFields2),
-    notificationServices: mergeRecords(notificationServices1, notificationServices2),
   };
 }
 

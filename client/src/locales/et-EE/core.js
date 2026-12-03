@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Lisa kohandatud väli',
       addManager_title: 'Lisa haldur',
       addMember_title: 'Lisa liige',
-      addNotificationService_title: 'Lisa teavitusteenus',
       addTaskList_title: 'Lisa ülesannete nimekiri',
       addUser_title: 'Lisa kasutaja',
       admin: 'Administraator',
@@ -71,8 +70,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Oled kindel, et soovid seda silti kustutada?',
       areYouSureYouWantToDeleteThisList:
         'Oled kindel, et soovid seda nimekirja kustutada? Kõik kaardid liigutatakse prügikasti.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Oled kindel, et soovid seda teavitusteenuse kustutada?',
       areYouSureYouWantToDeleteThisProject: 'Oled kindel, et soovid seda projekti kustutada?',
       areYouSureYouWantToDeleteThisTask: 'Oled kindel, et soovid seda ülesannet kustutada?',
       areYouSureYouWantToDeleteThisTaskList:
@@ -230,7 +227,6 @@ export default {
       deleteFilter_title: 'Kustuta filter',
       deleteLabel_title: 'Kustuta silt',
       deleteList_title: 'Kustuta nimekiri',
-      deleteNotificationService_title: 'Kustuta teavitusteenus',
       deleteProject_title: 'Kustuta projekt',
       deleteTaskList_title: 'Kustuta ülesannete nimekiri',
       deleteTask_title: 'Kustuta ülesanne',
@@ -345,8 +341,6 @@ export default {
       others: 'Teised',
       passwordIsSet: 'Parool on määratud',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER kasutab <1><0>Apprise</0></1> teavitusteenuse, et teavitada üle 100 populaarset teenust.',
       port: 'Port',
       preferences: 'Eelistused',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -539,7 +533,6 @@ export default {
       deleteLabel: 'Kustuta silt',
       deleteList: 'Kustuta nimekiri',
       deleteList_title: 'Kustuta nimekiri',
-      deleteNotificationService: 'Kustuta teavitusteenus',
       deleteProject: 'Kustuta projekt',
       deleteProject_title: 'Kustuta projekt',
       deleteTask: 'Kustuta ülesanne',

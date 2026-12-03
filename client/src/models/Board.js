@@ -357,10 +357,6 @@ export default class extends BaseModel {
     });
   }
 
-  getNotificationServicesQuerySet() {
-    return this.notificationServices.orderBy(['id.length', 'id']);
-  }
-
   getMembershipModelByUserId(userId) {
     return this.memberships
       .filter({
@@ -526,7 +522,6 @@ export default class extends BaseModel {
     });
 
     this.deleteListsWithRelated(soft);
-    this.notificationServices.delete();
   }
 
   deleteWithClearable() {

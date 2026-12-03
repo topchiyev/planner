@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'اضافه کردن فیلد سفارشی',
       addManager_title: 'اضافه کردن مدیر',
       addMember_title: 'اضافه کردن عضو',
-      addNotificationService_title: 'اضافه کردن سرویس اعلان',
       addTaskList_title: 'اضافه کردن لیست وظایف',
       addUser_title: 'اضافه کردن کاربر',
       admin: 'مدیر',
@@ -73,8 +72,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'آیا مطمئن هستید که می‌خواهید این برچسب را حذف کنید؟',
       areYouSureYouWantToDeleteThisList:
         'آیا مطمئن هستید که می‌خواهید این لیست را حذف کنید؟ همه کارت‌ها به سطل زباله منتقل خواهند شد.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'آیا مطمئن هستید که می‌خواهید این سرویس اعلان را حذف کنید؟',
       areYouSureYouWantToDeleteThisProject: 'آیا مطمئن هستید که می‌خواهید این پروژه را حذف کنید؟',
       areYouSureYouWantToDeleteThisTask: 'آیا مطمئن هستید که می‌خواهید این وظیفه را حذف کنید؟',
       areYouSureYouWantToDeleteThisTaskList:
@@ -192,7 +189,6 @@ export default {
       deleteFilter_title: 'حذف فیلتر',
       deleteLabel_title: 'حذف برچسب',
       deleteList_title: 'حذف لیست',
-      deleteNotificationService_title: 'حذف سرویس اعلان',
       deleteProject_title: 'حذف پروژه',
       deleteTaskList_title: 'حذف لیست وظایف',
       deleteTask_title: 'حذف وظیفه',
@@ -322,8 +318,6 @@ export default {
       others: 'دیگران',
       passwordIsSet: 'رمز عبور تنظیم شده است',
       phone: 'تلفن',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'پلانکا از <1><0>Apprise</0></1> برای ارسال اعلان به بیش از ۱۰۰ سرویس محبوب استفاده می‌کند.',
       port: 'پورت',
       preferences: 'ترجیحات',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -542,7 +536,6 @@ export default {
       deleteLabel: 'حذف برچسب',
       deleteList: 'حذف لیست',
       deleteList_title: 'حذف لیست',
-      deleteNotificationService: 'حذف سرویس اعلان',
       deleteProject: 'حذف پروژه',
       deleteProject_title: 'حذف پروژه',
       deleteTask: 'حذف وظیفه',

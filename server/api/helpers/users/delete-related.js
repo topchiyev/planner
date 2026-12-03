@@ -111,10 +111,6 @@ module.exports = {
       userId: userIdOrIds,
     });
 
-    await NotificationService.qm.delete({
-      userId: userIdOrIds,
-    });
-
     return {
       projectManagers,
       boardMemberships,

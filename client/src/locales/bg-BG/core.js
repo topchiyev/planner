@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Добавяне на персонализирано поле',
       addManager_title: 'Добавяне на мениджър',
       addMember_title: 'Добавяне на член',
-      addNotificationService_title: 'Добавяне на услуга за известия',
       addTaskList_title: 'Добавяне на списък със задачи',
       addUser_title: 'Добавяне на потребител',
       admin: 'Администратор',
@@ -74,8 +73,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Сигурни ли сте, че искате да изтриете този етикет?',
       areYouSureYouWantToDeleteThisList:
         'Сигурни ли сте, че искате да изтриете този списък? Всички карти ще бъдат преместени в кошчето.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Сигурни ли сте, че искате да изтриете тази услуга за известия?',
       areYouSureYouWantToDeleteThisProject: 'Сигурни ли сте, че искате да изтриете този проект?',
       areYouSureYouWantToDeleteThisTask: 'Сигурни ли сте, че искате да изтриете тази задача?',
       areYouSureYouWantToDeleteThisTaskList:
@@ -195,7 +192,6 @@ export default {
       deleteFilter_title: 'Изтриване на филтър',
       deleteLabel_title: 'Изтриване на етикета',
       deleteList_title: 'Изтриване на списък',
-      deleteNotificationService_title: 'Изтриване на услуга за известия',
       deleteProject_title: 'Изтриване на проект',
       deleteTaskList_title: 'Изтриване на списък със задачи',
       deleteTask_title: 'Изтриване на задача',
@@ -325,8 +321,6 @@ export default {
       others: 'Други',
       passwordIsSet: 'Паролата е зададена',
       phone: 'Телефон',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER използва <1><0>Apprise</0></1> за изпращане на уведомления до над 100 популярни услуги.',
       port: 'Порт',
       preferences: 'Предпочитания',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -548,7 +542,6 @@ export default {
       deleteLabel: 'Изтриване на етикета',
       deleteList: 'Изтриване на списък',
       deleteList_title: 'Изтриване на списък',
-      deleteNotificationService: 'Изтриване на услуга за известия',
       deleteProject: 'Изтриване на проект',
       deleteProject_title: 'Изтриване на проект',
       deleteTask: 'Изтриване на задача',

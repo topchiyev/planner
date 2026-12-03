@@ -57,7 +57,6 @@ const handleProjectCreate = (
   boards,
   boardMemberships,
   customFields,
-  notificationServices,
 ) => ({
   type: ActionTypes.PROJECT_CREATE_HANDLE,
   payload: {
@@ -69,7 +68,6 @@ const handleProjectCreate = (
     boards,
     boardMemberships,
     customFields,
-    notificationServices,
   },
 });
 
@@ -119,7 +117,6 @@ const handleProjectUpdate = (
   customFields,
   customFieldValues,
   notificationsToDelete,
-  notificationServices,
 ) => ({
   type: ActionTypes.PROJECT_UPDATE_HANDLE,
   payload: {
@@ -145,7 +142,6 @@ const handleProjectUpdate = (
     customFields,
     customFieldValues,
     notificationsToDelete,
-    notificationServices,
   },
 });
 

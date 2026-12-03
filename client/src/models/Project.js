@@ -129,11 +129,7 @@ export default class extends BaseModel {
         if (projectModel) {
           if (payload.isProjectAvailable) {
             projectModel.boards.toModelArray().forEach((boardModel) => {
-              if (payload.boardIds.includes(boardModel.id)) {
-                if (payload.isCurrentUser) {
-                  boardModel.notificationServices.delete();
-                }
-              } else {
+              if (!payload.boardIds.includes(boardModel.id)) {
                 boardModel.deleteWithRelated(true);
               }
             });

@@ -20,7 +20,6 @@ import {
   Label,
   List,
   Notification,
-  NotificationService,
   Project,
   ProjectManager,
   Task,
@@ -54,7 +53,6 @@ orm.register(
   Comment,
   Activity,
   Notification,
-  NotificationService,
 );
 
 export default orm;

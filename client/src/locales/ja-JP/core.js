@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'カスタムフィールドを追加',
       addManager_title: 'マネージャーを追加',
       addMember_title: 'メンバーを追加',
-      addNotificationService_title: '通知サービスを追加',
       addTaskList_title: 'タスクリストを追加',
       addUser_title: 'ユーザーを追加',
       admin: '管理者',
@@ -69,8 +68,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'このラベルを削除してもよろしいですか？',
       areYouSureYouWantToDeleteThisList:
         'このリストを削除してもよろしいですか？すべてのカードがゴミ箱に移動されます。',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'この通知サービスを削除してもよろしいですか？',
       areYouSureYouWantToDeleteThisProject: 'このプロジェクトを削除してもよろしいですか？',
       areYouSureYouWantToDeleteThisTask: 'このタスクを削除してもよろしいですか？',
       areYouSureYouWantToDeleteThisTaskList: 'このタスクリストを削除してもよろしいですか？',
@@ -227,7 +224,6 @@ export default {
       deleteFilter_title: '絞り込みを削除',
       deleteLabel_title: 'ラベルを削除',
       deleteList_title: 'リストを削除',
-      deleteNotificationService_title: '通知サービスを削除',
       deleteProject_title: 'プロジェクトを削除',
       deleteTaskList_title: 'タスクリストを削除',
       deleteTask_title: 'タスクを削除',
@@ -342,8 +338,6 @@ export default {
       others: 'その他',
       passwordIsSet: 'パスワードが設定されています',
       phone: '電話番号',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNERは<1><0>Apprise</0></1>を使用して100以上の人気サービスに通知を送信します。',
       port: 'ポート',
       preferences: '環境設定',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -537,7 +531,6 @@ export default {
       deleteLabel: 'ラベルを削除',
       deleteList: 'リストを削除',
       deleteList_title: 'リストを削除',
-      deleteNotificationService: '通知サービスを削除',
       deleteProject: 'プロジェクトを削除',
       deleteProject_title: 'プロジェクトを削除',
       deleteTask: 'タスクを削除',

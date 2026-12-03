@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Afegir camp personalitzat',
       addManager_title: 'Afegir gestor',
       addMember_title: 'Afegir membre',
-      addNotificationService_title: 'Afegir servei de notificació',
       addTaskList_title: 'Afegir llista de tasques',
       addUser_title: 'Afegir usuari',
       admin: 'Administrador',
@@ -72,8 +71,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Estàs segur que vols eliminar aquesta etiqueta?',
       areYouSureYouWantToDeleteThisList:
         'Estàs segur que vols eliminar aquesta llista? Totes les targetes es mouran a la paperera.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Estàs segur que vols eliminar aquest servei de notificació?',
       areYouSureYouWantToDeleteThisProject: 'Estàs segur que vols eliminar aquest projecte?',
       areYouSureYouWantToDeleteThisTask: 'Estàs segur que vols eliminar aquesta tasca?',
       areYouSureYouWantToDeleteThisTaskList:
@@ -187,7 +184,6 @@ export default {
       deleteFilter_title: 'Eliminar filtre',
       deleteLabel_title: 'Eliminar etiqueta',
       deleteList_title: 'Eliminar llista',
-      deleteNotificationService_title: 'Eliminar servei de notificació',
       deleteProject_title: 'Eliminar projecte',
       deleteTaskList_title: 'Eliminar llista de tasques',
       deleteTask_title: 'Eliminar tasca',
@@ -317,8 +313,6 @@ export default {
       others: 'Altres',
       passwordIsSet: 'La contrasenya està establerta',
       phone: 'Telèfon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER utilitza <1><0>Apprise</0></1> per enviar notificacions a més de 100 serveis populars.',
       port: 'Port',
       preferences: 'Preferències',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -551,7 +545,6 @@ export default {
       deleteLabel: 'Eliminar etiqueta',
       deleteList: 'Eliminar llista',
       deleteList_title: 'Eliminar llista',
-      deleteNotificationService: 'Eliminar servei de notificació',
       deleteProject: 'Eliminar projecte',
       deleteProject_title: 'Eliminar projecte',
       deleteTask: 'Eliminar tasca',

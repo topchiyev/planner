@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Thêm trường tùy chỉnh',
       addManager_title: 'Thêm quản lý',
       addMember_title: 'Thêm thành viên',
-      addNotificationService_title: 'Thêm dịch vụ thông báo',
       addTaskList_title: 'Thêm danh sách công việc',
       addUser_title: 'Thêm người dùng',
       admin: 'Quản trị viên',
@@ -71,8 +70,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Bạn có chắc chắn muốn xóa nhãn này không?',
       areYouSureYouWantToDeleteThisList:
         'Bạn có chắc chắn muốn xóa danh sách này? Tất cả các thẻ sẽ được chuyển vào thùng rác.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Bạn có chắc chắn muốn xóa dịch vụ thông báo này không?',
       areYouSureYouWantToDeleteThisProject: 'Bạn có chắc chắn muốn xóa dự án này không?',
       areYouSureYouWantToDeleteThisTask: 'Bạn có chắc chắn muốn xóa nhiệm vụ này không?',
       areYouSureYouWantToDeleteThisTaskList:
@@ -229,7 +226,6 @@ export default {
       deleteFilter_title: 'Xóa bộ lọc',
       deleteLabel_title: 'Xóa nhãn',
       deleteList_title: 'Xóa danh sách',
-      deleteNotificationService_title: 'Xóa dịch vụ thông báo',
       deleteProject_title: 'Xóa dự án',
       deleteTaskList_title: 'Xóa danh sách công việc',
       deleteTask_title: 'Xóa nhiệm vụ',
@@ -344,8 +340,6 @@ export default {
       others: 'Khác',
       passwordIsSet: 'Mật khẩu đã được thiết lập',
       phone: 'Điện thoại',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER sử dụng <1><0>Apprise</0></1> để gửi thông báo tới hơn 100 dịch vụ phổ biến.',
       port: 'Cổng',
       preferences: 'Tùy chọn',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -537,7 +531,6 @@ export default {
       deleteLabel: 'Xóa nhãn',
       deleteList: 'Xóa danh sách',
       deleteList_title: 'Xóa danh sách',
-      deleteNotificationService: 'Xóa dịch vụ thông báo',
       deleteProject: 'Xóa dự án',
       deleteProject_title: 'Xóa dự án',
       deleteTask: 'Xóa nhiệm vụ',

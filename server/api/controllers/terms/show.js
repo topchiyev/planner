@@ -66,8 +66,17 @@ module.exports = {
     },
   },
 
+  exits: {
+    notFound: {
+      responseType: 'notFound',
+    },
+  },
+
   async fn(inputs) {
     const terms = await sails.hooks.terms.getPayload(inputs.language);
+    if (!terms) {
+      throw 'notFound';
+    }
 
     return {
       item: terms,

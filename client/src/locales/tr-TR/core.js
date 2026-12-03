@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Özel alan ekle',
       addManager_title: 'Yönetici ekle',
       addMember_title: 'Üye ekle',
-      addNotificationService_title: 'Bildirim servisi ekle',
       addTaskList_title: 'Görev listesi ekle',
       addUser_title: 'Kullanıcı ekle',
       admin: 'Yönetici',
@@ -72,8 +71,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Bu etiketi silmek istediğinizden emin misiniz?',
       areYouSureYouWantToDeleteThisList:
         'Bu listeyi silmek istediğinizden emin misiniz? Tüm kartlar çöp kutusuna taşınacaktır.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Bu bildirim servisini silmek istediğinizden emin misiniz?',
       areYouSureYouWantToDeleteThisProject: 'Bu projeyi silmek istediğinizden emin misiniz?',
       areYouSureYouWantToDeleteThisTask: 'Bu görevi silmek istediğinizden emin misiniz?',
       areYouSureYouWantToDeleteThisTaskList:
@@ -234,7 +231,6 @@ export default {
       deleteFilter_title: 'Filtreyi sil',
       deleteLabel_title: 'Etiketi sil',
       deleteList_title: 'Listeyi sil',
-      deleteNotificationService_title: 'Bildirim servisini sil',
       deleteProject_title: 'Projeyi sil',
       deleteTaskList_title: 'Görev listesini sil',
       deleteTask_title: 'Görevi sil',
@@ -349,8 +345,6 @@ export default {
       others: 'Diğerleri',
       passwordIsSet: 'Şifre ayarlandı',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        "PLANNER, 100'den fazla popüler servise bildirim göndermek için <1><0>Apprise</0></1> kullanır.",
       port: 'Port',
       preferences: 'Tercihler',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -546,7 +540,6 @@ export default {
       deleteLabel: 'Etiketi sil',
       deleteList: 'Listeyi sil',
       deleteList_title: 'Listeyi sil',
-      deleteNotificationService: 'Bildirim servisini sil',
       deleteProject: 'Projeyi sil',
       deleteProject_title: 'Projeyi sil',
       deleteTask: 'Görevi sil',

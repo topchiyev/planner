@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Προσθήκη προσαρμοσμένου πεδίου',
       addManager_title: 'Προσθήκη διαχειριστή',
       addMember_title: 'Προσθήκη μέλους',
-      addNotificationService_title: 'Προσθήκη υπηρεσίας ειδοποιήσεων',
       addTaskList_title: 'Προσθήκη λίστας εργασιών',
       addUser_title: 'Προσθήκη χρήστη',
       admin: 'Διαχειριστής',
@@ -80,8 +79,6 @@ export default {
         'Είστε σίγουροι ότι θέλετε να διαγράψετε αυτήν την ετικέτα;',
       areYouSureYouWantToDeleteThisList:
         'Είστε σίγουροι ότι θέλετε να διαγράψετε αυτήν τη λίστα; Όλες οι κάρτες θα μετακινηθούν στον κάδο.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Είστε σίγουροι ότι θέλετε να διαγράψετε αυτήν την υπηρεσία ειδοποιήσεων;',
       areYouSureYouWantToDeleteThisProject: 'Είστε σίγουροι ότι θέλετε να διαγράψετε αυτό το έργο;',
       areYouSureYouWantToDeleteThisTask:
         'Είστε σίγουροι ότι θέλετε να διαγράψετε αυτήν την εργασία;',
@@ -246,7 +243,6 @@ export default {
       deleteFilter_title: 'Διαγραφή φίλτρου',
       deleteLabel_title: 'Διαγραφή ετικέτας',
       deleteList_title: 'Διαγραφή λίστας',
-      deleteNotificationService_title: 'Διαγραφή υπηρεσίας ειδοποιήσεων',
       deleteProject_title: 'Διαγραφή έργου',
       deleteTaskList_title: 'Διαγραφή λίστας εργασιών',
       deleteTask_title: 'Διαγραφή εργασίας',
@@ -361,8 +357,6 @@ export default {
       others: 'Άλλοι',
       passwordIsSet: 'Ο κωδικός πρόσβασης έχει οριστεί',
       phone: 'Τηλέφωνο',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'Το PLANNER χρησιμοποιεί το <1><0>Apprise</0></1> για να στέλνει ειδοποιήσεις σε πάνω από 100 δημοφιλείς υπηρεσίες.',
       port: 'Θύρα',
       preferences: 'Προτιμήσεις',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -564,7 +558,6 @@ export default {
       deleteLabel: 'Διαγραφή ετικέτας',
       deleteList: 'Διαγραφή λίστας',
       deleteList_title: 'Διαγραφή λίστας',
-      deleteNotificationService: 'Διαγραφή υπηρεσίας ειδοποιήσεων',
       deleteProject: 'Διαγραφή έργου',
       deleteProject_title: 'Διαγραφή έργου',
       deleteTask: 'Διαγραφή εργασίας',

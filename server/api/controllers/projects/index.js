@@ -44,7 +44,6 @@
  *                     - boards
  *                     - boardMemberships
  *                     - customFields
- *                     - notificationServices
  *                   properties:
  *                     users:
  *                       type: array
@@ -81,11 +80,6 @@
  *                       description: Related custom fields
  *                       items:
  *                         $ref: '#/components/schemas/CustomField'
- *                     notificationServices:
- *                       type: array
- *                       description: Related notification services (for managed projects)
- *                       items:
- *                         $ref: '#/components/schemas/NotificationService'
  *       400:
  *         $ref: '#/components/responses/ValidationError'
  *       401:
@@ -161,17 +155,6 @@ module.exports = {
     const customFields =
       await CustomField.qm.getByBaseCustomFieldGroupIds(baseCustomFieldGroupsIds);
 
-    let notificationServices = [];
-    if (managerProjectIds.length > 0) {
-      const managerProjectIdsSet = new Set(managerProjectIds);
-
-      const managerBoardIds = boards.flatMap((board) =>
-        managerProjectIdsSet.has(board.projectId) ? board.id : [],
-      );
-
-      notificationServices = await NotificationService.qm.getByBoardIds(managerBoardIds);
-    }
-
     const isFavoriteByProjectId = projectFavorites.reduce(
       (result, projectFavorite) => ({
         ...result,
@@ -193,7 +176,6 @@ module.exports = {
         boards,
         boardMemberships: availableBoardMemberships,
         customFields,
-        notificationServices,
         users: sails.helpers.users.presentMany(users, currentUser),
         backgroundImages: sails.helpers.backgroundImages.presentMany(backgroundImages),
       },

@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Додај прилагођено поље',
       addManager_title: 'Додај руководиоца',
       addMember_title: 'Додај члана',
-      addNotificationService_title: 'Додај услугу обавештења',
       addTaskList_title: 'Додај листу задатака',
       addUser_title: 'Додај корисника',
       admin: 'Администратор',
@@ -71,8 +70,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Да ли заиста желите да обришете ову ознаку?',
       areYouSureYouWantToDeleteThisList:
         'Да ли заиста желите да обришете овај списак? Све картице ће бити премештене у корпу.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Да ли заиста желите да обришете ову услугу обавештења?',
       areYouSureYouWantToDeleteThisProject: 'Да ли заиста желите да обришете овај пројекат?',
       areYouSureYouWantToDeleteThisTask: 'Да ли заиста желите да обришете овај задатак?',
       areYouSureYouWantToDeleteThisTaskList: 'Да ли заиста желите да обришете ову листу задатака?',
@@ -239,7 +236,6 @@ export default {
       deleteFilter_title: 'Обриши филтер',
       deleteLabel_title: 'Обриши ознаку',
       deleteList_title: 'Обриши списак',
-      deleteNotificationService_title: 'Обриши услугу обавештења',
       deleteProject_title: 'Обриши пројекат',
       deleteTaskList_title: 'Обриши листу задатака',
       deleteTask_title: 'Обриши задатак',
@@ -348,8 +344,6 @@ export default {
       others: 'Остали',
       passwordIsSet: 'Лозинка је подешена',
       phone: 'Телефон',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER користи <1><0>Apprise</0></1> за слање обавештења на преко 100 популарних сервиса.',
       port: 'Порт',
       preferences: 'Својства',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -540,7 +534,6 @@ export default {
       deleteLabel: 'Обриши ознаку',
       deleteList: 'Обриши списак',
       deleteList_title: 'Обриши списак',
-      deleteNotificationService: 'Обриши услугу обавештења',
       deleteProject: 'Обриши пројекат',
       deleteProject_title: 'Обриши пројекат',
       deleteTask: 'Обриши задатак',

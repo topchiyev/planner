@@ -23,7 +23,6 @@ import CustomFieldValue from './CustomFieldValue';
 import Comment from './Comment';
 import Activity from './Activity';
 import Notification from './Notification';
-import NotificationService from './NotificationService';
 
 export {
   Webhook,
@@ -46,5 +45,4 @@ export {
   Comment,
   Activity,
   Notification,
-  NotificationService,
 };

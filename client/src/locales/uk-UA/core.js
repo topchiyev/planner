@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Додати користувацьке поле',
       addManager_title: 'Додати менеджера',
       addMember_title: 'Додати учасника',
-      addNotificationService_title: 'Додати службу сповіщень',
       addTaskList_title: 'Додати список завдань',
       addUser_title: 'Додати користувача',
       admin: 'Адмін',
@@ -71,8 +70,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Ви впевнені, що хочете видалити цю мітку?',
       areYouSureYouWantToDeleteThisList:
         'Ви впевнені, що хочете видалити цей список? Усі картки будуть переміщені до смітника.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Ви впевнені, що хочете видалити цю службу сповіщень?',
       areYouSureYouWantToDeleteThisProject: 'Ви впевнені, що хочете видалити цей проект?',
       areYouSureYouWantToDeleteThisTask: 'Ви впевнені, що хочете видалити це завдання?',
       areYouSureYouWantToDeleteThisTaskList: 'Ви впевнені, що хочете видалити цей список завдань?',
@@ -244,7 +241,6 @@ export default {
       deleteFilter_title: 'Видалити фільтр',
       deleteLabel_title: 'Видалити мітку',
       deleteList_title: 'Видалити список',
-      deleteNotificationService_title: 'Видалити службу сповіщень',
       deleteProject_title: 'Видалити проект',
       deleteTaskList_title: 'Видалити список завдань',
       deleteTask_title: 'Видалити завдання',
@@ -353,8 +349,6 @@ export default {
       others: 'Інші',
       passwordIsSet: 'Пароль встановлено',
       phone: 'Телефон',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER використовує <1><0>Apprise</0></1> для надсилання сповіщень на понад 100 популярних сервісів.',
       port: 'Порт',
       preferences: 'Уподобання',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -545,7 +539,6 @@ export default {
       deleteLabel: 'Видалити мітку',
       deleteList: 'Видалити список',
       deleteList_title: 'Видалити список',
-      deleteNotificationService: 'Видалити службу сповіщень',
       deleteProject: 'Видалити проект',
       deleteProject_title: 'Видалити проект',
       deleteTask: 'Видалити завдання',

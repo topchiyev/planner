@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Tilføj brugerdefineret felt',
       addManager_title: 'Tilføj projektleder',
       addMember_title: 'Tilføj medlem',
-      addNotificationService_title: 'Tilføj notifikationstjeneste',
       addTaskList_title: 'Tilføj opgaveliste',
       addUser_title: 'Tilføj bruger',
       admin: 'Administrator',
@@ -72,8 +71,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Er du sikker på at du vil slette denne label?',
       areYouSureYouWantToDeleteThisList:
         'Er du sikker på at du vil slette denne liste? Alle kort vil blive flyttet til papirkurven.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Er du sikker på at du vil fjerne denne notifikationstjeneste?',
       areYouSureYouWantToDeleteThisProject: 'Er du sikker på at du vil slette dette projekt?',
       areYouSureYouWantToDeleteThisTask: 'Er du sikker på at du vil slette denne opgave?',
       areYouSureYouWantToDeleteThisTaskList: 'Er du sikker på at du vil slette denne opgaveliste?',
@@ -183,7 +180,6 @@ export default {
       deleteFilter_title: 'Slet filter',
       deleteLabel_title: 'Slet label',
       deleteList_title: 'Slet liste',
-      deleteNotificationService_title: 'Fjern notifikationstjeneste',
       deleteProject_title: 'Slet projekt',
       deleteTaskList_title: 'Slet opgaveliste',
       deleteTask_title: 'Slet opgave',
@@ -313,8 +309,6 @@ export default {
       others: 'Andre',
       passwordIsSet: 'Adgangskode er indstillet',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER bruger <1><0>Apprise</0></1> til at sende notifikationer til over 100 populære tjenester.',
       port: 'Port',
       preferences: 'Præferencer',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -543,7 +537,6 @@ export default {
       deleteLabel: 'Slet label',
       deleteList: 'Slet liste',
       deleteList_title: 'Slet liste',
-      deleteNotificationService: 'Fjern notifikationstjeneste',
       deleteProject: 'Slet projekt',
       deleteProject_title: 'Slet projekt',
       deleteTask: 'Slet opgave',

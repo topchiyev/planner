@@ -15,19 +15,17 @@ const fsPromises = require('fs').promises;
 const path = require('path');
 const crypto = require('crypto');
 
-const PATH = path.join(sails.config.appPath, 'terms');
-const TEMPLATE_TYPE = '_template';
-
 const hashContent = (content) => crypto.createHash('sha256').update(content).digest('hex');
 
 module.exports = function defineTermsHook(sails) {
-  let type;
-  let languages;
+  const { termsPath } = sails.config.custom;
+  const directory = termsPath ? path.resolve(sails.config.appPath, termsPath) : null;
+  let languages = [];
   let defaultLanguage;
   let signature;
 
   const getLanguages = async () => {
-    const entries = await fsPromises.readdir(path.join(PATH, type), {
+    const entries = await fsPromises.readdir(directory, {
       withFileTypes: true,
     });
 
@@ -40,7 +38,7 @@ module.exports = function defineTermsHook(sails) {
   };
 
   const getContent = (language) =>
-    fsPromises.readFile(path.join(PATH, type, `${language}.md`), 'utf8');
+    fsPromises.readFile(path.join(directory, `${language}.md`), 'utf8');
 
   return {
     /**
@@ -50,19 +48,13 @@ module.exports = function defineTermsHook(sails) {
     async initialize() {
       sails.log.info('Initializing custom hook (`terms`)');
 
-      type = sails.config.custom.termsType;
-
-      try {
-        languages = await getLanguages();
-      } catch (error) {
-        /* empty */
+      if (!directory) {
+        return;
       }
 
-      if (!languages || languages.length === 0) {
-        sails.log.warn('Custom terms not found, falling back to template');
-
-        type = TEMPLATE_TYPE;
-        languages = await getLanguages();
+      languages = await getLanguages();
+      if (languages.length === 0) {
+        throw new Error('TERMS_PATH must contain at least one Markdown file named for a locale.');
       }
 
       defaultLanguage = languages.includes(sails.config.i18n.defaultLocale)
@@ -74,6 +66,10 @@ module.exports = function defineTermsHook(sails) {
     },
 
     async getPayload(language) {
+      if (!defaultLanguage) {
+        return null;
+      }
+
       if (!language || !languages.includes(language)) {
         language = defaultLanguage; // eslint-disable-line no-param-reassign
       }
@@ -92,7 +88,7 @@ module.exports = function defineTermsHook(sails) {
     },
 
     isSignatureValid(value) {
-      return value === signature;
+      return !!signature && value === signature;
     },
   };
 };

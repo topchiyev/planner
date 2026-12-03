@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Adăugați câmp personalizat',
       addManager_title: 'Adăugați manager',
       addMember_title: 'Adăugați membru',
-      addNotificationService_title: 'Adăugați serviciu de notificare',
       addTaskList_title: 'Adăugați listă de sarcini',
       addUser_title: 'Adăugați utilizator',
       admin: 'Administrator',
@@ -70,8 +69,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Sigur doriți să ștergeți această etichetă?',
       areYouSureYouWantToDeleteThisList:
         'Sigur doriți să ștergeți această listă? Toate cardurile vor fi mutate în coșul de gunoi.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Sigur doriți să ștergeți acest serviciu de notificare?',
       areYouSureYouWantToDeleteThisProject: 'Sigur doriți să ștergeți acest proiect?',
       areYouSureYouWantToDeleteThisTask: 'Sigur doriți să ștergeți această sarcină?',
       areYouSureYouWantToDeleteThisTaskList: 'Sigur doriți să ștergeți această listă de sarcini?',
@@ -239,7 +236,6 @@ export default {
       deleteFilter_title: 'Ștergeți filtrul',
       deleteLabel_title: 'Ștergeți eticheta',
       deleteList_title: 'Ștergeți lista',
-      deleteNotificationService_title: 'Ștergeți serviciul de notificare',
       deleteProject_title: 'Ștergeți proiectul',
       deleteTaskList_title: 'Ștergeți lista de sarcini',
       deleteTask_title: 'Ștergeți sarcina',
@@ -348,8 +344,6 @@ export default {
       others: 'Alții',
       passwordIsSet: 'Parola este setată',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER folosește <1><0>Apprise</0></1> pentru a trimite notificări către peste 100 de servicii populare.',
       port: 'Port',
       preferences: 'Preferințe',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -544,7 +538,6 @@ export default {
       deleteLabel: 'Ștergeți eticheta',
       deleteList: 'Ștergeți lista',
       deleteList_title: 'Ștergeți lista',
-      deleteNotificationService: 'Ștergeți serviciul de notificare',
       deleteProject: 'Ștergeți proiectul',
       deleteProject_title: 'Ștergeți proiectul',
       deleteTask: 'Ștergeți sarcina',

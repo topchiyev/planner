@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Egyedi mező hozzáadása',
       addManager_title: 'Menedzser hozzáadása',
       addMember_title: 'Tag létrehozása',
-      addNotificationService_title: 'Értesítési szolgáltatás hozzáadása',
       addTaskList_title: 'Feladatlista hozzáadása',
       addUser_title: 'Felhasználó hozzáadása',
       admin: 'Adminisztrátor',
@@ -67,8 +66,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Biztosan törölni szeretné ezt a címkét?',
       areYouSureYouWantToDeleteThisList:
         'Biztosan törölni szeretné ezt a listát? Minden kártya a lomtárba kerül.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Biztosan törli ezt az értesítési szolgáltatást?',
       areYouSureYouWantToDeleteThisProject: 'Biztosan törölni szeretné ezt a projektet?',
       areYouSureYouWantToDeleteThisTask: 'Biztosan törölni szeretné ezt a feladatot?',
       areYouSureYouWantToDeleteThisTaskList: 'Biztosan törli ezt a feladatlistát?',
@@ -233,7 +230,6 @@ export default {
       deleteFilter_title: 'Szűrő törlése',
       deleteLabel_title: 'Címke törlése',
       deleteList_title: 'Lista törlése',
-      deleteNotificationService_title: 'Értesítési szolgáltatás törlése',
       deleteProject_title: 'Projekt törlése',
       deleteTaskList_title: 'Feladatlista törlése',
       deleteTask_title: 'Feladat törlése',
@@ -342,8 +338,6 @@ export default {
       others: 'Egyebek',
       passwordIsSet: 'Jelszó beállítva',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'A PLANNER az <1><0>Apprise</0></1> szolgáltatást használja több mint 100 népszerű szolgáltatás értesítéseinek küldésére.',
       port: 'Port',
       preferences: 'Beállítások',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -541,7 +535,6 @@ export default {
       deleteLabel: 'Címke törlése',
       deleteList: 'Lista törlése',
       deleteList_title: 'Lista törlése',
-      deleteNotificationService: 'Értesítési szolgáltatás törlése',
       deleteProject: 'Projekt törlése',
       deleteProject_title: 'Projekt törlése',
       deleteTask: 'Feladat törlése',

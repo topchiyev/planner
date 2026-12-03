@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Lägg till anpassat fält',
       addManager_title: 'Lägg till projektledare',
       addMember_title: 'Lägg till medlem',
-      addNotificationService_title: 'Lägg till aviseringstjänst',
       addTaskList_title: 'Lägg till uppgiftslista',
       addUser_title: 'Lägg till användare',
       admin: 'Admin',
@@ -76,8 +75,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Är du säker på att du vill ta bort den här etiketten?',
       areYouSureYouWantToDeleteThisList:
         'Är du säker på att du vill ta bort den här listan? Alla kort kommer att flyttas till papperskorgen.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Är du säker på att du vill ta bort den här aviseringstjänsten?',
       areYouSureYouWantToDeleteThisProject: 'Är du säker på att du vill ta bort det här projektet?',
       areYouSureYouWantToDeleteThisTask: 'Är du säker på att du vill ta bort den här uppgiften?',
       areYouSureYouWantToDeleteThisTaskList:
@@ -245,7 +242,6 @@ export default {
       deleteFilter_title: 'Ta bort filter',
       deleteLabel_title: 'Ta bort etikett',
       deleteList_title: 'Ta bort lista',
-      deleteNotificationService_title: 'Ta bort aviseringstjänst',
       deleteProject_title: 'Ta bort projekt',
       deleteTaskList_title: 'Ta bort uppgiftslista',
       deleteTask_title: 'Ta bort uppgift',
@@ -354,8 +350,6 @@ export default {
       others: 'Andra',
       passwordIsSet: 'Lösenordet är inställt',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER använder <1><0>Apprise</0></1> för att skicka aviseringar till över 100 populära tjänster.',
       port: 'Port',
       preferences: 'Preferenser',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -550,7 +544,6 @@ export default {
       deleteLabel: 'Ta bort etikett',
       deleteList: 'Ta bort lista',
       deleteList_title: 'Ta bort lista',
-      deleteNotificationService: 'Ta bort aviseringstjänst',
       deleteProject: 'Ta bort projekt',
       deleteProject_title: 'Ta bort projekt',
       deleteTask: 'Ta bort uppgift',

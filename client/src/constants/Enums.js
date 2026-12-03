@@ -122,9 +122,3 @@ export const NotificationTypes = {
   ADD_MEMBER_TO_CARD: 'addMemberToCard',
   MENTION_IN_COMMENT: 'mentionInComment',
 };
-
-export const NotificationServiceFormats = {
-  TEXT: 'text',
-  MARKDOWN: 'markdown',
-  HTML: 'html',
-};

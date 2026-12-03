@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Ajouter un champ personnalisé',
       addManager_title: 'Ajouter un responsable',
       addMember_title: 'Ajouter un membre',
-      addNotificationService_title: 'Ajouter un service de notification',
       addTaskList_title: 'Ajouter une liste de tâches',
       addUser_title: 'Ajouter un utilisateur',
       admin: 'Administrateur',
@@ -73,8 +72,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Êtes-vous sûr de vouloir supprimer cette étiquette ?',
       areYouSureYouWantToDeleteThisList:
         'Êtes-vous sûr de vouloir supprimer cette liste ? Toutes les cartes seront déplacées vers la corbeille.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Êtes-vous sûr de vouloir supprimer ce service de notification ?',
       areYouSureYouWantToDeleteThisProject: 'Êtes-vous sûr de vouloir supprimer ce projet ?',
       areYouSureYouWantToDeleteThisTask: 'Êtes-vous sûr de vouloir supprimer cette tâche ?',
       areYouSureYouWantToDeleteThisTaskList:
@@ -245,7 +242,6 @@ export default {
       deleteFilter_title: 'Supprimer le filtre',
       deleteLabel_title: "Supprimer l'étiquette",
       deleteList_title: 'Supprimer la liste',
-      deleteNotificationService_title: 'Supprimer le service de notification',
       deleteProject_title: 'Supprimer le projet',
       deleteTaskList_title: 'Supprimer la liste de tâches',
       deleteTask_title: 'Supprimer la tâche',
@@ -354,8 +350,6 @@ export default {
       others: 'Autres',
       passwordIsSet: 'Mot de passe défini',
       phone: 'Téléphone',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER utilise <1><0>Apprise</0></1> pour envoyer des notifications vers plus de 100 services populaires.',
       port: 'Port',
       preferences: 'Préférences',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -549,7 +543,6 @@ export default {
       deleteLabel: "Supprimer l'étiquette",
       deleteList: 'Supprimer la liste',
       deleteList_title: 'Supprimer la liste',
-      deleteNotificationService: 'Supprimer le service de notification',
       deleteProject: 'Supprimer le projet',
       deleteProject_title: 'Supprimer le projet',
       deleteTask: 'Supprimer la tâche',

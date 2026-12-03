@@ -3,7 +3,6 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-const escapeMarkdown = require('escape-markdown');
 const escapeHtml = require('escape-html');
 
 const { mentionMarkupToText } = require('../../../utils/mentions');
@@ -21,119 +20,6 @@ const buildTitle = (notification, t) => {
     default:
       return null;
   }
-};
-
-const buildBodyByFormat = (board, card, notification, actorUser, t) => {
-  const markdownCardLink = `[${escapeMarkdown(card.name)}](${sails.config.custom.baseUrl}/cards/${card.id})`;
-  const htmlCardLink = `<a href="${sails.config.custom.baseUrl}/cards/${card.id}">${escapeHtml(card.name)}</a>`;
-
-  switch (notification.type) {
-    case Notification.Types.MOVE_CARD: {
-      const fromListName = sails.helpers.lists.resolveName(notification.data.fromList, t);
-      const toListName = sails.helpers.lists.resolveName(notification.data.toList, t);
-
-      return {
-        text: t(
-          '%s moved %s from %s to %s on %s',
-          actorUser.name,
-          card.name,
-          fromListName,
-          toListName,
-          board.name,
-        ),
-        markdown: t(
-          '%s moved %s from %s to %s on %s',
-          escapeMarkdown(actorUser.name),
-          markdownCardLink,
-          `**${escapeMarkdown(fromListName)}**`,
-          `**${escapeMarkdown(toListName)}**`,
-          escapeMarkdown(board.name),
-        ),
-        html: t(
-          '%s moved %s from %s to %s on %s',
-          escapeHtml(actorUser.name),
-          htmlCardLink,
-          `<b>${escapeHtml(fromListName)}</b>`,
-          `<b>${escapeHtml(toListName)}</b>`,
-          escapeHtml(board.name),
-        ),
-      };
-    }
-    case Notification.Types.COMMENT_CARD: {
-      const commentText = _.truncate(mentionMarkupToText(notification.data.text));
-
-      return {
-        text: `${t(
-          '%s left a new comment to %s on %s',
-          actorUser.name,
-          card.name,
-          board.name,
-        )}:\n${commentText}`,
-        markdown: `${t(
-          '%s left a new comment to %s on %s',
-          escapeMarkdown(actorUser.name),
-          markdownCardLink,
-          escapeMarkdown(board.name),
-        )}:\n\n*${escapeMarkdown(commentText)}*`,
-        html: `${t(
-          '%s left a new comment to %s on %s',
-          escapeHtml(actorUser.name),
-          htmlCardLink,
-          escapeHtml(board.name),
-        )}:\n\n<i>${escapeHtml(commentText)}</i>`,
-      };
-    }
-    case Notification.Types.ADD_MEMBER_TO_CARD:
-      return {
-        text: t('%s added you to %s on %s', actorUser.name, card.name, board.name),
-        markdown: t(
-          '%s added you to %s on %s',
-          escapeMarkdown(actorUser.name),
-          markdownCardLink,
-          escapeMarkdown(board.name),
-        ),
-        html: t(
-          '%s added you to %s on %s',
-          escapeHtml(actorUser.name),
-          htmlCardLink,
-          escapeHtml(board.name),
-        ),
-      };
-    case Notification.Types.MENTION_IN_COMMENT: {
-      const commentText = _.truncate(mentionMarkupToText(notification.data.text));
-
-      return {
-        text: `${t(
-          '%s mentioned you in %s on %s',
-          actorUser.name,
-          card.name,
-          board.name,
-        )}:\n${commentText}`,
-        markdown: `${t(
-          '%s mentioned you in %s on %s',
-          escapeMarkdown(actorUser.name),
-          markdownCardLink,
-          escapeMarkdown(board.name),
-        )}:\n\n*${escapeMarkdown(commentText)}*`,
-        html: `${t(
-          '%s mentioned you in %s on %s',
-          escapeHtml(actorUser.name),
-          htmlCardLink,
-          escapeHtml(board.name),
-        )}:\n\n<i>${escapeHtml(commentText)}</i>`,
-      };
-    }
-    default:
-      return null;
-  }
-};
-
-const buildAndSendNotifications = async (services, board, card, notification, actorUser, t) => {
-  await sails.helpers.utils.sendNotifications(
-    services,
-    buildTitle(notification, t),
-    buildBodyByFormat(board, card, notification, actorUser, t),
-  );
 };
 
 // TODO: use templates (views) to build html
@@ -282,38 +168,17 @@ module.exports = {
     });
 
     if (notifiableUser) {
-      const notificationServices = await NotificationService.qm.getByUserId(notification.userId);
       const { transporter } = await sails.helpers.utils.makeSmtpTransporter();
-
-      if (notificationServices.length > 0 || transporter) {
-        const t = sails.helpers.utils.makeTranslator(notifiableUser.language);
-
-        if (notificationServices.length > 0) {
-          const services = notificationServices.map((notificationService) =>
-            _.pick(notificationService, ['url', 'format']),
-          );
-
-          buildAndSendNotifications(
-            services,
-            inputs.board,
-            values.card,
-            notification,
-            values.creatorUser,
-            t,
-          );
-        }
-
-        if (transporter) {
-          buildAndSendEmail(
-            transporter,
-            inputs.board,
-            values.card,
-            notification,
-            values.creatorUser,
-            notifiableUser,
-            t,
-          );
-        }
+      if (transporter) {
+        buildAndSendEmail(
+          transporter,
+          inputs.board,
+          values.card,
+          notification,
+          values.creatorUser,
+          notifiableUser,
+          sails.helpers.utils.makeTranslator(notifiableUser.language),
+        );
       }
     }
 

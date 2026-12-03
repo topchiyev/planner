@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Datenfeld hinzufügen',
       addManager_title: 'Projektleiter hinzufügen',
       addMember_title: 'Mitglied hinzufügen',
-      addNotificationService_title: 'Benachrichtigungsdienst hinzufügen',
       addTaskList_title: 'Aufgaben hinzufügen',
       addUser_title: 'Benutzer hinzufügen',
       admin: 'Administrator',
@@ -80,8 +79,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Sind Sie sicher, dass Sie dieses Label löschen möchten?',
       areYouSureYouWantToDeleteThisList:
         'Sind Sie sicher, dass Sie diese Liste löschen möchten? Alle Karten werden in den Papierkorb verschoben.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Sind Sie sicher, dass Sie diesen Benachrichtigungsdienst löschen möchten?',
       areYouSureYouWantToDeleteThisProject:
         'Sind Sie sicher, dass Sie dieses Projekt löschen möchten?',
       areYouSureYouWantToDeleteThisTask: 'Sind Sie sicher, dass Sie diese Aufgabe löschen möchten?',
@@ -246,7 +243,6 @@ export default {
       deleteFilter_title: 'Filter löschen',
       deleteLabel_title: 'Label löschen',
       deleteList_title: 'Liste löschen',
-      deleteNotificationService_title: 'Benachrichtigungsdienst löschen',
       deleteProject_title: 'Projekt löschen',
       deleteTaskList_title: 'Aufgaben löschen',
       deleteTask_title: 'Aufgabe löschen',
@@ -355,8 +351,6 @@ export default {
       others: 'Andere',
       passwordIsSet: 'Passwort ist gesetzt',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER verwendet <1><0>Apprise</0></1>, um Benachrichtigungen an über 100 beliebte Dienste zu senden.',
       port: 'Port',
       preferences: 'Voreinstellungen',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -560,7 +554,6 @@ export default {
       deleteLabel: 'Label löschen',
       deleteList: 'Liste löschen',
       deleteList_title: 'Liste löschen',
-      deleteNotificationService: 'Benachrichtigungsdienst löschen',
       deleteProject: 'Projekt löschen',
       deleteProject_title: 'Projekt löschen',
       deleteTask: 'Aufgabe löschen',

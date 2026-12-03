@@ -32,7 +32,6 @@ export default {
       addCustomField_title: '사용자 정의 필드 추가',
       addManager_title: '관리자 추가',
       addMember_title: '멤버 추가',
-      addNotificationService_title: '알림 서비스 추가',
       addTaskList_title: '작업 목록 추가',
       addUser_title: '사용자 추가',
       admin: '관리자',
@@ -67,7 +66,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: '이 라벨을 삭제하시겠습니까?',
       areYouSureYouWantToDeleteThisList:
         '이 목록을 삭제하시겠습니까? 모든 카드가 휴지통으로 이동됩니다.',
-      areYouSureYouWantToDeleteThisNotificationService: '이 알림 서비스를 삭제하시겠습니까?',
       areYouSureYouWantToDeleteThisProject: '이 프로젝트를 삭제하시겠습니까?',
       areYouSureYouWantToDeleteThisTask: '이 작업을 삭제하시겠습니까?',
       areYouSureYouWantToDeleteThisTaskList: '이 작업 목록을 삭제하시겠습니까?',
@@ -174,7 +172,6 @@ export default {
       deleteFilter_title: '필터 삭제',
       deleteLabel_title: '라벨 삭제',
       deleteList_title: '목록 삭제',
-      deleteNotificationService_title: '알림 서비스 삭제',
       deleteProject_title: '프로젝트 삭제',
       deleteTaskList_title: '작업 목록 삭제',
       deleteTask_title: '작업 삭제',
@@ -304,8 +301,6 @@ export default {
       others: '기타',
       passwordIsSet: '비밀번호가 설정됨',
       phone: '전화',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER는 <1><0>Apprise</0></1>를 사용하여 100개 이상의 인기 서비스에 알림을 보냅니다.',
       port: '포트',
       preferences: '환경 설정',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -532,7 +527,6 @@ export default {
       deleteLabel: '라벨 삭제',
       deleteList: '목록 삭제',
       deleteList_title: '목록 삭제',
-      deleteNotificationService: '알림 서비스 삭제',
       deleteProject: '프로젝트 삭제',
       deleteProject_title: '프로젝트 삭제',
       deleteTask: '작업 삭제',

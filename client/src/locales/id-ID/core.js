@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Tambah bidang kustom',
       addManager_title: 'Tambahkan manajer',
       addMember_title: 'Tambahkan anggota',
-      addNotificationService_title: 'Tambah layanan notifikasi',
       addTaskList_title: 'Tambah daftar tugas',
       addUser_title: 'Tambahkan pengguna',
       admin: 'Admin',
@@ -71,8 +70,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Apakah Anda ingin menghapus label ini?',
       areYouSureYouWantToDeleteThisList:
         'Apakah Anda ingin menghapus daftar ini? Semua kartu akan dipindahkan ke sampah.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Apakah Anda yakin ingin menghapus layanan notifikasi ini?',
       areYouSureYouWantToDeleteThisProject: 'Apakah Anda ingin menghapus proyek ini?',
       areYouSureYouWantToDeleteThisTask: 'Apakah Anda ingin menghapus tugas ini?',
       areYouSureYouWantToDeleteThisTaskList: 'Apakah Anda yakin ingin menghapus daftar tugas ini?',
@@ -225,7 +222,6 @@ export default {
       deleteFilter_title: 'Hapus filter',
       deleteLabel_title: 'Hapus label',
       deleteList_title: 'Hapus daftar',
-      deleteNotificationService_title: 'Hapus layanan notifikasi',
       deleteProject_title: 'Hapus proyek',
       deleteTaskList_title: 'Hapus daftar tugas',
       deleteTask_title: 'Hapus tugas',
@@ -340,8 +336,6 @@ export default {
       others: 'Lainnya',
       passwordIsSet: 'Kata sandi telah diatur',
       phone: 'Ponsel',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER menggunakan <1><0>Apprise</0></1> untuk mengirim notifikasi ke lebih dari 100 layanan populer.',
       port: 'Port',
       preferences: 'Preferensi',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -540,7 +534,6 @@ export default {
       deleteLabel: 'Hapus labek',
       deleteList: 'Hapus daftar',
       deleteList_title: 'Hapus daftar',
-      deleteNotificationService: 'Hapus layanan notifikasi',
       deleteProject: 'Hapus proyek',
       deleteProject_title: 'Hapus proyek',
       deleteTask: 'Hapus tugas',

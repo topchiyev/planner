@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Přidat vlastní pole',
       addManager_title: 'Přidat správce',
       addMember_title: 'Přidat člena',
-      addNotificationService_title: 'Přidat službu oznámení',
       addTaskList_title: 'Přidat seznam úkolů',
       addUser_title: 'Přidat uživatele',
       admin: 'Admin',
@@ -69,8 +68,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Opravdu chcete smazat tento štítek?',
       areYouSureYouWantToDeleteThisList:
         'Opravdu chcete smazat tento seznam? Všechny karty budou přesunuty do koše.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Opravdu chcete tuto oznamovací službu odstranit?',
       areYouSureYouWantToDeleteThisProject: 'Opravdu chcete smazat tento projekt?',
       areYouSureYouWantToDeleteThisTask: 'Opravdu chcete smazat tento úkol?',
       areYouSureYouWantToDeleteThisTaskList: 'Opravdu chcete tento seznam úkolů odstranit?',
@@ -238,7 +235,6 @@ export default {
       deleteFilter_title: 'Smazat filtr',
       deleteLabel_title: 'Smazat štítek',
       deleteList_title: 'Smazat seznam',
-      deleteNotificationService_title: 'Smazat službu oznámení',
       deleteProject_title: 'Smazat projekt',
       deleteTaskList_title: 'Smazat seznam úkolů',
       deleteTask_title: 'Smazat úkol',
@@ -347,8 +343,6 @@ export default {
       others: 'Jiné',
       passwordIsSet: 'Heslo je nastaveno',
       phone: 'Telefon',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER používá <1><0>Apprise</0></1> k zasílání oznámení do více než 100 oblíbených služeb.',
       port: 'Port',
       preferences: 'Volby',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -540,7 +534,6 @@ export default {
       deleteLabel: 'Smazat štítek',
       deleteList: 'Smazat seznam',
       deleteList_title: 'Smazat seznam',
-      deleteNotificationService: 'Smazat službu oznámení',
       deleteProject: 'Smazat projekt',
       deleteProject_title: 'Smazat projekt',
       deleteTask: 'Smazat úkol',

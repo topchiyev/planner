@@ -52,11 +52,13 @@ module.exports = {
   },
 
   async fn(inputs) {
+    const { terms } = sails.hooks;
+    const hasTerms = terms.getLanguages().length > 0;
     const internalConfig = await InternalConfig.qm.getOneMain();
 
     if (!internalConfig.isInitialized) {
       if (inputs.user.role === User.Roles.ADMIN) {
-        if (inputs.user.termsSignature) {
+        if (!hasTerms || inputs.user.termsSignature) {
           await InternalConfig.qm.updateOneMain({
             isInitialized: true,
           });
@@ -115,7 +117,7 @@ module.exports = {
       return pendingToken;
     };
 
-    if (!sails.hooks.terms.isSignatureValid(inputs.user.termsSignature)) {
+    if (hasTerms && !terms.isSignatureValid(inputs.user.termsSignature)) {
       const pendingToken = await issuePendingToken(AccessTokenSteps.ACCEPT_TERMS);
 
       throw {

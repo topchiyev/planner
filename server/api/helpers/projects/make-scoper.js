@@ -4,10 +4,9 @@
  */
 
 class Scoper {
-  constructor(project, board, { notificationService }) {
+  constructor(project, board) {
     this.project = project;
     this.board = board;
-    this.notificationService = notificationService;
 
     this.adminUserIds = null;
     this.projectManagerUserIds = null;
@@ -20,7 +19,6 @@ class Scoper {
 
     this.projectRelatedUserIds = null;
     this.boardRelatedUserIds = null;
-    this.notificationServiceRelatedUserIds = null;
   }
 
   replaceProject(project) {
@@ -167,14 +165,6 @@ class Scoper {
 
     return this.boardRelatedUserIds;
   }
-
-  async getNotificationServiceRelatedUserIds() {
-    if (!this.notificationServiceRelatedUserIds) {
-      this.notificationServiceRelatedUserIds = await this.getProjectManagerUserIds();
-    }
-
-    return this.notificationServiceRelatedUserIds;
-  }
 }
 
 module.exports = {
@@ -188,22 +178,9 @@ module.exports = {
     board: {
       type: 'ref',
     },
-    notificationService: {
-      type: 'ref',
-    },
-  },
-
-  exits: {
-    boardMustBePresent: {},
   },
 
   fn(inputs) {
-    if (inputs.notificationService && !inputs.board) {
-      throw 'boardMustBePresent';
-    }
-
-    return new Scoper(inputs.record, inputs.board, {
-      notificationService: inputs.notificationService,
-    });
+    return new Scoper(inputs.record, inputs.board);
   },
 };

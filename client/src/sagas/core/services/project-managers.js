@@ -68,7 +68,6 @@ export function* handleProjectManagerCreate(projectManager, users) {
   let customFields2;
   let customFieldValues;
   let notificationsToDelete;
-  let notificationServices;
 
   if (isCurrentUser) {
     const { boardId } = yield select(selectors.selectPath);
@@ -86,7 +85,6 @@ export function* handleProjectManagerCreate(projectManager, users) {
           backgroundImages,
           baseCustomFieldGroups,
           boards,
-          notificationServices,
           users: users1,
           boardMemberships: boardMemberships1,
           customFields: customFields1,
@@ -163,7 +161,6 @@ export function* handleProjectManagerCreate(projectManager, users) {
       mergeRecords(customFields1, customFields2),
       customFieldValues,
       notificationsToDelete,
-      notificationServices,
     ),
   );
 }

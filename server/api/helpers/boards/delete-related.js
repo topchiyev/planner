@@ -44,10 +44,6 @@ module.exports = {
       },
     );
 
-    await NotificationService.qm.delete({
-      boardId: boardIdOrIds,
-    });
-
     return { boardMemberships };
   },
 };

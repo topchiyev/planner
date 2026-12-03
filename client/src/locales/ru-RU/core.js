@@ -32,7 +32,6 @@ export default {
       addCustomField_title: 'Добавить настраиваемое поле',
       addManager_title: 'Добавление менеджера',
       addMember_title: 'Добавление участника',
-      addNotificationService_title: 'Добавить сервис уведомлений',
       addTaskList_title: 'Добавить список задач',
       addUser_title: 'Добавление пользователя',
       admin: 'Админ',
@@ -73,8 +72,6 @@ export default {
       areYouSureYouWantToDeleteThisLabel: 'Вы уверены, что хотите удалить эту метку?',
       areYouSureYouWantToDeleteThisList:
         'Вы уверены, что хотите удалить этот список? Все карточки будут перемещены в корзину.',
-      areYouSureYouWantToDeleteThisNotificationService:
-        'Вы уверены, что хотите удалить этот сервис уведомлений?',
       areYouSureYouWantToDeleteThisProject: 'Вы уверены, что хотите удалить этот проект?',
       areYouSureYouWantToDeleteThisTask: 'Вы уверены, что хотите удалить эту задачу?',
       areYouSureYouWantToDeleteThisTaskList: 'Вы уверены, что хотите удалить этот список задач?',
@@ -190,7 +187,6 @@ export default {
       deleteFilter_title: 'Удаление фильтра',
       deleteLabel_title: 'Удаление метки',
       deleteList_title: 'Удаление списка',
-      deleteNotificationService_title: 'Удалить сервис уведомлений',
       deleteProject_title: 'Удаление проекта',
       deleteTaskList_title: 'Удалить список задач',
       deleteTask_title: 'Удаление задачи',
@@ -320,8 +316,6 @@ export default {
       others: 'Другие',
       passwordIsSet: 'Пароль установлен',
       phone: 'Телефон',
-      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANNER использует <1><0>Apprise</0></1> для отправки уведомлений в более чем 100 популярных сервисов.',
       port: 'Порт',
       preferences: 'Предпочтения',
       pressPasteShortcutToAddAttachmentFromClipboard:
@@ -548,7 +542,6 @@ export default {
       deleteLabel: 'Удалить метку',
       deleteList: 'Удалить список',
       deleteList_title: 'Удалить список',
-      deleteNotificationService: 'Удалить сервис уведомлений',
       deleteProject: 'Удалить проект',
       deleteProject_title: 'Удалить проект',
       deleteTask: 'Удалить задачу',

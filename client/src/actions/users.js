@@ -95,7 +95,6 @@ const handleUserUpdate = (
   customFields,
   customFieldValues,
   notificationsToDelete,
-  notificationServices,
 ) => ({
   type: ActionTypes.USER_UPDATE_HANDLE,
   payload: {
@@ -125,7 +124,6 @@ const handleUserUpdate = (
     customFields,
     customFieldValues,
     notificationsToDelete,
-    notificationServices,
   },
 });
 

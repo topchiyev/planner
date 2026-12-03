@@ -3,90 +3,6 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-const escapeMarkdown = require('escape-markdown');
-const escapeHtml = require('escape-html');
-
-const buildTitle = (action, t) => {
-  switch (action.type) {
-    case Action.Types.CREATE_CARD:
-      return t('Card Created');
-    case Action.Types.MOVE_CARD:
-      return t('Card Moved');
-    default:
-      return null;
-  }
-};
-
-const buildBodyByFormat = (board, card, action, actorUser, t) => {
-  const markdownCardLink = `[${escapeMarkdown(card.name)}](${sails.config.custom.baseUrl}/cards/${card.id})`;
-  const htmlCardLink = `<a href="${sails.config.custom.baseUrl}/cards/${card.id}">${escapeHtml(card.name)}</a>`;
-
-  switch (action.type) {
-    case Action.Types.CREATE_CARD: {
-      const listName = sails.helpers.lists.resolveName(action.data.list, t);
-
-      return {
-        text: t('%s created %s in %s on %s', actorUser.name, card.name, listName, board.name),
-        markdown: t(
-          '%s created %s in %s on %s',
-          escapeMarkdown(actorUser.name),
-          markdownCardLink,
-          `**${escapeMarkdown(listName)}**`,
-          escapeMarkdown(board.name),
-        ),
-        html: t(
-          '%s created %s in %s on %s',
-          escapeHtml(actorUser.name),
-          htmlCardLink,
-          `<b>${escapeHtml(listName)}</b>`,
-          escapeHtml(board.name),
-        ),
-      };
-    }
-    case Action.Types.MOVE_CARD: {
-      const fromListName = sails.helpers.lists.resolveName(action.data.fromList, t);
-      const toListName = sails.helpers.lists.resolveName(action.data.toList, t);
-
-      return {
-        text: t(
-          '%s moved %s from %s to %s on %s',
-          actorUser.name,
-          card.name,
-          fromListName,
-          toListName,
-          board.name,
-        ),
-        markdown: t(
-          '%s moved %s from %s to %s on %s',
-          escapeMarkdown(actorUser.name),
-          markdownCardLink,
-          `**${escapeMarkdown(fromListName)}**`,
-          `**${escapeMarkdown(toListName)}**`,
-          escapeMarkdown(board.name),
-        ),
-        html: t(
-          '%s moved %s from %s to %s on %s',
-          escapeHtml(actorUser.name),
-          htmlCardLink,
-          `<b>${escapeHtml(fromListName)}</b>`,
-          `<b>${escapeHtml(toListName)}</b>`,
-          escapeHtml(board.name),
-        ),
-      };
-    }
-    default:
-      return null;
-  }
-};
-
-const buildAndSendNotifications = async (services, board, card, action, actorUser, t) => {
-  await sails.helpers.utils.sendNotifications(
-    services,
-    buildTitle(action, t),
-    buildBodyByFormat(board, card, action, actorUser, t),
-  );
-};
-
 module.exports = {
   inputs: {
     values: {
@@ -193,25 +109,6 @@ module.exports = {
           list: inputs.list,
           webhooks: inputs.webhooks,
         });
-      }
-    }
-
-    if (Action.EXTERNAL_NOTIFIABLE_TYPES.includes(action.type)) {
-      const notificationServices = await NotificationService.qm.getByBoardId(inputs.board.id);
-
-      if (notificationServices.length > 0) {
-        const services = notificationServices.map((notificationService) =>
-          _.pick(notificationService, ['url', 'format']),
-        );
-
-        buildAndSendNotifications(
-          services,
-          inputs.board,
-          values.card,
-          action,
-          values.user,
-          sails.helpers.utils.makeTranslator(),
-        );
       }
     }
 

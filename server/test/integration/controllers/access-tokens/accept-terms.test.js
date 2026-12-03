@@ -1,9 +1,14 @@
+const fs = require('fs').promises;
+const os = require('os');
+const path = require('path');
+
 const { expect } = require('chai');
 const request = require('supertest');
 const bcrypt = require('bcrypt');
 const { authenticator } = require('otplib');
 
 const { AccessTokenSteps, TRUST_DEVICE_COOKIE_NAME } = require('../../../../constants');
+const defineTermsHook = require('../../../../api/hooks/terms');
 
 const PENDING_TOKEN_EXPIRES_IN = 10 * 60;
 
@@ -12,6 +17,8 @@ describe('POST /api/access-tokens/accept-terms', () => {
   const createdUserIds = [];
   let wasInitialized;
   let signature;
+  let termsDirectory;
+  let originalTerms;
   let counter = 0;
 
   const createUser = async (values = {}) => {
@@ -65,6 +72,17 @@ describe('POST /api/access-tokens/accept-terms', () => {
       .send({ pendingToken, code });
 
   before(async () => {
+    termsDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'planner-test-legal-'));
+    await fs.writeFile(path.join(termsDirectory, 'en-US.md'), '# Test terms\n');
+
+    const hook = defineTermsHook({
+      config: { ...sails.config, custom: { termsPath: termsDirectory } },
+      log: sails.log,
+    });
+    await hook.initialize();
+    const methods = ['getPayload', 'getLanguages', 'isSignatureValid'];
+    originalTerms = _.pick(sails.hooks.terms, methods);
+    Object.assign(sails.hooks.terms, _.pick(hook, methods));
     ({ signature } = await sails.hooks.terms.getPayload());
 
     const internalConfig = await InternalConfig.qm.getOneMain();
@@ -76,6 +94,8 @@ describe('POST /api/access-tokens/accept-terms', () => {
   });
 
   after(async () => {
+    if (originalTerms) Object.assign(sails.hooks.terms, originalTerms);
+    if (termsDirectory) await fs.rm(termsDirectory, { recursive: true, force: true });
     if (createdUserIds.length > 0) {
       await Session.destroy({ userId: createdUserIds });
       await TrustedDevice.destroy({ userId: createdUserIds });

@@ -294,12 +294,6 @@ module.exports.routes = {
   'PATCH /api/notifications/:id': 'notifications/update',
   'POST /api/notifications/read-all': 'notifications/read-all',
 
-  'POST /api/users/:userId/notification-services': 'notification-services/create-in-user',
-  'POST /api/boards/:boardId/notification-services': 'notification-services/create-in-board',
-  'PATCH /api/notification-services/:id': 'notification-services/update',
-  'POST /api/notification-services/:id/test': 'notification-services/test',
-  'DELETE /api/notification-services/:id': 'notification-services/delete',
-
   'PATCH /api/_internal/config': '_internal/update-config',
 
   'GET /swagger.json': 'swagger/show',

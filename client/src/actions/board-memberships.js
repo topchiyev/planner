@@ -51,7 +51,6 @@ const handleBoardMembershipCreate = (
   customFields,
   customFieldValues,
   notificationsToDelete,
-  notificationServices,
 ) => ({
   type: ActionTypes.BOARD_MEMBERSHIP_CREATE_HANDLE,
   payload: {
@@ -77,7 +76,6 @@ const handleBoardMembershipCreate = (
     customFields,
     customFieldValues,
     notificationsToDelete,
-    notificationServices,
   },
 });
 

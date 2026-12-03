@@ -29,7 +29,6 @@ const initializeCore = (
   customFields,
   customFieldValues,
   notifications,
-  notificationServices,
 ) => ({
   type: ActionTypes.CORE_INITIALIZE,
   payload: {
@@ -56,7 +55,6 @@ const initializeCore = (
     customFields,
     customFieldValues,
     notifications,
-    notificationServices,
   },
 });
 

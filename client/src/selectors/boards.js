@@ -81,27 +81,6 @@ export const makeSelectNotificationsTotalByBoardId = () =>
 
 export const selectNotificationsTotalByBoardId = makeSelectNotificationsTotalByBoardId();
 
-export const makeSelectNotificationServiceIdsByBoardId = () =>
-  createSelector(
-    orm,
-    (_, id) => id,
-    (state) => selectCurrentUserId(state),
-    ({ Board }, id) => {
-      const boardModel = Board.withId(id);
-
-      if (!boardModel) {
-        return boardModel;
-      }
-
-      return boardModel
-        .getNotificationServicesQuerySet()
-        .toRefArray()
-        .map((notificationService) => notificationService.id);
-    },
-  );
-
-export const selectNotificationServiceIdsByBoardId = makeSelectNotificationServiceIdsByBoardId();
-
 export const selectIsBoardWithIdAvailableForCurrentUser = createSelector(
   orm,
   (_, id) => id,
@@ -511,8 +490,6 @@ export default {
   selectCurrentUserMembershipByBoardId,
   makeSelectNotificationsTotalByBoardId,
   selectNotificationsTotalByBoardId,
-  makeSelectNotificationServiceIdsByBoardId,
-  selectNotificationServiceIdsByBoardId,
   selectIsBoardWithIdAvailableForCurrentUser,
   selectCurrentBoard,
   selectMembershipsForCurrentBoard,

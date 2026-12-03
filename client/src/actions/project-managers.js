@@ -53,7 +53,6 @@ const handleProjectManagerCreate = (
   customFields,
   customFieldValues,
   notificationsToDelete,
-  notificationServices,
 ) => ({
   type: ActionTypes.PROJECT_MANAGER_CREATE_HANDLE,
   payload: {
@@ -81,7 +80,6 @@ const handleProjectManagerCreate = (
     customFields,
     customFieldValues,
     notificationsToDelete,
-    notificationServices,
   },
 });
 

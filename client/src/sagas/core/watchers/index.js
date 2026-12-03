@@ -29,7 +29,6 @@ import customFieldValues from './custom-field-values';
 import comments from './comments';
 import activities from './activities';
 import notifications from './notifications';
-import notificationServices from './notification-services';
 
 export default [
   router,
@@ -58,5 +57,4 @@ export default [
   comments,
   activities,
   notifications,
-  notificationServices,
 ];

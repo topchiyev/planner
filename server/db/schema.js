@@ -59,7 +59,6 @@ const indexes = {
     index('comment_id'),
     index('action_id'),
   ],
-  notification_service: [index('board_id'), index('user_id')],
   uploaded_file: [index('type'), index('references_total')],
   webhook: [index('project_id'), index('board_id'), index('user_id')],
 };

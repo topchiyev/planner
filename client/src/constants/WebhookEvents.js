@@ -64,10 +64,6 @@ export default [
   'notificationCreate',
   'notificationUpdate',
 
-  'notificationServiceCreate',
-  'notificationServiceUpdate',
-  'notificationServiceDelete',
-
   'projectCreate',
   'projectUpdate',
   'projectDelete',

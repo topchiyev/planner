@@ -281,18 +281,6 @@ const createSocketEventsChannel = () =>
       emit(entryActions.handleNotificationDelete(item));
     });
 
-    const handleNotificationServiceCreate = ({ item }) => {
-      emit(entryActions.handleNotificationServiceCreate(item));
-    };
-
-    const handleNotificationServiceUpdate = ({ item }) => {
-      emit(entryActions.handleNotificationServiceUpdate(item));
-    };
-
-    const handleNotificationServiceDelete = ({ item }) => {
-      emit(entryActions.handleNotificationServiceDelete(item));
-    };
-
     socket.on('disconnect', handleDisconnect);
     socket.on('reconnect', handleReconnect);
 
@@ -384,10 +372,6 @@ const createSocketEventsChannel = () =>
 
     socket.on('notificationCreate', handleNotificationCreate);
     socket.on('notificationUpdate', handleNotificationUpdate);
-
-    socket.on('notificationServiceCreate', handleNotificationServiceCreate);
-    socket.on('notificationServiceUpdate', handleNotificationServiceUpdate);
-    socket.on('notificationServiceDelete', handleNotificationServiceDelete);
 
     return () => {
       socket.off('disconnect', handleDisconnect);
@@ -481,10 +465,6 @@ const createSocketEventsChannel = () =>
 
       socket.off('notificationCreate', handleNotificationCreate);
       socket.off('notificationUpdate', handleNotificationUpdate);
-
-      socket.off('notificationServiceCreate', handleNotificationServiceCreate);
-      socket.off('notificationServiceUpdate', handleNotificationServiceUpdate);
-      socket.off('notificationServiceDelete', handleNotificationServiceDelete);
     };
   });
 

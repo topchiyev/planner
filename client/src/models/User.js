@@ -565,10 +565,6 @@ export default class extends BaseModel {
       .orderBy(['id.length', 'id'], ['desc', 'desc']);
   }
 
-  getNotificationServicesQuerySet() {
-    return this.notificationServices.orderBy(['id.length', 'id']);
-  }
-
   // A manager or membership row can outlive the project or board it points to,
   // and a single dangling reference must not take the whole view down
   getManagerProjectsModelArray() {
@@ -735,8 +731,6 @@ export default class extends BaseModel {
         creatorUserId: null,
       });
     });
-
-    this.notificationServices.delete();
   }
 
   deleteWithRelated() {
