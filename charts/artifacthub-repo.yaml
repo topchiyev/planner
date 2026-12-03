@@ -11,6 +11,4 @@
 # cannot be verified as ours.
 repositoryID: ""
 
-owners:
-  - name: PLANKA
-    email: security@planka.group
+# Set the Planner chart repository's verified owner email before publishing an ownership claim.

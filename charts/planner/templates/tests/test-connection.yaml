@@ -1,9 +1,9 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: "{{ include "planka.fullname" . }}-test-connection"
+  name: "{{ include "planner.fullname" . }}-test-connection"
   labels:
-    {{- include "planka.labels" . | nindent 4 }}
+    {{- include "planner.labels" . | nindent 4 }}
   annotations:
     "helm.sh/hook": test
 spec:
@@ -11,5 +11,5 @@ spec:
     - name: wget
       image: busybox
       command: ['wget']
-      args: ['{{ include "planka.fullname" . }}:{{ .Values.service.port }}']
+      args: ['{{ include "planner.fullname" . }}:{{ .Values.service.port }}']
   restartPolicy: Never

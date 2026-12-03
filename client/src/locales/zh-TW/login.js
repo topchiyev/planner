@@ -16,7 +16,7 @@ export default {
       or: '或',
       pageNotFound_title: '找不到頁面',
       password: '密碼',
-      poweredByPlanka: '技術支援由<1>PLANKA</1>提供',
+      poweredByPlanner: '技術支援由<1>PLANNER</1>提供',
       serverConnectionFailed: '伺服器連接失敗',
       totpSessionExpired: 'TOTP 工作階段已過期，請重新登入。',
       trustThisBrowser: '信任此瀏覽器 30 天',

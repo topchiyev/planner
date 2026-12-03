@@ -3,10 +3,10 @@
 kind: PersistentVolumeClaim
 apiVersion: v1
 metadata:
-  name: {{ include "planka.fullname" . }}
+  name: {{ include "planner.fullname" . }}
   labels:
-    app.kubernetes.io/name: {{ include "planka.name" . }}
-    helm.sh/chart: {{ include "planka.chart" . }}
+    app.kubernetes.io/name: {{ include "planner.name" . }}
+    helm.sh/chart: {{ include "planner.chart" . }}
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}
 spec:

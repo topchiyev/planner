@@ -1,5 +1,5 @@
 {
-  "name": "planka-server",
+  "name": "planner-server",
   "private": true,
   "main": "app.js",
   "scripts": {

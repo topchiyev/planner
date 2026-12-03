@@ -63,7 +63,7 @@ const input = async (fieldName, options = {}) => {
     try {
       await knex.migrate.latest();
     } catch (error) {
-      // A PLANKA v1 database still lists v1's migrations, none of which this
+      // A legacy database can still list migrations, none of which this
       // release carries any more, and knex describes that as a corrupt
       // directory — which sends people to look at the filesystem instead of at
       // the upgrade they have not run yet.
@@ -72,10 +72,9 @@ const input = async (fieldName, options = {}) => {
       }
 
       console.error(RULE);
-      console.error('This database was not created by this version of PLANKA.');
+      console.error('This database was not created by this version of PLANNER.');
       console.error('');
-      console.error('  It still lists migrations this release no longer carries, which is what a');
-      console.error('  PLANKA v1 database looks like to PLANKA v2. Nothing has been changed.');
+      console.error('  It lists migrations that this release does not carry. Nothing has been changed.');
       console.error('');
       console.error('  Upgrade it first, then run this script again:');
       console.error('');
@@ -111,8 +110,8 @@ const input = async (fieldName, options = {}) => {
 
         if (existingUser) {
           // Refusing outright was the previous answer, and it shut the only
-          // door back into an instance whose admin password was lost — PLANKA
-          // has no self-service reset in either edition. Letting it through
+          // door back into an instance whose admin password was lost — Planner
+          // has no self-service reset. Letting it through
           // unremarked is how somebody ends up with a duplicate they never
           // meant to make. So state which account it is and ask: the accident
           // is one keystroke from being caught, and the recovery one keystroke

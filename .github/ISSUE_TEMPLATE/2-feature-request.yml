@@ -1,5 +1,5 @@
 name: "✨ Feature Request"
-description: Suggest a feature or enhancement to improve PLANKA.
+description: Suggest a feature or enhancement to improve PLANNER.
 labels: ["Type: Idea"]
 body:
   - type: dropdown

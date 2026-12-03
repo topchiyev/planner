@@ -21,7 +21,7 @@ export default {
   translation: {
     common: {
       aboutApp_title: 'О апликацији',
-      aboutPlanka_title: 'O PLANKA',
+      aboutPlanner_title: 'O PLANNER',
       accessToken: 'Токен за приступ',
       account: 'Налог',
       actions: 'Радње',
@@ -155,19 +155,15 @@ export default {
       customFieldGroups_title: 'Групе прилагођених поља',
       customField_title: 'Прилагођено поље',
       customFields_title: 'Прилагођена поља',
-      discoverPlankaPro: '✨ Више функција за ваше табле: Откријте PLANKA Pro',
-      discoverPlankaPro_title: 'Откријте PLANKA Pro',
-      upgradeTeamToPro_title: 'Надоградите тим на Pro',
       proFeatureCalendar: '✨ Приказ календара за ваше табле',
       proFeatureRecurringCards: '✨ Понављајуће картице и аутоматизација',
       proFeatureGuestRoles: '✨ Гостујуће улоге и спољна сарадња',
       proFeatureDashboard: '✨ Једна контролна табла за све пројекте',
       proFeatureExport: '✨ Картице као PDF за ваше извештаје',
-      proFeatureMobile: '✨ PLANKA на телефону и таблету',
+      proFeatureMobile: '✨ PLANNER на телефону и таблету',
       proFeatureSso: '✨ Пријава преко директоријума ваше компаније (SSO)',
       proFeatureThemes: '✨ Пет тема и ваша боја акцента',
       proFeatureTimeline: '✨ Временска линија: цела година на једној оси',
-      proTrialSelfHosted: '✨ Испробајте PLANKA Pro 30 дана на сопственом серверу',
       dismissProBannerFor30Days: 'Затвори на 30 дана',
       customerPanel_title: 'Панел купца',
       dangerZone_title: 'Опасна зона',
@@ -352,8 +348,8 @@ export default {
       others: 'Остали',
       passwordIsSet: 'Лозинка је подешена',
       phone: 'Телефон',
-      plankaUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANKA користи <1><0>Apprise</0></1> за слање обавештења на преко 100 популарних сервиса.',
+      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
+        'PLANNER користи <1><0>Apprise</0></1> за слање обавештења на преко 100 популарних сервиса.',
       port: 'Порт',
       preferences: 'Својства',
       pressPasteShortcutToAddAttachmentFromClipboard:

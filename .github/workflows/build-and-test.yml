@@ -13,9 +13,9 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      POSTGRES_USERNAME: planka
-      POSTGRES_PASSWORD: planka
-      POSTGRES_DATABASE: planka
+      POSTGRES_USERNAME: planner
+      POSTGRES_PASSWORD: planner
+      POSTGRES_DATABASE: planner
 
     steps:
       - name: Checkout repository

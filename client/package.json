@@ -1,5 +1,5 @@
 {
-  "name": "planka-client",
+  "name": "planner-client",
   "private": true,
   "type": "module",
   "scripts": {

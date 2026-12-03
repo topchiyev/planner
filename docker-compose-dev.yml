@@ -1,9 +1,11 @@
+name: planner-dev
+
 services:
-  planka-server:
+  planner-server:
     build:
       context: .
       dockerfile: Dockerfile.dev
-    image: planka-dev
+    image: planner-dev
     pull_policy: never
     command: ["bash", "-c", "npm install && npm run db:init && npm start"]
     restart: on-failure
@@ -13,7 +15,7 @@ services:
       - 1337:1337
     environment:
       - BASE_URL=http://localhost:1337
-      - DATABASE_URL=postgresql://postgres@postgres/planka
+      - DATABASE_URL=postgresql://postgres@postgres/planner
       - SECRET_KEY=notsecretkey
 
       # - LOG_LEVEL=warn
@@ -80,8 +82,8 @@ services:
       postgres:
         condition: service_healthy
 
-  planka-client:
-    image: planka-dev
+  planner-client:
+    image: planner-dev
     pull_policy: never
     command: ["bash", "-c", "npm install && npx vite --host"]
     restart: on-failure
@@ -91,7 +93,7 @@ services:
     ports:
       - 3000:3000
     environment:
-      - PROXY_TARGET=http://planka-server:1337
+      - PROXY_TARGET=http://planner-server:1337
 
   postgres:
     image: postgres:16-alpine
@@ -99,13 +101,13 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
     environment:
-      - POSTGRES_DB=planka
+      - POSTGRES_DB=planner
       - POSTGRES_HOST_AUTH_METHOD=trust
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-planka} && psql -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-planka} -c 'SELECT 1'",
+          "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-planner} && psql -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-planner} -c 'SELECT 1'",
         ]
       interval: 3s
       timeout: 5s

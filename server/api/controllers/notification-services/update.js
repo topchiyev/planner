@@ -31,7 +31,7 @@
  *                 type: string
  *                 maxLength: 512
  *                 description: URL endpoint for notifications
- *                 example: https://service.example.com/planka
+ *                 example: https://service.example.com/planner
  *               format:
  *                 type: string
  *                 enum: [text, markdown, html]

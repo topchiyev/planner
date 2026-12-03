@@ -21,7 +21,7 @@ export default {
   translation: {
     common: {
       aboutApp_title: "Informazioni sull'app",
-      aboutPlanka_title: 'Informazioni su PLANKA',
+      aboutPlanner_title: 'Informazioni su PLANNER',
       accessToken: 'Token di accesso',
       account: 'Account',
       actions: 'Azioni',
@@ -158,19 +158,15 @@ export default {
       customFieldGroups_title: 'Gruppi di campi personalizzati',
       customField_title: 'Campo personalizzato',
       customFields_title: 'Campi personalizzati',
-      discoverPlankaPro: '✨ Più funzionalità per le tue bacheche: Scopri PLANKA Pro',
-      discoverPlankaPro_title: 'Scopri PLANKA Pro',
-      upgradeTeamToPro_title: 'Aggiorna il team a Pro',
       proFeatureCalendar: '✨ Vista calendario per le tue bacheche',
       proFeatureRecurringCards: '✨ Schede ricorrenti e automazione',
       proFeatureGuestRoles: '✨ Ruoli ospite e collaborazione esterna',
       proFeatureDashboard: "✨ Un'unica dashboard per tutti i progetti",
       proFeatureExport: '✨ Schede in PDF per i tuoi report',
-      proFeatureMobile: '✨ PLANKA su smartphone e tablet',
+      proFeatureMobile: '✨ PLANNER su smartphone e tablet',
       proFeatureSso: '✨ Accedi con la directory aziendale (SSO)',
       proFeatureThemes: '✨ Cinque temi e il tuo colore di accento',
       proFeatureTimeline: '✨ Timeline: un anno intero su un solo asse',
-      proTrialSelfHosted: '✨ Prova PLANKA Pro per 30 giorni sul tuo server',
       dismissProBannerFor30Days: 'Chiudi per 30 giorni',
       customerPanel_title: 'Pannello cliente',
       dangerZone_title: 'Zona pericolosa',
@@ -354,8 +350,8 @@ export default {
       others: 'Altri',
       passwordIsSet: 'Password impostata',
       phone: 'Telefono',
-      plankaUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANKA utilizza <1><0>Apprise</0></1> per inviare notifiche a oltre 100 servizi popolari.',
+      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
+        'PLANNER utilizza <1><0>Apprise</0></1> per inviare notifiche a oltre 100 servizi popolari.',
       port: 'Porta',
       preferences: 'Preferenze',
       pressPasteShortcutToAddAttachmentFromClipboard:

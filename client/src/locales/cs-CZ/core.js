@@ -21,7 +21,7 @@ export default {
   translation: {
     common: {
       aboutApp_title: 'O aplikaci',
-      aboutPlanka_title: 'O PLANKA',
+      aboutPlanner_title: 'O PLANNER',
       accessToken: 'Přístupový token',
       account: 'Účet',
       actions: 'Akce',
@@ -153,19 +153,15 @@ export default {
       customFieldGroups_title: 'Skupina vlastních polí',
       customField_title: 'Vlastní pole',
       customFields_title: 'Vlastní pole',
-      discoverPlankaPro: '✨ Více funkcí pro vaše tabule: Objevte PLANKA Pro',
-      discoverPlankaPro_title: 'Objevte PLANKA Pro',
-      upgradeTeamToPro_title: 'Upgradovat tým na Pro',
       proFeatureCalendar: '✨ Zobrazení kalendáře pro vaše tabule',
       proFeatureRecurringCards: '✨ Opakující se karty a automatizace',
       proFeatureGuestRoles: '✨ Role hosta a externí spolupráce',
       proFeatureDashboard: '✨ Jeden dashboard napříč všemi projekty',
       proFeatureExport: '✨ Karty jako PDF pro vaše reporty',
-      proFeatureMobile: '✨ PLANKA na mobilech a tabletech',
+      proFeatureMobile: '✨ PLANNER na mobilech a tabletech',
       proFeatureSso: '✨ Přihlášení přes firemní adresář (SSO)',
       proFeatureThemes: '✨ Pět motivů a vlastní barva zvýraznění',
       proFeatureTimeline: '✨ Timeline: celý rok na jedné ose',
-      proTrialSelfHosted: '✨ Vyzkoušejte PLANKA Pro na 30 dní na vlastním serveru',
       dismissProBannerFor30Days: 'Zavřít na 30 dní',
       customerPanel_title: 'Panel zákazníka',
       dangerZone_title: 'Nebezpečná zóna',
@@ -351,8 +347,8 @@ export default {
       others: 'Jiné',
       passwordIsSet: 'Heslo je nastaveno',
       phone: 'Telefon',
-      plankaUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANKA používá <1><0>Apprise</0></1> k zasílání oznámení do více než 100 oblíbených služeb.',
+      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
+        'PLANNER používá <1><0>Apprise</0></1> k zasílání oznámení do více než 100 oblíbených služeb.',
       port: 'Port',
       preferences: 'Volby',
       pressPasteShortcutToAddAttachmentFromClipboard:

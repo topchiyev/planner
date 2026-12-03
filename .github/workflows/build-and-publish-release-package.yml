@@ -36,7 +36,7 @@ jobs:
 
       - name: Include licenses into dist
         run: |
-          mv LICENSE.md server/dist
+          mv LICENSE.md NOTICE.md server/dist/
           mv "LICENSES/PLANKA Community License DE.md" server/dist/LICENSE_DE.md
 
       - name: Include built client into dist
@@ -47,12 +47,12 @@ jobs:
 
       - name: Create release package
         run: |
-          mv dist planka
-          zip -r planka-prebuild.zip planka
+          mv dist planner
+          zip -r planner-prebuild.zip planner
         working-directory: ./server
 
       - name: Publish release package
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload ${{ github.event.release.tag_name }} planka-prebuild.zip
+        run: gh release upload ${{ github.event.release.tag_name }} planner-prebuild.zip
         working-directory: ./server

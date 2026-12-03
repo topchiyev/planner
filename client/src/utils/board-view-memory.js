@@ -20,7 +20,7 @@
 
 import { BoardViews } from '../constants/Enums';
 
-const KEY = 'planka:boardView';
+const KEY = 'planner:boardView';
 
 const VIEWS = new Set(Object.values(BoardViews));
 

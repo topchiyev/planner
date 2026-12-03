@@ -76,8 +76,8 @@ const NotificationServices = React.memo(({ ids, onCreate }) => {
   return (
     <>
       <Message>
-        <Trans i18nKey="common.plankaUsesAppriseToSendNotificationsToOver100PopularServices">
-          {'PLANKA uses '}
+        <Trans i18nKey="common.plannerUsesAppriseToSendNotificationsToOver100PopularServices">
+          {'PLANNER uses '}
           <a href="https://appriseit.com/services/" target="_blank" rel="noreferrer">
             <b>Apprise</b>
           </a>

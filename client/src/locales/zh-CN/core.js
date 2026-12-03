@@ -21,7 +21,7 @@ export default {
   translation: {
     common: {
       aboutApp_title: '关于应用',
-      aboutPlanka_title: '关于 PLANKA',
+      aboutPlanner_title: '关于 PLANNER',
       accessToken: '访问令牌',
       account: '账号',
       actions: '操作',
@@ -138,19 +138,15 @@ export default {
       customFieldGroups_title: '自定义字段组',
       customField_title: '自定义字段',
       customFields_title: '自定义字段',
-      discoverPlankaPro: '✨ 为您的面板提供更多功能：探索 PLANKA Pro',
-      discoverPlankaPro_title: '探索 PLANKA Pro',
-      upgradeTeamToPro_title: '将团队升级到 Pro',
       proFeatureCalendar: '✨ 面板的日历视图',
       proFeatureRecurringCards: '✨ 重复卡片与自动化',
       proFeatureGuestRoles: '✨ 访客角色与外部协作',
       proFeatureDashboard: '✨ 跨所有项目的统一仪表板',
       proFeatureExport: '✨ 将卡片导出为 PDF 用于汇报',
-      proFeatureMobile: '✨ 在手机和平板上使用 PLANKA',
+      proFeatureMobile: '✨ 在手机和平板上使用 PLANNER',
       proFeatureSso: '✨ 使用企业目录登录 (SSO)',
       proFeatureThemes: '✨ 五种主题与自定义强调色',
       proFeatureTimeline: '✨ 时间轴：一条轴线纵览全年',
-      proTrialSelfHosted: '✨ 在您自己的服务器上试用 PLANKA Pro 30 天',
       dismissProBannerFor30Days: '关闭 30 天',
       customerPanel_title: '客户面板',
       dangerZone_title: '危险区域',
@@ -324,8 +320,8 @@ export default {
       others: '其他',
       passwordIsSet: '密码已设置',
       phone: '电话',
-      plankaUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANKA使用<1><0>Apprise</0></1>向100多个流行服务发送通知。',
+      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
+        'PLANNER使用<1><0>Apprise</0></1>向100多个流行服务发送通知。',
       port: '端口',
       preferences: '偏好',
       pressPasteShortcutToAddAttachmentFromClipboard:

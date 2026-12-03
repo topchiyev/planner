@@ -21,7 +21,7 @@ export default {
   translation: {
     common: {
       aboutApp_title: 'Uygulama hakkında',
-      aboutPlanka_title: 'PLANKA Hakkında',
+      aboutPlanner_title: 'PLANNER Hakkında',
       accessToken: 'Erişim jetonu',
       account: 'Hesap',
       actions: 'Eylemler',
@@ -160,19 +160,15 @@ export default {
       customFieldGroups_title: 'Özel alan grupları',
       customField_title: 'Özel alan',
       customFields_title: 'Özel alanlar',
-      discoverPlankaPro: "✨ Panolarınız için daha fazla özellik: PLANKA Pro'yu keşfedin",
-      discoverPlankaPro_title: "PLANKA Pro'yu keşfedin",
-      upgradeTeamToPro_title: "Ekibi Pro'ya yükseltin",
       proFeatureCalendar: '✨ Panolarınız için takvim görünümü',
       proFeatureRecurringCards: '✨ Yinelenen kartlar ve otomasyon',
       proFeatureGuestRoles: '✨ Misafir rolleri ve harici iş birliği',
       proFeatureDashboard: '✨ Tüm projeleriniz için tek bir gösterge paneli',
       proFeatureExport: '✨ Raporlarınız için kartları PDF olarak dışa aktarın',
-      proFeatureMobile: '✨ Telefon ve tabletlerde PLANKA',
+      proFeatureMobile: '✨ Telefon ve tabletlerde PLANNER',
       proFeatureSso: '✨ Şirket dizininizle oturum açın (SSO)',
       proFeatureThemes: '✨ Beş tema ve kendi vurgu renginiz',
       proFeatureTimeline: '✨ Zaman çizelgesi: bir yılın tamamı tek bir eksende',
-      proTrialSelfHosted: "✨ PLANKA Pro'yu kendi sunucunuzda 30 gün deneyin",
       dismissProBannerFor30Days: '30 gün için kapat',
       customerPanel_title: 'Müşteri paneli',
       dangerZone_title: 'Tehlikeli bölge',
@@ -353,8 +349,8 @@ export default {
       others: 'Diğerleri',
       passwordIsSet: 'Şifre ayarlandı',
       phone: 'Telefon',
-      plankaUsesAppriseToSendNotificationsToOver100PopularServices:
-        "PLANKA, 100'den fazla popüler servise bildirim göndermek için <1><0>Apprise</0></1> kullanır.",
+      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
+        "PLANNER, 100'den fazla popüler servise bildirim göndermek için <1><0>Apprise</0></1> kullanır.",
       port: 'Port',
       preferences: 'Tercihler',
       pressPasteShortcutToAddAttachmentFromClipboard:

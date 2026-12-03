@@ -17,7 +17,7 @@ export default {
       or: 'Või',
       pageNotFound_title: 'Lehte ei leitud',
       password: 'Parool',
-      poweredByPlanka: 'Töötab <1>PLANKA</1> platvormil',
+      poweredByPlanner: 'Töötab <1>PLANNER</1> platvormil',
       serverConnectionFailed: 'Serveriühendus ebaõnnestus',
       totpSessionExpired: 'TOTP-seanss on aegunud. Palun logi uuesti sisse.',
       trustThisBrowser: 'Usalda seda brauserit 30 päeva',

@@ -21,7 +21,7 @@ export default {
   translation: {
     common: {
       aboutApp_title: 'O aplikaciji',
-      aboutPlanka_title: 'O PLANKA',
+      aboutPlanner_title: 'O PLANNER',
       accessToken: 'Token za pristup',
       account: 'Nalog',
       actions: 'Radnje',
@@ -156,19 +156,15 @@ export default {
       customFieldGroups_title: 'Grupe prilagođenih polja',
       customField_title: 'Prilagođeno polje',
       customFields_title: 'Prilagođena polja',
-      discoverPlankaPro: '✨ Više funkcija za vaše table: Otkrijte PLANKA Pro',
-      discoverPlankaPro_title: 'Otkrijte PLANKA Pro',
-      upgradeTeamToPro_title: 'Nadogradite tim na Pro',
       proFeatureCalendar: '✨ Prikaz kalendara za vaše table',
       proFeatureRecurringCards: '✨ Ponavljajuće kartice i automatizacija',
       proFeatureGuestRoles: '✨ Gostujuće uloge i spoljna saradnja',
       proFeatureDashboard: '✨ Jedna kontrolna tabla za sve projekte',
       proFeatureExport: '✨ Kartice u PDF-u za vaše izveštaje',
-      proFeatureMobile: '✨ PLANKA na telefonima i tabletima',
+      proFeatureMobile: '✨ PLANNER na telefonima i tabletima',
       proFeatureSso: '✨ Prijava preko direktorijuma vaše kompanije (SSO)',
       proFeatureThemes: '✨ Pet tema i vaša akcentna boja',
       proFeatureTimeline: '✨ Vremenska linija: cela godina na jednoj osi',
-      proTrialSelfHosted: '✨ Isprobajte PLANKA Pro 30 dana na sopstvenom serveru',
       dismissProBannerFor30Days: 'Zatvori na 30 dana',
       customerPanel_title: 'Panel kupca',
       dangerZone_title: 'Opasna zona',
@@ -322,8 +318,8 @@ export default {
       others: 'Ostali',
       passwordIsSet: 'Lozinka je podešena',
       phone: 'Telefon',
-      plankaUsesAppriseToSendNotificationsToOver100PopularServices:
-        'PLANKA koristi <1><0>Apprise</0></1> za slanje obaveštenja na preko 100 popularnih servisa.',
+      plannerUsesAppriseToSendNotificationsToOver100PopularServices:
+        'PLANNER koristi <1><0>Apprise</0></1> za slanje obaveštenja na preko 100 popularnih servisa.',
       port: 'Port',
       preferences: 'Svojstva',
       pressPasteShortcutToAddAttachmentFromClipboard:

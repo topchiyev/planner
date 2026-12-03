@@ -17,7 +17,7 @@ export default {
       or: 'O',
       pageNotFound_title: 'Página no encontrada',
       password: 'Contraseña',
-      poweredByPlanka: 'Desarrollado con <1>PLANKA</1>',
+      poweredByPlanner: 'Desarrollado con <1>PLANNER</1>',
       serverConnectionFailed: 'Error de conexión con el servidor',
       totpSessionExpired: 'La sesión TOTP ha caducado. Vuelve a iniciar sesión.',
       trustThisBrowser: 'Confiar en este navegador durante 30 días',

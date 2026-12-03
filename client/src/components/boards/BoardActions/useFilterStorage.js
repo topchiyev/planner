@@ -19,14 +19,11 @@
 // over the existing entry actions) and neither one is ever overwritten
 // by what the other stashed away.
 //
-// The keys and the `{ userIds, labelIds, search }` core of the payload
-// are deliberately identical to PLANKA Pro's, so a user's saved filters
-// survive an upgrade: same origin, same database, same user ids.
-// Community's own filter dimensions are stored alongside as extra
-// fields, which Pro simply reads as absent.
+// Saved filters belong to this app's browser storage and are scoped by
+// user and board, so unrelated accounts and projects never share recipes.
 
-const LAST_KEY_PREFIX = 'planka:filter:last';
-const SAVED_KEY_PREFIX = 'planka:filter:saved';
+const LAST_KEY_PREFIX = 'planner:filter:last';
+const SAVED_KEY_PREFIX = 'planner:filter:saved';
 
 const buildKey = (prefix, userId, boardId) => {
   if (!userId || !boardId) {

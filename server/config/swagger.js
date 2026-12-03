@@ -5,12 +5,12 @@ module.exports = {
     openapi: '3.0.0',
     info: {
       version,
-      title: 'PLANKA API',
+      title: 'PLANNER API',
       description:
-        'API documentation for PLANKA - Real-Time Collaborative Kanban Board Application',
+        'API documentation for PLANNER - Real-Time Collaborative Kanban Board Application',
       license: {
         name: 'Fair Use License',
-        url: 'https://github.com/plankanban/planka/blob/master/LICENSE.md',
+        url: 'https://github.com/topchiyev/planner/blob/main/LICENSE.md',
       },
     },
     servers: [

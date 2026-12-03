@@ -27,7 +27,7 @@ const AboutModal = React.memo(() => {
 
   const panes = [
     {
-      menuItem: t('common.aboutPlanka', {
+      menuItem: t('common.aboutPlanner', {
         context: 'title',
       }),
       render: () => <AboutPane />,

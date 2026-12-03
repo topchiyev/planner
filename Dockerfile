@@ -33,7 +33,7 @@ RUN apk -U upgrade \
 USER node
 WORKDIR /app
 
-COPY --chown=node:node LICENSE.md .
+COPY --chown=node:node LICENSE.md NOTICE.md ./
 COPY --chown=node:node ["LICENSES/PLANKA Community License DE.md", "LICENSE_DE.md"]
 
 COPY --from=server --chown=node:node /app/node_modules node_modules

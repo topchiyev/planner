@@ -1,40 +1,39 @@
 apiVersion: v2
-name: planka
-description: A Helm chart to deploy PLANKA and it's dependencies.
+name: planner
+description: Deploy Planner and its dependencies on Kubernetes.
 
 # Where the chart, the project and its documentation live. Artifact Hub reads
 # these to build the listing, so they are not decoration.
-home: https://planka.app
-icon: https://raw.githubusercontent.com/plankanban/planka/master/assets/logo.png
+home: https://github.com/topchiyev/planner
+icon: https://raw.githubusercontent.com/topchiyev/planner/main/assets/logo.png
 sources:
-  - https://github.com/plankanban/planka
-  - https://github.com/plankanban/planka/tree/master/charts/planka
+  - https://github.com/topchiyev/planner
+  - https://github.com/topchiyev/planner/tree/main/charts/planner
 
 keywords:
-  - planka
+  - planner
   - kanban
   - project-management
   - trello
   - collaboration
 
 maintainers:
-  - name: PLANKA
-    email: security@planka.group
-    url: https://github.com/plankanban/planka
+  - name: topchiyev
+    url: https://github.com/topchiyev
 
 annotations:
   artifacthub.io/links: |
     - name: Chart documentation
-      url: https://docs.planka.cloud/docs/installation/kubernetes/helm-chart/
+      url: https://github.com/topchiyev/planner/tree/main/charts/planner#usage
     - name: Chart source
-      url: https://github.com/plankanban/planka/tree/master/charts/planka
+      url: https://github.com/topchiyev/planner/tree/main/charts/planner
     - name: Issue tracker
-      url: https://github.com/plankanban/planka/issues
+      url: https://github.com/topchiyev/planner/issues
     - name: License
-      url: https://github.com/plankanban/planka/blob/master/LICENSE.md
+      url: https://github.com/topchiyev/planner/blob/main/LICENSE.md
   artifacthub.io/images: |
-    - name: planka
-      image: ghcr.io/plankanban/planka
+    - name: planner
+      image: ghcr.io/topchiyev/planner
 
 # A chart can be either an 'application' or a 'library' chart.
 #

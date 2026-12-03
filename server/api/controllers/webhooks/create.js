@@ -47,7 +47,7 @@
  *                 format: url
  *                 maxLength: 2048
  *                 description: URL endpoint for the webhook
- *                 example: https://service.example.com/planka
+ *                 example: https://service.example.com/planner
  *               accessToken:
  *                 type: string
  *                 maxLength: 512
