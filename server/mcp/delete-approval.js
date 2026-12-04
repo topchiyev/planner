@@ -20,8 +20,7 @@ const createDeleteApproval = ({ store, getGrant, baseUrl }) => {
 
   const currentPath = async (approval) => {
     const grant = await getGrant(approval.grantId, approval.clientId);
-    if (!grant || grant.userId !== approval.userId || !grant.scopes.includes(WRITE_SCOPE))
-      return null;
+    if (!grant || grant.userId !== approval.userId) return null;
     try {
       const path = await cardInTrash(grant.user, approval.cardId);
       if (path.list.id !== approval.listId || placementTime(path.card) !== approval.placementTime) {

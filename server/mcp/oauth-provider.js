@@ -26,6 +26,9 @@ const isToken = (token) => typeof token === 'string' && tokenPattern.test(token)
 
 const createOAuthProvider = ({ db, resource, paths, baseUrl, secret, findUser }) => {
   const store = createOAuthStore(db);
+  // Some hosted clients send the origin for an MCP server mounted at /mcp.
+  // Treat it only as a request alias: codes and tokens still use the MCP resource.
+  const rootResource = resource.pathname === '/mcp' ? `${resource.origin}/` : null;
   const key = Buffer.from(hash(`planner-mcp-client:${secret}`), 'hex');
 
   const validateRedirect = (value) => {
@@ -91,7 +94,7 @@ const createOAuthProvider = ({ db, resource, paths, baseUrl, secret, findUser })
   };
 
   const checkResource = (value) => {
-    if (value && value.href !== resource.href) {
+    if (value && value.href !== resource.href && value.href !== rootResource) {
       throw new InvalidTargetError('This grant is only for the Planner MCP endpoint.');
     }
   };

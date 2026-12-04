@@ -4,7 +4,7 @@ Enable `MCP_ENABLED=true` on a test instance and restart Planner. See [server se
 
 ## Local clients
 
-A local HTTP client that supports MCP OAuth can connect directly to `http://127.0.0.1:1337/mcp` (use your configured `BASE_URL`). Use HTTPS when Planner is not on loopback. Let the client start OAuth and sign into Planner in a browser. Request `workspace:read` for browsing, or `workspace:read cards:write` for card changes.
+A local HTTP client that supports MCP OAuth can connect directly to `http://127.0.0.1:1337/mcp` (use your configured `BASE_URL`). Use HTTPS when Planner is not on loopback. Let the client start OAuth and sign into Planner in a browser. All authenticated connections can use read and card-write tools, subject to the user's Planner permissions. OAuth scope requests from existing clients remain compatible; `cards:write` is no longer required for tool access.
 
 For stdio-only clients on Linux or macOS, authorize once on the same machine as the client:
 
@@ -12,8 +12,6 @@ For stdio-only clients on Linux or macOS, authorize once on the same machine as 
 export PLANNER_MCP_URL=http://127.0.0.1:1337/mcp
 export PLANNER_MCP_CREDENTIALS="$HOME/.config/planner/mcp.json"
 node /absolute/path/to/planner/server/mcp/stdio.js authorize
-# To explicitly request card-write access instead:
-# node /absolute/path/to/planner/server/mcp/stdio.js authorize --write
 ```
 
 Open the URL printed on stderr, sign in, and approve in Planner. The launcher only binds the loopback callback while authorizing. Then configure your client's equivalent of the following:
@@ -39,9 +37,9 @@ Use Node.js 24+ and a checkout built with `./build.sh`. The bridge only writes M
 
 The local verification suite uses the MCP SDK 1.32.2 on Node.js 24 and a disposable MongoDB replica set. It covers discovery, OAuth, reads, and card creation/move over HTTP and stdio, including stdio token refresh. It does not establish hosted compatibility.
 
-Use a provider-reachable HTTPS test instance with fixture data. Planner accepts HTTPS OAuth callback URIs through dynamic client registration; preserve the published Host and scheme through the reverse proxy. Use the provider's [ChatGPT connection guide](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/) or [Claude custom connector guide](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp) to register the `BASE_URL/mcp` URL and complete Planner consent. The plan, product mode, and organization policy must allow custom connectors and, for write testing, write tools. Availability and OAuth registration behavior on those surfaces have not been verified.
+Use a provider-reachable HTTPS test instance with fixture data. Planner accepts HTTPS OAuth callback URIs through dynamic client registration; preserve the published Host and scheme through the reverse proxy. Use the provider's [ChatGPT connection guide](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/) or [Claude custom connector guide](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp) to register the `BASE_URL/mcp` URL and complete Planner consent. The plan, product mode, and organization policy must allow custom connectors and, for write testing, write tools. A root-mounted Planner deployment also serves protected-resource metadata at `/.well-known/oauth-protected-resource` and accepts its exact site origin as an OAuth resource alias for compatibility with hosted clients. Grants and tokens remain scoped to `BASE_URL/mcp`.
 
-For each client, record the surface, plan/policy prerequisites, and results: connect read-only; verify tool discovery and run `search` and `fetch`; reconnect with write consent, create/edit/move one fixture card, then remove the board membership and confirm reads and writes fail. Check that permanent deletion requires Planner approval and cannot be replayed. Do not record credentials, approval URLs, or private card data in verification reports.
+For each client, record the surface, plan/policy prerequisites, and results: connect and approve access; verify read and write tool discovery; run `search` and `fetch`; create/edit/move one fixture card, then remove the board membership and confirm reads and writes fail. Check that permanent deletion requires Planner approval and cannot be replayed. Do not record credentials, approval URLs, or private card data in verification reports.
 
 ## Read tools
 
@@ -69,7 +67,7 @@ Member records include workspace membership IDs and display names, not private a
 
 ## Card write tools
 
-A card-write grant does not override Planner's normal role, comment, or placement rules. Mutations return the affected record ID. Use the read tools to verify state.
+All authenticated connections show card-write tools. Planner checks permissions on the specific board, card, and action, including role, comment, and placement rules. Mutations return the affected record ID. Use the read tools to verify state.
 
 | Tool | Important inputs |
 | --- | --- |

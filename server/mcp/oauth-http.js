@@ -17,7 +17,6 @@ const {
   isToken,
   SCOPES,
   READ_SCOPE,
-  WRITE_SCOPE,
 } = require('./oauth-provider');
 const { createDeleteApproval } = require('./delete-approval');
 
@@ -43,7 +42,11 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     renderPage(res, `${baseUrl}/account-page.css`, title, body, mode);
   const prefix = '/mcp/oauth';
   const paths = { consent: `${basePath}${prefix}/consent` };
-  const resourceMetadata = `/.well-known/oauth-protected-resource${resource.pathname}`;
+  const rootResourceMetadata = '/.well-known/oauth-protected-resource';
+  const resourceMetadata = `${rootResourceMetadata}${resource.pathname}`;
+  const resourceMetadataPaths = basePath
+    ? [resourceMetadata]
+    : [resourceMetadata, rootResourceMetadata];
   const issuerMetadata = `/.well-known/oauth-authorization-server${basePath}`;
 
   const { provider, completeConsent, verify, store, getGrant } = createOAuthProvider({
@@ -61,7 +64,7 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.get(resourceMetadata, (_req, res) =>
+  app.get(resourceMetadataPaths, (_req, res) =>
     res.json({
       resource: resource.href,
       authorization_servers: [baseUrl],
@@ -117,13 +120,10 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     if (!client) return res.sendStatus(404);
     const label = escapeHtml(client.client_name || new URL(interaction.redirectUri).host);
     const destination = escapeHtml(new URL(interaction.redirectUri).origin);
-    const write = interaction.scopes.includes(WRITE_SCOPE)
-      ? '<li>Create and modify permitted cards.</li>'
-      : '';
     return page(
       res,
       'Connect Planner to an MCP client',
-      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data you can see and send results to the client.</li>${write}</ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
+      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data you can see and send results to the client.</li><li>Create and modify cards where your Planner permissions allow it.</li></ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
       user.themeMode,
     );
   });
@@ -224,17 +224,14 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     const pathname = req.path;
     const path =
       basePath && pathname.startsWith(`${basePath}/`) ? pathname.slice(basePath.length) : pathname;
-    if (
-      pathname !== issuerMetadata &&
-      pathname !== resourceMetadata &&
-      !path.startsWith(`${prefix}/`)
-    ) {
+    const isMetadata = pathname === issuerMetadata || resourceMetadataPaths.includes(pathname);
+    if (!isMetadata && !path.startsWith(`${prefix}/`)) {
       return next();
     }
     if (req.headers.host !== issuer.host || (issuer.protocol === 'https:' && !req.secure)) {
       return res.status(403).end();
     }
-    if (path !== pathname && pathname !== issuerMetadata && pathname !== resourceMetadata) {
+    if (path !== pathname && !isMetadata) {
       req.url = req.url.slice(basePath.length);
     }
     return app(req, res);

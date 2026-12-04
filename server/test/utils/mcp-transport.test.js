@@ -11,7 +11,7 @@ const {
 /* eslint-enable import/no-unresolved, import/extensions */
 
 const { createMcpHandler } = require('../../mcp/transport');
-const { registerScopedTools } = require('../../mcp/tool-registry');
+const { registerPlannerTools } = require('../../mcp/tool-registry');
 
 describe('MCP Streamable HTTP', () => {
   let httpServer;
@@ -34,7 +34,7 @@ describe('MCP Streamable HTTP', () => {
       authorize: async (req) =>
         req.headers.authorization === 'Bearer test-grant' ? { scopes: ['workspace:read'] } : null,
       registerTools: (server, grant) =>
-        registerScopedTools(server, grant, [
+        registerPlannerTools(server, grant, [
           { name: 'test_read', scope: 'workspace:read', schema: {}, run: () => ({ ok: true }) },
           { name: 'test_write', scope: 'cards:write', schema: {}, run: () => ({ mutated: true }) },
         ]),
@@ -59,12 +59,10 @@ describe('MCP Streamable HTTP', () => {
       const { tools } = await client.listTools();
       assert.deepEqual(
         tools.map(({ name }) => name),
-        ['test_read'],
+        ['test_read', 'test_write'],
       );
-      const response = await client
-        .callTool({ name: 'test_write' })
-        .catch(() => ({ isError: true }));
-      assert.equal(response.isError, true);
+      const response = await client.callTool({ name: 'test_write' });
+      assert.deepEqual(response.structuredContent, { mutated: true });
     } finally {
       await client.close();
     }
@@ -117,7 +115,7 @@ describe('MCP Streamable HTTP', () => {
         return total <= 1;
       },
       registerTools: (server, grant) =>
-        registerScopedTools(
+        registerPlannerTools(
           server,
           grant,
           [

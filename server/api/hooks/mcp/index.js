@@ -1,6 +1,6 @@
 const { createMcpHandler } = require('../../../mcp/transport');
 const { createOAuth } = require('../../../mcp/oauth-http');
-const { registerScopedTools } = require('../../../mcp/tool-registry');
+const { registerPlannerTools } = require('../../../mcp/tool-registry');
 const { workspaceTools } = require('../../../mcp/workspace-tools');
 const { cardTools } = require('../../../mcp/card-tools');
 const { cardDetailTools } = require('../../../mcp/card-detail-tools');
@@ -47,7 +47,7 @@ module.exports = function defineMcpHook(sails) {
             max: sails.config.custom.mcpRequestsPerMinute,
           }).isExceeded,
         registerTools: (server, grant) =>
-          registerScopedTools(server, grant, [...tools, oauth.deleteTool], (event) => {
+          registerPlannerTools(server, grant, [...tools, oauth.deleteTool], (event) => {
             if (event.outcome === 'error') sails.log.warn('MCP tool failure', event);
             else sails.log.info('MCP tool call', event);
           }),

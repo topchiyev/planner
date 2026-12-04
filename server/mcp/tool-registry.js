@@ -5,13 +5,12 @@ const { ListToolsRequestSchema } = require('@modelcontextprotocol/sdk/types.js')
 const { WRITE_SCOPE } = require('./oauth-provider');
 const { isId } = require('../utils/validators');
 
-const registerScopedTools = (server, grant, tools, audit = () => {}) => {
-  const available = tools.filter(({ scope }) => grant.scopes.includes(scope));
-  if (available.length === 0) {
+const registerPlannerTools = (server, grant, tools, audit = () => {}) => {
+  if (tools.length === 0) {
     server.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [] }));
   }
 
-  available.forEach(({ name, description, scope, schema, run, destructive = false }) => {
+  tools.forEach(({ name, description, scope, schema, run, destructive = false }) => {
     server.registerTool(
       name,
       {
@@ -56,4 +55,4 @@ const registerScopedTools = (server, grant, tools, audit = () => {}) => {
   });
 };
 
-module.exports = { registerScopedTools };
+module.exports = { registerPlannerTools };

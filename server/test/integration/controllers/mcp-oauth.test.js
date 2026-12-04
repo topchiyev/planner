@@ -49,6 +49,10 @@ describe('Planner MCP OAuth', () => {
       .set('Authorization', `Bearer ${token}`)
       .set('Accept', 'application/json, text/event-stream')
       .send(body);
+  const toolNames = async (token) => {
+    const { body } = await rpc(token, { jsonrpc: '2.0', id: 2, method: 'tools/list' }).expect(200);
+    return body.result.tools.map(({ name }) => name);
+  };
 
   before(async () => {
     api = request(sails.hooks.http.app);
@@ -147,6 +151,7 @@ describe('Planner MCP OAuth', () => {
     ).expect(200);
     assert.equal(metadata.resource, resource);
     assert.deepEqual(metadata.authorization_servers, [origin]);
+    await call('get', '/.well-known/oauth-protected-resource').expect(200, metadata);
     const issuer = await call('get', '/.well-known/oauth-authorization-server').expect(200);
     assert.deepEqual(issuer.body.code_challenge_methods_supported, ['S256']);
     assert.equal(issuer.body.registration_endpoint, `${origin}/mcp/oauth/register`);
@@ -175,6 +180,14 @@ describe('Planner MCP OAuth', () => {
     await register('https://user@connector.example.test/oauth/callback').expect(400);
   });
 
+  it('accepts the site root as a resource alias but rejects other same-origin paths', async () => {
+    await begin('workspace:read', { resource: origin }).response.expect(303);
+    const result = await begin('workspace:read', {
+      resource: `${origin}/api`,
+    }).response.expect(302);
+    assert.equal(new URL(result.headers.location).searchParams.get('error'), 'invalid_target');
+  });
+
   it('rejects unregistered callbacks and unauthorized resource audiences', async () => {
     await begin('workspace:read', {
       redirect_uri: 'https://other.example.test/callback',
@@ -197,7 +210,7 @@ describe('Planner MCP OAuth', () => {
     await call('get', interaction.headers.location)
       .set('Cookie', [...cookies(interaction), ...browserCookies].join('; '))
       .expect('Referrer-Policy', 'same-origin')
-      .expect(200);
+      .expect(200, /Create and modify cards where your Planner permissions allow it/);
     await form(interaction, 'approve', browserCookies).set('Origin', 'null').expect(403);
     const decline = await form(interaction, 'decline', browserCookies).expect(303);
     assert.equal(new URL(decline.headers.location).searchParams.get('error'), 'access_denied');
@@ -335,8 +348,9 @@ describe('Planner MCP OAuth', () => {
     ]);
 
     const browserCookies = await signIn();
-    const { code, verifier } = await grant(browserCookies, 'workspace:read cards:write');
+    const { code, verifier } = await grant(browserCookies, 'workspace:read');
     const { body: tokens } = await exchange(code, verifier).expect(200);
+    assert.ok((await toolNames(tokens.access_token)).includes('create_card'));
     const callTool = async (name, args) =>
       (
         await rpc(tokens.access_token, {
@@ -535,7 +549,7 @@ describe('Planner MCP OAuth', () => {
     );
     const browserCookies = await signIn();
     const browser = (method, path) => call(method, path).set('Cookie', browserCookies.join('; '));
-    const { code, verifier } = await grant(browserCookies, 'workspace:read cards:write');
+    const { code, verifier } = await grant(browserCookies, 'workspace:read');
     const { body: tokens } = await exchange(code, verifier).expect(200);
     const requestDeletion = async (target) =>
       (
@@ -736,6 +750,8 @@ describe('Planner MCP OAuth', () => {
     await refresh({ scope: 'workspace:read cards:write' }).expect(400);
     const refreshed = await refresh({}).expect(200);
     await refresh({}).expect(400);
+    assert.ok((await toolNames(refreshed.body.access_token)).includes('create_card'));
+
     const { code: writeCode, verifier: writeVerifier } = await grant(
       browserCookies,
       'workspace:read cards:write',
