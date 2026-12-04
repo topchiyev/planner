@@ -34,14 +34,7 @@ const renderPage = (res, stylesheet, title, body, themeMode) =>
       `<!doctype html><html lang="en" data-theme="${['light', 'dark'].includes(themeMode) ? themeMode : 'system'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${escapeHtml(stylesheet)}"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
     );
 
-const createOAuth = ({
-  baseUrl: configuredUrl,
-  db,
-  findUser,
-  resolveSession,
-  secret,
-  allowedRedirectUris,
-}) => {
+const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, secret }) => {
   const baseUrl = configuredUrl.replace(/\/+$/, '');
   const issuer = new URL(baseUrl);
   const basePath = issuer.pathname.replace(/\/$/, '');
@@ -60,7 +53,6 @@ const createOAuth = ({
     db,
     findUser,
     secret,
-    allowedRedirectUris,
   });
   const deleteApproval = createDeleteApproval({ store, getGrant, baseUrl });
   const app = createMcpExpressApp({ allowedHosts: [issuer.hostname] });

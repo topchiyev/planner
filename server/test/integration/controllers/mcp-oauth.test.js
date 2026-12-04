@@ -152,6 +152,29 @@ describe('Planner MCP OAuth', () => {
     assert.equal(issuer.body.registration_endpoint, `${origin}/mcp/oauth/register`);
   });
 
+  it('registers HTTPS callbacks dynamically and requires an exact per-client match', async () => {
+    const callback = 'https://connector.example.test/oauth/callback';
+    const register = (uri) =>
+      call('post', '/mcp/oauth/register').send({
+        redirect_uris: [uri],
+        token_endpoint_auth_method: 'none',
+      });
+    const { body: remoteClient } = await register(callback).expect(201);
+    assert.deepEqual(remoteClient.redirect_uris, [callback]);
+
+    const authorize = (uri) =>
+      begin('workspace:read', {
+        client_id: remoteClient.client_id,
+        redirect_uri: uri,
+      }).response;
+    await authorize(callback).expect(303);
+    await authorize(`${callback}/other`).expect(400);
+
+    await register('http://connector.example.test/oauth/callback').expect(400);
+    await register('https://connector.example.test/oauth/callback#fragment').expect(400);
+    await register('https://user@connector.example.test/oauth/callback').expect(400);
+  });
+
   it('rejects unregistered callbacks and unauthorized resource audiences', async () => {
     await begin('workspace:read', {
       redirect_uri: 'https://other.example.test/callback',

@@ -25,12 +25,11 @@ module.exports = function defineMcpHook(sails) {
       await new Promise((resolve) => {
         sails.after('hook:orm:loaded', resolve);
       });
-      const { baseUrl, mcpOAuthRedirectUris } = sails.config.custom;
+      const { baseUrl } = sails.config.custom;
       oauth = createOAuth({
         baseUrl,
         db: sails.getDatastore().manager.db,
         secret: process.env.SECRET_KEY,
-        allowedRedirectUris: mcpOAuthRedirectUris,
         findUser: (id) => sails.models.user.qm.getOneById(id, { withDeactivated: false }),
         resolveSession: (accessToken, httpOnlyToken) =>
           sails.helpers.utils.resolveAccessToken.with({ accessToken, httpOnlyToken }),

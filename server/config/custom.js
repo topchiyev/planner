@@ -142,7 +142,6 @@ module.exports.custom = {
   outgoingProxy: process.env.OUTGOING_PROXY,
   swaggerExposed: process.env.SWAGGER_EXPOSED === 'true',
   mcpEnabled: process.env.MCP_ENABLED === 'true',
-  mcpOAuthRedirectUris: envToArray(process.env.MCP_OAUTH_REDIRECT_URIS),
   mcpRequestsPerMinute: parseInt(process.env.MCP_REQUESTS_PER_MINUTE, 10) || 120,
 
   s3Endpoint: process.env.S3_ENDPOINT,

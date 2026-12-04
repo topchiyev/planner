@@ -24,27 +24,15 @@ const CODE_LIFETIME = 120;
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const isToken = (token) => typeof token === 'string' && tokenPattern.test(token);
 
-const createOAuthProvider = ({
-  db,
-  resource,
-  paths,
-  baseUrl,
-  secret,
-  allowedRedirectUris,
-  findUser,
-}) => {
+const createOAuthProvider = ({ db, resource, paths, baseUrl, secret, findUser }) => {
   const store = createOAuthStore(db);
-  const allowlisted = new Set(allowedRedirectUris);
   const key = Buffer.from(hash(`planner-mcp-client:${secret}`), 'hex');
 
   const validateRedirect = (value) => {
     const url = new URL(value);
     const loopback = ['127.0.0.1', '[::1]'].includes(url.hostname);
-    if (url.username || url.password || url.hash) return false;
-    return (
-      (url.protocol === 'https:' && allowlisted.has(url.href)) ||
-      (loopback && url.protocol === 'http:')
-    );
+    if (url.username || url.password || value.includes('#')) return false;
+    return url.protocol === 'https:' || (loopback && url.protocol === 'http:');
   };
 
   const encrypt = (value) => {
@@ -77,7 +65,7 @@ const createOAuthProvider = ({
         !['none', 'client_secret_post'].includes(info.token_endpoint_auth_method)
       ) {
         throw new InvalidClientMetadataError(
-          'Register a permitted HTTPS or loopback callback URI.',
+          'Register an HTTPS or loopback callback URI without credentials or a fragment.',
         );
       }
 

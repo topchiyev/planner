@@ -33,7 +33,6 @@ before(async function setup() {
   process.env.SECRET_KEY = randomUUID();
   process.env.TERMS_PATH = '';
   process.env.MCP_ENABLED = 'true';
-  process.env.MCP_OAUTH_REDIRECT_URIS = '';
   dotenv.config({ quiet: true });
   await new Promise((resolve, reject) => {
     sails.lift({ ...rc('sails'), port, explicitHost: '127.0.0.1' }, (error) => {
