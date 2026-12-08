@@ -89,4 +89,4 @@ const writeTool = ({ name, description, schema, action, type, destructive = true
   },
 });
 
-module.exports = { writeTool, initializeCommandKeys, fail };
+module.exports = { writeTool, withCommandKey, initializeCommandKeys, fail };

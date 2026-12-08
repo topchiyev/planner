@@ -12,12 +12,7 @@ const {
 const { revocationHandler } = require('@modelcontextprotocol/sdk/server/auth/handlers/revoke.js');
 /* eslint-enable import/no-unresolved, import/extensions */
 
-const {
-  createOAuthProvider,
-  isToken,
-  SCOPES,
-  READ_SCOPE,
-} = require('./oauth-provider');
+const { createOAuthProvider, isToken, SCOPES, READ_SCOPE } = require('./oauth-provider');
 const { createDeleteApproval } = require('./delete-approval');
 
 const renderPage = (res, stylesheet, title, body, themeMode) =>
@@ -123,7 +118,7 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     return page(
       res,
       'Connect Planner to an MCP client',
-      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data you can see and send results to the client.</li><li>Create and modify cards where your Planner permissions allow it.</li></ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
+      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data, including visible attachment files, and send results to the client.</li><li>Create and modify cards and upload files where your Planner permissions allow it.</li></ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
       user.themeMode,
     );
   });

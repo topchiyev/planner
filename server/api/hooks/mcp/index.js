@@ -3,10 +3,11 @@ const { createOAuth } = require('../../../mcp/oauth-http');
 const { registerPlannerTools } = require('../../../mcp/tool-registry');
 const { workspaceTools } = require('../../../mcp/workspace-tools');
 const { cardTools } = require('../../../mcp/card-tools');
+const { attachmentTools } = require('../../../mcp/attachment-tools');
 const { cardDetailTools } = require('../../../mcp/card-detail-tools');
 const { initializeCommandKeys } = require('../../../mcp/write-command');
 
-const tools = [...workspaceTools, ...cardTools, ...cardDetailTools];
+const tools = [...workspaceTools, ...cardTools, ...cardDetailTools, ...attachmentTools];
 
 module.exports = function defineMcpHook(sails) {
   let handle;

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { createHash, randomBytes } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { mkdtemp, readFile, rm, stat } = require('node:fs/promises');
+const { appendFile, mkdtemp, readFile, rm, stat } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 /* eslint-disable import/no-unresolved, import/extensions -- SDK export-map subpaths */
@@ -210,7 +210,10 @@ describe('Planner MCP OAuth', () => {
     await call('get', interaction.headers.location)
       .set('Cookie', [...cookies(interaction), ...browserCookies].join('; '))
       .expect('Referrer-Policy', 'same-origin')
-      .expect(200, /Create and modify cards where your Planner permissions allow it/);
+      .expect(
+        200,
+        /Create and modify cards and upload files where your Planner permissions allow it/,
+      );
     await form(interaction, 'approve', browserCookies).set('Origin', 'null').expect(403);
     const decline = await form(interaction, 'decline', browserCookies).expect(303);
     assert.equal(new URL(decline.headers.location).searchParams.get('error'), 'access_denied');
@@ -326,6 +329,130 @@ describe('Planner MCP OAuth', () => {
       deniedSearch.structuredContent.results.some(({ id }) => id === `card:${card.id}`),
       false,
     );
+  });
+
+  it('round-trips bounded attachment files and checks current board access on every call', async function testAttachments() {
+    this.timeout(15000);
+    const { project } = await Project.qm.createOne(
+      { name: 'Files', type: Project.Types.PRIVATE },
+      { user },
+    );
+    const { board, boardMembership } = await Board.qm.createOne(
+      { name: 'Files', projectId: project.id, position: 100 },
+      { user },
+    );
+    const list = await List.create({
+      boardId: board.id,
+      type: List.Types.ACTIVE,
+      position: 100,
+      name: 'Files',
+    }).fetch();
+    const card = await Card.qm.createOne({
+      boardId: board.id,
+      listId: list.id,
+      name: 'Files',
+      type: Card.Types.PROJECT,
+      position: 100,
+    });
+    const { code, verifier } = await grant(await signIn(), 'workspace:read');
+    const { body: tokens } = await exchange(code, verifier).expect(200);
+    const names = await toolNames(tokens.access_token);
+    assert.ok(names.includes('upload_attachment') && names.includes('download_attachment'));
+    const tool = async (name, args) =>
+      (
+        await rpc(tokens.access_token, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }).expect(200)
+      ).body.result;
+    const payload = randomBytes(512 * 1024);
+    const input = {
+      cardId: card.id,
+      filename: 'example.bin',
+      contentBase64: payload.toString('base64'),
+      idempotencyKey: 'fixture-file-upload',
+    };
+    const config = sails.config.custom;
+    const { uploadsBasePath, maxUploadFileSize } = config;
+    const dir = await mkdtemp(join(tmpdir(), 'planner-mcp-files-test-'));
+    try {
+      config.uploadsBasePath = dir;
+      config.maxUploadFileSize = payload.length - 1;
+      assert.equal(
+        (await tool('upload_attachment', { ...input, idempotencyKey: 'fixture-file-limited' }))
+          .isError,
+        true,
+      );
+      config.maxUploadFileSize = payload.length;
+      assert.equal(
+        (await tool('upload_attachment', { ...input, contentBase64: '!!!!' })).isError,
+        true,
+      );
+      assert.equal(
+        (await tool('upload_attachment', { ...input, filename: '../other' })).isError,
+        true,
+      );
+      assert.equal(
+        (
+          await tool('upload_attachment', {
+            ...input,
+            contentBase64: Buffer.alloc(payload.length + 1).toString('base64'),
+          })
+        ).isError,
+        true,
+      );
+      const created = await tool('upload_attachment', input);
+      assert.equal(created.isError, undefined, created.content[0].text);
+      const { id } = created.structuredContent;
+      assert.deepEqual((await tool('upload_attachment', input)).structuredContent, {
+        id,
+        replayed: true,
+      });
+      assert.equal(
+        (await tool('upload_attachment', { ...input, contentBase64: 'YQ==' })).isError,
+        true,
+      );
+      assert.equal(await Attachment.count({ cardId: card.id }), 1);
+      const metadata = (await tool('get_record', { type: 'attachment', id })).structuredContent;
+      assert.equal(metadata.name, input.filename);
+      assert.equal(metadata.contentBase64, undefined);
+      await Project.updateOne(project.id).set({ ownerProjectManagerId: '1' });
+      await ProjectManager.destroy({ projectId: project.id, userId: user.id });
+      await BoardMembership.updateOne(boardMembership.id).set({
+        role: BoardMembership.Roles.VIEWER,
+      });
+      assert.equal((await tool('upload_attachment', input)).isError, true);
+      const downloaded = (await tool('download_attachment', { id })).structuredContent;
+      assert.equal(downloaded.filename, input.filename);
+      assert.equal(downloaded.size, payload.length);
+      assert.deepEqual(Buffer.from(downloaded.contentBase64, 'base64'), payload);
+      // A stale metadata size must not let an oversized object through.
+      const { data } = await Attachment.qm.getOneById(id);
+      await appendFile(
+        join(dir, config.attachmentsPathSegment, data.uploadedFileId, data.filename),
+        'x',
+      );
+      assert.equal((await tool('download_attachment', { id })).isError, true);
+      const link = await Attachment.qm.createOne({
+        cardId: card.id,
+        type: Attachment.Types.LINK,
+        name: 'External',
+        data: { url: 'https://example.test/' },
+      });
+      assert.equal((await tool('download_attachment', { id: link.id })).isError, true);
+      await BoardMembership.destroyOne(boardMembership.id);
+      assert.equal(
+        (await tool('download_attachment', { id })).content[0].text,
+        'Record not found.',
+      );
+    } finally {
+      Object.assign(config, { uploadsBasePath, maxUploadFileSize });
+      const { uploadedFiles } = await Attachment.qm.delete({ cardId: card.id });
+      await Promise.all(uploadedFiles.map((file) => UploadedFile.qm.deleteOne(file.id)));
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('shares card commands and rechecks editor and destination permissions', async function testCardCommands() {

@@ -63,7 +63,7 @@ The opt-in MCP endpoint exposes only the workspace data allowed by the connected
 | `custom_field_group`, `activity` | `board` or `card` |
 | `custom_field` | `base_custom_field_group` or `custom_field_group` |
 
-Member records include workspace membership IDs and display names, not private account profiles. Notifications link to their card only while it is visible to the caller. Attachment reads return metadata, not content. Private accounts, raw administrative settings, and credentials are not exposed. Missing or inaccessible record IDs return the same not-found error. Long text fields can be shortened (listed as `truncated`); read a record individually for a longer excerpt. Requests are limited per Planner account (`MCP_REQUESTS_PER_MINUTE`, default 120).
+Member records include workspace membership IDs and display names, not private account profiles. Notifications link to their card only while it is visible to the caller. Generic record reads return attachment metadata, not file content. Use `download_attachment` explicitly for bytes. Private accounts, raw administrative settings, and credentials are not exposed. Missing or inaccessible record IDs return the same not-found error. Long text fields can be shortened (listed as `truncated`); read a record individually for a longer excerpt. Requests are limited per Planner account (`MCP_REQUESTS_PER_MINUTE`, default 120).
 
 ## Card write tools
 
@@ -91,4 +91,13 @@ Card details have dedicated tools:
 - `add_checklist_task`: `taskListId`, `name`, `position`, and `idempotencyKey`; `edit_checklist_task` / `remove_checklist_task` use the task `id`.
 - `set_card_custom_field_value` / `clear_card_custom_field_value`: `cardId`, `customFieldGroupId`, and `customFieldId`; setting also requires `content`.
 
-For create-like tools, generate a unique retry key of 16–128 letters, digits, hyphens, or underscores. Use the same key and arguments for retries under the same connection. For at least 24 hours, Planner will not repeat the operation; if the result was recorded and is still visible, it returns the same ID. If the result is unknown, check Planner before submitting a fresh key. For other writes, read current state before retrying an ambiguous failure. No bulk tools, project/board/list mutations, or attachment transfer tools are provided.
+For create-like tools, generate a unique retry key of 16–128 letters, digits, hyphens, or underscores. Use the same key and arguments for retries under the same connection. For at least 24 hours, Planner will not repeat the operation; if the result was recorded and is still visible, it returns the same ID. If the result is unknown, check Planner before submitting a fresh key. For other writes, read current state before retrying an ambiguous failure. No bulk tools or project/board/list mutations are provided.
+
+## File attachment transfer
+
+| Tool | Inputs | Result |
+|---|---|---|
+| `upload_attachment` | `cardId`, `filename` (basename, up to 100 characters), `contentBase64`, `idempotencyKey` | New attachment `id`; retrying with identical arguments returns the original ID. Requires board editor membership. |
+| `download_attachment` | `id` (attachment ID, not card ID) | `id`, stored `filename`, `mimeType`, byte `size`, and `contentBase64`. Requires current read access to the board. |
+
+To find an ID, call `list_records` with `{"type":"attachment","parent":{"type":"card","id":"<cardId>"}}`. Transfers use standard padded base64 (no data URL prefix or line breaks). For example, `aGVsbG8K` uploads the six bytes of `hello\n`; decode the download's `contentBase64` to recover them. Both directions support up to **512 KiB of decoded data per file**; uploads also respect the instance's upload and storage limits. Use Planner's UI or authenticated HTTP routes for larger files. Link attachments are never fetched. Neither tool accepts a local path, remote URL, or storage key.
