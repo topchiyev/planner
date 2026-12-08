@@ -32,7 +32,13 @@ const setRevalidatedCacheControl = (res) => {
   res.setHeader('Cache-Control', REVALIDATED_CACHE_CONTROL);
 };
 
+const requestTimeout = Number(process.env.HTTP_REQUEST_TIMEOUT_MS);
+
 module.exports.http = {
+  serverOptions:
+    Number.isInteger(requestTimeout) && requestTimeout > 0 && requestTimeout <= 3600000
+      ? { requestTimeout }
+      : undefined,
   /**
    *
    * Sails/Express middleware to run for every HTTP request.
@@ -53,6 +59,7 @@ module.exports.http = {
       'cookieParser',
       'session',
       'plannerMcpAuthorization',
+      'plannerMcpTransfer',
       'bodyParser',
       'plannerMcp',
       'compress',
@@ -64,6 +71,10 @@ module.exports.http = {
 
     plannerMcpAuthorization(req, res, next) {
       return sails.hooks.mcp.handleAuthorization(req, res, next);
+    },
+
+    plannerMcpTransfer(req, res, next) {
+      return sails.hooks.mcp.handleTransfer(req, res, next);
     },
 
     plannerMcp(req, res, next) {

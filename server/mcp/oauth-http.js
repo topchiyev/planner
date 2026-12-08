@@ -242,6 +242,7 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     deleteTool: deleteApproval.tool,
     middleware,
     authorize,
+    getGrant,
     challenge: `Bearer resource_metadata="${issuer.origin}${resourceMetadata}", scope="${READ_SCOPE}"`,
   };
 };

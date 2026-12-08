@@ -5,7 +5,8 @@ const { hash } = require('./oauth-store');
 const { WRITE_SCOPE } = require('./oauth-provider');
 const { get } = require('./workspace-tools');
 
-const fail = (toolMessage) => Object.assign(new Error(toolMessage), { toolMessage });
+const fail = (toolMessage, status) =>
+  Object.assign(new Error(toolMessage), { toolMessage, status });
 const machines = new WeakMap();
 
 const runAction = async (action, user, inputs, tool) => {

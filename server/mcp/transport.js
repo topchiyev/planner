@@ -13,6 +13,11 @@ const reject = (res, status, message) => {
   res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message }, id: null }));
 };
 
+const isTrustedRequest = (req, { host, origin, protocol }) =>
+  req.headers.host === host &&
+  (protocol !== 'https:' || req.secure || req.socket.encrypted) &&
+  (!req.headers.origin || req.headers.origin === origin);
+
 const createMcpHandler = ({
   baseUrl,
   authorize,
@@ -28,11 +33,7 @@ const createMcpHandler = ({
 
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (
-      req.headers.host !== host ||
-      (protocol === 'https:' && !req.secure && !req.socket.encrypted) ||
-      (req.headers.origin && req.headers.origin !== origin)
-    ) {
+    if (!isTrustedRequest(req, { host, origin, protocol })) {
       return reject(res, 403, 'Invalid MCP host or origin');
     }
 
@@ -61,4 +62,4 @@ const createMcpHandler = ({
   };
 };
 
-module.exports = { createMcpHandler };
+module.exports = { createMcpHandler, isTrustedRequest };

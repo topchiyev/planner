@@ -1,9 +1,9 @@
-const { createMcpHandler } = require('../../../mcp/transport');
+const { createMcpHandler, isTrustedRequest } = require('../../../mcp/transport');
 const { createOAuth } = require('../../../mcp/oauth-http');
 const { registerPlannerTools } = require('../../../mcp/tool-registry');
 const { workspaceTools } = require('../../../mcp/workspace-tools');
 const { cardTools } = require('../../../mcp/card-tools');
-const { attachmentTools } = require('../../../mcp/attachment-tools');
+const { attachmentTools, streamUpload, streamDownload } = require('../../../mcp/attachment-tools');
 const { cardDetailTools } = require('../../../mcp/card-detail-tools');
 const { initializeCommandKeys } = require('../../../mcp/write-command');
 
@@ -12,6 +12,14 @@ const tools = [...workspaceTools, ...cardTools, ...cardDetailTools, ...attachmen
 module.exports = function defineMcpHook(sails) {
   let handle;
   let oauth;
+  let base;
+  const activeUploads = new Set();
+  const allowRequest = ({ user }) =>
+    !sails.helpers.utils.checkRateLimit.with({
+      key: `mcp:user:${user.id}`,
+      windowSeconds: 60,
+      max: sails.config.custom.mcpRequestsPerMinute,
+    }).isExceeded;
 
   return {
     async initialize() {
@@ -27,6 +35,7 @@ module.exports = function defineMcpHook(sails) {
         sails.after('hook:orm:loaded', resolve);
       });
       const { baseUrl } = sails.config.custom;
+      base = new URL(baseUrl);
       oauth = createOAuth({
         baseUrl,
         db: sails.getDatastore().manager.db,
@@ -41,12 +50,7 @@ module.exports = function defineMcpHook(sails) {
         baseUrl,
         authorize: oauth.authorize,
         challenge: oauth.challenge,
-        allowRequest: ({ user }) =>
-          !sails.helpers.utils.checkRateLimit.with({
-            key: `mcp:user:${user.id}`,
-            windowSeconds: 60,
-            max: sails.config.custom.mcpRequestsPerMinute,
-          }).isExceeded,
+        allowRequest,
         registerTools: (server, grant) =>
           registerPlannerTools(server, grant, [...tools, oauth.deleteTool], (event) => {
             if (event.outcome === 'error') sails.log.warn('MCP tool failure', event);
@@ -57,6 +61,57 @@ module.exports = function defineMcpHook(sails) {
 
     handleAuthorization(req, res, next) {
       return sails.config.custom.mcpEnabled && oauth ? oauth.middleware(req, res, next) : next();
+    },
+
+    async handleTransfer(req, res, next) {
+      if (!sails.config.custom.mcpEnabled || !oauth || !handle) return next();
+      const prefix = '/mcp/attachments/';
+      const basePath = sails.config.custom.baseUrlPath;
+      const pathname =
+        basePath && req.path.startsWith(`${basePath}/`)
+          ? req.path.slice(basePath.length)
+          : req.path;
+      if (!pathname.startsWith(prefix)) return next();
+      const match = /^(cards\/)?([1-9][0-9]{0,18})$/.exec(pathname.slice(prefix.length));
+      if (!match) return res.sendStatus(404);
+      const [, card, recordId] = match;
+      const method = card ? 'PUT' : 'GET';
+      res.set('Cache-Control', 'no-store');
+      if (!isTrustedRequest(req, base)) return res.sendStatus(403);
+      if (req.method !== method) return res.set('Allow', method).sendStatus(405);
+      try {
+        const grant = await oauth.authorize(req);
+        if (!grant) return res.set('WWW-Authenticate', oauth.challenge).sendStatus(401);
+        if (!allowRequest(grant)) return res.sendStatus(429);
+        if (!card) return await streamDownload(res, grant.user, recordId);
+        const userId = grant.user.id;
+        if (activeUploads.size >= 4 || activeUploads.has(userId)) return res.sendStatus(429);
+        activeUploads.add(userId);
+        try {
+          const result = await streamUpload(req, grant, recordId, oauth.getGrant);
+          sails.log.info('MCP attachment upload', { userId, recordId: result.id });
+          return res.status(result.replayed ? 200 : 201).json(result);
+        } finally {
+          activeUploads.delete(userId);
+        }
+      } catch (error) {
+        if (res.headersSent || res.destroyed || req.aborted) {
+          res.destroy();
+          return undefined;
+        }
+        if (!error.toolMessage) {
+          sails.log.error('MCP attachment transfer failed');
+          return res.sendStatus(500);
+        }
+        const status =
+          error.status ||
+          {
+            'Record not found.': 404,
+            'Not enough rights.': 403,
+          }[error.toolMessage] ||
+          409;
+        return res.status(status).json({ error: error.toolMessage });
+      }
     },
 
     async handle(req, res, next) {

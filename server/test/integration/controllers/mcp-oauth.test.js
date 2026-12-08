@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { createHash, randomBytes } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { appendFile, mkdtemp, readFile, rm, stat } = require('node:fs/promises');
+const { mkdtemp, readFile, rm, stat, truncate } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 /* eslint-disable import/no-unresolved, import/extensions -- SDK export-map subpaths */
@@ -367,53 +367,40 @@ describe('Planner MCP OAuth', () => {
           params: { name, arguments: args },
         }).expect(200)
       ).body.result;
-    const payload = randomBytes(512 * 1024);
+    const payload = randomBytes(2 * 1024 * 1024);
     const input = {
       cardId: card.id,
       filename: 'example.bin',
-      contentBase64: payload.toString('base64'),
       idempotencyKey: 'fixture-file-upload',
     };
+    const send = (plan, bytes, token = tokens.access_token) =>
+      call('put', new URL(plan.url).pathname)
+        .set(plan.headers)
+        .set('Authorization', `Bearer ${token}`)
+        .send(bytes);
+    const receive = (id) =>
+      call('get', `/mcp/attachments/${id}`).set('Authorization', `Bearer ${tokens.access_token}`);
     const config = sails.config.custom;
     const { uploadsBasePath, maxUploadFileSize } = config;
     const dir = await mkdtemp(join(tmpdir(), 'planner-mcp-files-test-'));
     try {
       config.uploadsBasePath = dir;
       config.maxUploadFileSize = payload.length - 1;
-      assert.equal(
-        (await tool('upload_attachment', { ...input, idempotencyKey: 'fixture-file-limited' }))
-          .isError,
-        true,
-      );
+      const plan = (await tool('upload_attachment', input)).structuredContent;
+      assert.equal(plan.method, 'PUT');
+      assert.equal(plan.maxBytes, payload.length - 1);
+      await send(plan, payload, 'invalid').expect(401);
+      await send(plan, payload).expect(413);
       config.maxUploadFileSize = payload.length;
-      assert.equal(
-        (await tool('upload_attachment', { ...input, contentBase64: '!!!!' })).isError,
-        true,
-      );
       assert.equal(
         (await tool('upload_attachment', { ...input, filename: '../other' })).isError,
         true,
       );
-      assert.equal(
-        (
-          await tool('upload_attachment', {
-            ...input,
-            contentBase64: Buffer.alloc(payload.length + 1).toString('base64'),
-          })
-        ).isError,
-        true,
-      );
-      const created = await tool('upload_attachment', input);
-      assert.equal(created.isError, undefined, created.content[0].text);
-      const { id } = created.structuredContent;
-      assert.deepEqual((await tool('upload_attachment', input)).structuredContent, {
-        id,
-        replayed: true,
-      });
-      assert.equal(
-        (await tool('upload_attachment', { ...input, contentBase64: 'YQ==' })).isError,
-        true,
-      );
+      const {
+        body: { id },
+      } = await send(plan, payload).expect(201);
+      await send(plan, payload).expect(200, { id, replayed: true });
+      await send(plan, Buffer.from('a')).expect(409);
       assert.equal(await Attachment.count({ cardId: card.id }), 1);
       const metadata = (await tool('get_record', { type: 'attachment', id })).structuredContent;
       assert.equal(metadata.name, input.filename);
@@ -424,17 +411,23 @@ describe('Planner MCP OAuth', () => {
         role: BoardMembership.Roles.VIEWER,
       });
       assert.equal((await tool('upload_attachment', input)).isError, true);
+      await send(plan, payload).expect(403);
       const downloaded = (await tool('download_attachment', { id })).structuredContent;
       assert.equal(downloaded.filename, input.filename);
       assert.equal(downloaded.size, payload.length);
-      assert.deepEqual(Buffer.from(downloaded.contentBase64, 'base64'), payload);
+      assert.equal(downloaded.method, 'GET');
+      assert.equal(downloaded.contentBase64, undefined);
+      const response = await receive(id)
+        .expect(200)
+        .expect('Content-Type', 'application/octet-stream');
+      assert.deepEqual(response.body, payload);
       // A stale metadata size must not let an oversized object through.
       const { data } = await Attachment.qm.getOneById(id);
-      await appendFile(
+      await truncate(
         join(dir, config.attachmentsPathSegment, data.uploadedFileId, data.filename),
-        'x',
+        1024 ** 3 + 1,
       );
-      assert.equal((await tool('download_attachment', { id })).isError, true);
+      await receive(id).expect(413);
       const link = await Attachment.qm.createOne({
         cardId: card.id,
         type: Attachment.Types.LINK,
@@ -443,6 +436,7 @@ describe('Planner MCP OAuth', () => {
       });
       assert.equal((await tool('download_attachment', { id: link.id })).isError, true);
       await BoardMembership.destroyOne(boardMembership.id);
+      await receive(id).expect(404);
       assert.equal(
         (await tool('download_attachment', { id })).content[0].text,
         'Record not found.',
