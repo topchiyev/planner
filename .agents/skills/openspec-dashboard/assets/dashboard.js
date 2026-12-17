@@ -5,12 +5,39 @@ const sections = document.getElementById('dashboard-sections');
 const search = document.getElementById('document-search');
 const searchResults = document.getElementById('search-results');
 const searchStatus = document.getElementById('search-status');
-const documents = Array.from(document.querySelectorAll('[data-document][data-path]'), view => ({
-  id: view.id,
-  title: view.getAttribute('aria-label'),
+const deferredPages = new Map(Array.from(document.querySelectorAll('[data-deferred-page]'),
+  page => [page.dataset.deferredPage, page]));
+const documents = Array.from(document.querySelectorAll('[data-document][data-path], [data-deferred-page][data-path]'), view => ({
+  id: view.dataset.deferredPage ?? view.id,
+  title: view.dataset.title ?? view.getAttribute('aria-label'),
   path: view.dataset.path
 }));
+const initializedFilters = new WeakSet();
 let activeDocument;
+
+function mountMarkup(template) {
+  template.insertAdjacentHTML('beforebegin', template.content.textContent);
+  template.remove();
+}
+
+function resolveTarget(id) {
+  const existing = document.getElementById(id);
+  if (existing) return existing;
+
+  // A Markdown heading fragment extends its page ID with "--" and the heading slug.
+  let pageId = id;
+  while (pageId) {
+    const page = deferredPages.get(pageId);
+    if (page) {
+      mountMarkup(page);
+      deferredPages.delete(pageId);
+      return document.getElementById(id);
+    }
+    const separator = pageId.lastIndexOf('--');
+    if (separator < 0) break;
+    pageId = pageId.slice(0, separator);
+  }
+}
 
 function updateScrollPadding() {
   document.documentElement.style.setProperty('--topbar-height', `${topbar.offsetHeight}px`);
@@ -49,7 +76,7 @@ function updateSearch() {
 function updateView() {
   let target;
   try {
-    target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    target = resolveTarget(decodeURIComponent(location.hash.slice(1)));
   } catch {
     target = null;
   }
@@ -63,19 +90,25 @@ function updateView() {
     changeNavigation.hidden = !navigation;
   }
   overview.hidden = Boolean(activeDocument);
-  if (activeDocument) activeDocument.hidden = false;
+  if (activeDocument) {
+    activeDocument.hidden = false;
+    const filter = activeDocument.querySelector('[data-task-filter]');
+    if (filter && !initializedFilters.has(filter)) initializeTaskFilter(filter);
+  }
   if (target && sections.contains(target) && sections.hidden) {
     search.value = '';
     updateSearch();
   }
   updateScrollPadding();
   if (target) {
-    target.focus({ preventScroll: true });
+    const focusTarget = target.matches('[data-deferred-list]') ? target.querySelector('summary') : target;
+    focusTarget.focus({ preventScroll: true });
     target.scrollIntoView();
   }
 }
 
-for (const filter of document.querySelectorAll('[data-task-filter]')) {
+function initializeTaskFilter(filter) {
+  initializedFilters.add(filter);
   const view = filter.closest('[data-document]');
   const status = view.querySelector('[data-task-filter-status]');
   const tasks = Array.from(view.querySelectorAll('[data-task-state]'), task => ({
@@ -101,6 +134,17 @@ for (const filter of document.querySelectorAll('[data-task-filter]')) {
 
   filter.addEventListener('change', updateTaskFilter);
   updateTaskFilter();
+}
+
+for (const disclosure of document.querySelectorAll('[data-deferred-list]')) {
+  const template = disclosure.querySelector('template');
+  function loadList() {
+    if (!disclosure.open) return;
+    mountMarkup(template);
+    disclosure.removeEventListener('toggle', loadList);
+  }
+  disclosure.addEventListener('toggle', loadList);
+  loadList();
 }
 
 search.addEventListener('input', updateSearch);

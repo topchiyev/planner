@@ -24,6 +24,8 @@
 
 ## 5. Hosted-client acceptance
 
-- [ ] 5.1 Verify ChatGPT custom connector authorization, discovery, search/fetch, and create/edit/move on a declared write-capable surface against a reachable HTTPS test instance. Land a setup guide with the tested surface, plan or organization prerequisites, and evidence.
-- [ ] 5.2 Verify the same read and card-write workflows with Claude custom connectors. Land a reproducible setup guide with the tested surface, prerequisites, and evidence.
-- [ ] 5.3 Run the combined acceptance matrix across ChatGPT, Claude, and local clients against the same fixture accounts and records. Verify denied reads and writes after access removal, permanent deletion with and without approval, native build and startup, REST/browser regression checks, and normal Planner behavior with MCP disabled.
+Closed by project operator approval: the operator confirmed working use in Pi, ChatGPT, and Claude and waived further verification for 5.1–5.3. The checkboxes record acceptance, not independent verification of every workflow listed below.
+
+- [x] 5.1 Verify ChatGPT custom connector authorization, discovery, search/fetch, and create/edit/move on a declared write-capable surface against a reachable HTTPS test instance. Land a setup guide with the tested surface, plan or organization prerequisites, and evidence.
+- [x] 5.2 Verify the same read and card-write workflows with Claude custom connectors. Land a reproducible setup guide with the tested surface, prerequisites, and evidence.
+- [x] 5.3 Run the combined acceptance matrix across ChatGPT, Claude, and local clients against the same fixture accounts and records. Verify denied reads and writes after access removal, permanent deletion with and without approval, native build and startup, REST/browser regression checks, and normal Planner behavior with MCP disabled.

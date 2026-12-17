@@ -17,6 +17,13 @@ function overviewList(items) {
   return items.length ? `<ul class="document-list overview-link">${items.join('\n')}</ul>` : '';
 }
 
+function foldableSection(id, title, items, emptyText) {
+  return `<details class="dashboard-section foldable-section" id="${id}" data-deferred-list>
+    <summary>${title}</summary>
+    <template>${escapeHtml(overviewList(items) || `<p class="empty">${emptyText}</p>`)}</template>
+  </details>`;
+}
+
 function groupId(path) {
   return `group-${Buffer.from(path).toString('base64url')}`;
 }
@@ -84,18 +91,22 @@ function changeNavigation(change, pageId, sectionId = pageId) {
     </template>`;
 }
 
-function pageMarkup({ id, title, path, navigation = '', controls = '', content }) {
-  const escapedPath = path && escapeHtml(path);
-  return `
-    <article class="document-view" id="${id}" data-document${escapedPath ? ` data-path="${escapedPath}"` : ''}
-      hidden tabindex="-1" aria-label="${escapeHtml(title)}">
+function pageMarkup({ id, title, path, navigation = '', controls = '', content, deferred }) {
+  const pathAttribute = path ? ` data-path="${escapeHtml(path)}"` : '';
+  const label = escapeHtml(title);
+  const page = `<article class="document-view" id="${id}" data-document${pathAttribute}
+      hidden tabindex="-1" aria-label="${label}">
       ${navigation}
-      ${escapedPath ? `<header class="document-header">
-        <p class="document-location">${escapedPath}</p>
+      ${path ? `<header class="document-header">
+        <p class="document-location">${escapeHtml(path)}</p>
         ${controls}
       </header>` : ''}
       <div class="markdown">${content}</div>
     </article>`;
+  // Store deferred pages as text so their markup isn't parsed on startup.
+  return deferred
+    ? `<template data-deferred-page="${id}"${pathAttribute} data-title="${label}">${escapeHtml(page)}</template>`
+    : page;
 }
 
 function changeLandingPages(change) {
@@ -104,6 +115,7 @@ function changeLandingPages(change) {
     pages.push(pageMarkup({
       id: change.proposalId,
       title: 'Proposal',
+      deferred: change.archived,
       navigation: changeNavigation(change, change.proposalId),
       content: '<h1>Proposal</h1><p>No proposal is available for this change.</p>'
     }));
@@ -112,6 +124,7 @@ function changeLandingPages(change) {
     pages.push(pageMarkup({
       id: change.deltaId,
       title: 'Delta specs',
+      deferred: change.archived,
       navigation: changeNavigation(change, change.deltaId),
       content: `<h1>Delta specs</h1><ul class="delta-spec-list">${change.deltaSpecs.map(spec =>
         linkItem({ id: spec.id, title: posix.basename(posix.dirname(spec.path)) })
@@ -132,7 +145,7 @@ export function renderDashboard(project, source) {
     return document;
   }
 
-  function addChange(group) {
+  function addChange(group, archived = false) {
     const id = groupId(group.path);
     const changeDocuments = group.documents.map(addDocument);
     const proposalPath = `${group.path}/proposal.md`;
@@ -151,8 +164,8 @@ export function renderDashboard(project, source) {
     ].filter(link => link.id);
     const created = creationDate(group.metadata);
     const lastActivity = group.lastModified ?? (created ? Date.parse(created) : undefined);
-    const change = { id, name: group.name, proposal, proposalId, tasks, deltaId, deltaSpecs, links, created, lastActivity };
-    groups.set(group.path, id);
+    const change = { id, name: group.name, proposal, proposalId, tasks, deltaId, deltaSpecs, links, created, lastActivity, archived };
+    groups.set(group.path, archived ? proposalId : id);
     if (deltaId) groups.set(deltaPath, deltaId);
     for (const document of changeDocuments) changeByDocument.set(document, change);
     return change;
@@ -161,15 +174,12 @@ export function renderDashboard(project, source) {
   const overview = source.overview && addDocument(source.overview);
   const specificationLinks = source.topLevelSpecifications.map(document => linkItem(addDocument(document)));
   for (const group of source.specificationGroups) {
-    if (!group.documents.length) continue;
-    const id = groupId(group.path);
-    groups.set(group.path, id);
-    for (const [index, document] of group.documents.entries()) {
-      specificationLinks.push(linkItem(addDocument(document), index === 0 ? id : undefined));
-    }
+    const specifications = group.documents.map(addDocument);
+    if (specifications.length) groups.set(group.path, specifications[0].id);
+    for (const specification of specifications) specificationLinks.push(linkItem(specification));
   }
-  const changes = source.changes.map(addChange).sort(compareActiveChanges);
-  const archives = source.archives.map(addChange);
+  const changes = source.changes.map(group => addChange(group)).sort(compareActiveChanges);
+  const archives = source.archives.map(group => addChange(group, true));
   const outputPath = relative(project.root, project.output).split(sep).join('/');
   const projectName = escapeHtml(project.name);
 
@@ -183,12 +193,14 @@ export function renderDashboard(project, source) {
       : '';
     return changeLink(change, taskProgress(change.tasks, `Tasks complete for ${change.name}`) + created);
   });
+  const archivedChangeLinks = archives.map(change => linkItem({ id: change.proposalId, title: change.name }));
   const documentViews = Array.from(documents.values(), document => {
     const change = changeByDocument.get(document);
     const sectionId = change?.deltaSpecs.includes(document) ? change.deltaId : document.id;
     const heading = document.headings.size ? '' : `<h1>${escapeHtml(document.title)}</h1>`;
     return pageMarkup({
       ...document,
+      deferred: change ? change.archived : document !== overview,
       navigation: change ? changeNavigation(change, document.id, sectionId) : '',
       controls: change?.tasks === document ? taskProgress(document) + taskFilter(document.id) : '',
       content: heading + renderDocument(document, documents, groups, outputPath)
@@ -214,8 +226,8 @@ export function renderDashboard(project, source) {
       <a class="brand" href="#overview">OpenSpec Dashboard</a>
       <nav aria-label="Dashboard sections">
         <a href="#active-changes">Changes</a>
+        <a href="#archive">Archived tasks</a>
         <a href="#specifications">Specs</a>
-        <a href="#archive">Archive</a>
       </nav>
       <fieldset class="segmented-control" id="theme-switch">
         <legend>Color theme</legend>
@@ -247,10 +259,8 @@ export function renderDashboard(project, source) {
         ${overview ? overviewList([linkItem(overview)]) : ''}
         ${section('active-changes', 'Active changes',
           overviewList(activeChangeLinks), 'No active changes.')}
-        ${section('specifications', 'Specifications',
-          overviewList(specificationLinks), 'No specification documents.')}
-        ${section('archive', 'Archived changes',
-          overviewList(archives.map(change => changeLink(change))), 'No archived changes.')}
+        ${foldableSection('archive', 'Archived tasks', archivedChangeLinks, 'No archived tasks.')}
+        ${foldableSection('specifications', 'Specs', specificationLinks, 'No living specs.')}
       </div>
     </div>
     ${[...documentViews, ...landingPages].join('\n')}

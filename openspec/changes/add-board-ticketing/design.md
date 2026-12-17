@@ -1,0 +1,29 @@
+# Design: Board ticketing
+
+## Context
+
+`boards/update` already distinguishes project managers who can change board defaults from members who can only subscribe. `AddCard` resets to the board’s default project/story layout after each submit. Neither behavior models an explicit request classification. Card create and duplicate helpers insert through `Card.qm.createOne`; list deletion currently moves cards to Trash, list clearing deletes related cards, and board/project deletion cascades. MCP adds both write tools and a separate browser approval path. Hiding a menu item would not enforce the transfer rules.
+
+## Goals / Non-Goals
+
+Use one authoritative register per board in the current replica set. Keep card IDs, URLs, titles, layout types and permission checks intact. No physical database per board, standalone ticket entity exposed to users, ticket-list view, global code lookup, automatic title prefix, or bulk reclassification.
+
+## Decisions
+
+1. **Configuration and lifecycle.** Add ticketing enablement and prefix to project-manager-controlled board settings. Proposed input convention: trim and uppercase a short alphanumeric prefix (1–16 characters, starting with a letter); show a preview such as `WS-BG-001`. Do not check other boards’ prefixes. Turning issuance off preserves the register. Changing prefix affects future codes only. Existing cards start unnumbered. Enabling ticketing does not change Trash contents or permissions. Disabling issuance never changes a card’s existing identity or transfer rules.
+2. **Register and numbering.** Store three durable high-water marks on the board (or one register document keyed by board ID), initialized logically to zero. Persist kind, numeric index and issued code on the card. Use partial unique indexes on `(boardId, kind, index)` and `(boardId, code)` for issued tickets; Generic and legacy cards have no indexed ticket identity. Do not select `max(index)+1` from cards or count active cards. Neither protects concurrent creation or survives archiving/removal reliably. High-water marks belong to the board, not the live cards: no delete, including emptying Trash or deleting a list, decrements or reinitializes them. A surviving board retains its counters even when it contains zero tickets. There is no need to retain deleted card content to reserve its number.
+3. **Atomic issuance.** Use `server/db/mongo.js` transaction/session support to validate the current board policy, increment the selected counter, snapshot its prefix and insert the card together. Use a board policy version or equivalent conditional write to serialize affected mutations against enable/disable, prefix changes and destructive cascades, including Generic creates. Validate permission, classification and placement first. Keep sockets, webhooks and other external effects outside a retriable transaction and publish the committed code. Existing MCP idempotent retries must return the original card rather than issue again.
+4. **Create and display.** Add a separate `ticketKind` input (`generic`, `featureRequest`, `changeRequest`, `bugFixRequest`); never overload `Card.type`. Omitted is distinct from explicit Generic on enabled boards. Centralize validation for normal and quick create, duplicate/paste, REST and MCP. Treat classification as create-only in the server contract and UI, including Generic and unnumbered legacy cards. Reject updates that change it (Generic→BG, BG→CR, FR→Generic) and client-supplied code/index values before any counter or card write. Do not expose a reclassification control. Keep disabled-board workflows and older payloads working. Include ticket identity in authorized reads and realtime updates; render it separately from the editable title, with an accessible text label in each supported card view. Do not generate optimistic numbers in the client.
+5. **Decide transfers from the source card’s issued identity.** A Generic card may move or be copied to any board, subject to existing source/destination rights. Moving preserves the card and never issues a code. Copying creates a new card: require the normal choice on an enabled destination. Reject every copy of a ticketed source before allocation, even on the same board or if the caller asks for a Generic copy. Permit its moves only if the destination board ID is unchanged. For list moves and bulk commands, reject the whole command if it would transfer a ticket across boards.
+6. **Keep deletion independent from issuance.** Do not add a ticketing veto to archiving, trashing, restoration, permanent deletion or container cleanup. Preserve existing permission checks and the MCP browser approval requirement. Restore retains the original identity; deletion removes the card but never frees its number for reuse on the issuing board.
+
+## Risks / Trade-offs
+
+- **Same string on different boards** → intentional. Keep references keyed by card ID or board plus code, not code alone.
+- **Old clients omit classification** → reject with an actionable choice-required error only on enabled boards; never infer Generic. Refresh stale board settings before retrying.
+- **A checked policy becomes stale during creation or transfer** → enforce it at the committed mutation, not only at menu render, client request creation. Test the race on a disposable replica set.
+- **More contention on a high-volume board** → serialize only the required board-level writes; do not introduce a global counter or lock. Keep transactions short.
+
+## Migration Plan
+
+Deploy the additive fields, partial indexes, server enforcement and compatible clients before allowing opt-in. Missing settings mean off; no existing card scan or renumbering is required. To pause adoption, stop enabling boards. Do not downgrade to a server that ignores ticket transfer rules while issued tickets exist; preserve register data on rollback and restore a consistent database backup if a full revert is necessary.

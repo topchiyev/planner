@@ -33,7 +33,9 @@ Open the URL printed on stderr, sign in, and approve in Planner. The launcher on
 
 Use Node.js 24+ and a checkout built with `./build.sh`. The bridge only writes MCP messages to stdout. It stores scoped OAuth tokens in the private credential file, not browser cookies or a REST API key. Don't share, commit, or reuse the same file across simultaneously running launchers. If replacing a grant, disconnect the old connection in Planner as well as running `authorize` again; replacing the file alone does not revoke it.
 
-## Hosted connectors (not yet verified)
+## Connector compatibility
+
+The project operator reports that Planner MCP works in **Pi, ChatGPT, and Claude**. This confirms working use in those environments; the exact client modes, plan requirements, and per-tool results were not reported. The operator accepted this result without requiring a separate cross-client test report.
 
 The local verification suite uses the MCP SDK 1.32.2 on Node.js 24 and a disposable MongoDB replica set. It covers discovery, OAuth, reads, and card creation/move over HTTP and stdio, including stdio token refresh. It does not establish hosted compatibility.
 

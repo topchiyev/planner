@@ -296,6 +296,17 @@ progress { width: 4rem; height: .6rem; accent-color: var(--accent); }
   background: var(--surface);
 }
 
+.foldable-section {
+  padding: .65rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--surface);
+}
+
+.foldable-section + .foldable-section { margin-top: .75rem; }
+.foldable-section summary { cursor: pointer; font-weight: 650; }
+.foldable-section .overview-link { padding: .4rem 0 0; border: 0; }
+
 .search-results { margin-top: .65rem; }
 .search-results .document-link + .document-link { border-top: 1px solid var(--border); }
 .search-results a { padding-block: .4rem; }
