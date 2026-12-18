@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'ボードのチケット',
+      enable: 'チケットを有効にする',
+      prefix: 'チケットの接頭辞',
+      preview: '例：{{code}}',
+      format: '英字で始まる1～16文字の英数字（A–Z、0–9）。',
+      rules:
+        '選択後は変更できません。チケットはこのボードのリスト間でのみ移動でき、コピーできません。削除された番号は再利用されません。',
+      choose: 'カードの種類を選択',
+      generic: '一般',
+      featureRequest: '機能追加の依頼',
+      changeRequest: '変更依頼',
+      bugFixRequest: 'バグ修正依頼',
+    },
     common: {
       appearance: '外観',
       themeMode_system: 'システム',

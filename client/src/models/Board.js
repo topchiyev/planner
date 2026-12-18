@@ -34,6 +34,8 @@ export default class extends BaseModel {
     name: attr(),
     defaultView: attr(),
     defaultCardType: attr(),
+    ticketingEnabled: attr({ getDefault: () => false }),
+    ticketPrefix: attr(),
     limitCardTypesToDefaultOne: attr(),
     alwaysDisplayCardCreator: attr(),
     showCardCounter: attr(),

@@ -9,7 +9,15 @@ const records = {
   board: {
     model: 'board',
     parents: { project: 'projectId' },
-    fields: fields('projectId', 'name', 'position', 'defaultView', 'defaultCardType'),
+    fields: fields(
+      'projectId',
+      'name',
+      'position',
+      'defaultView',
+      'defaultCardType',
+      'ticketingEnabled',
+      'ticketPrefix',
+    ),
     route: 'boards',
   },
   list: {
@@ -23,6 +31,9 @@ const records = {
     fields: fields(
       'boardId',
       'listId',
+      'ticketKind',
+      'ticketIndex',
+      'ticketCode',
       'name',
       'description',
       'type',
@@ -30,6 +41,7 @@ const records = {
       'dueDate',
       'isDueCompleted',
       'isClosed',
+      'coverAttachmentId',
       'commentsTotal',
       'creatorUserId',
     ),

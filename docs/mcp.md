@@ -51,7 +51,9 @@ The opt-in MCP endpoint exposes only the workspace data allowed by the connected
 | --- | --- |
 | `list_records` | `type`, optional `parent: { type, id }`, optional `limit` (1–50, default 25) and `afterId`. For another page pass the returned `nextAfterId`. |
 | `get_record` | `type`, `id`. |
-| `search` | `query`: literal, case-insensitive name search across visible projects, boards, and cards. Results use typed IDs and include Planner links. |
+| `list_board_cards` | `boardId`; optional `listId`, `ticketKind`, `query`, `limit` (1–50, default 25), `afterId`, and `scope`: `board` (default, active and closed lists), `archive`, `trash`, or `all`. |
+| `get_card_by_ticket` | `boardId`, `ticketCode`: exact, case-insensitive lookup, including archived and trashed cards. |
+| `search` | `query`: literal, case-insensitive name search across visible projects, boards, and cards, or an exact ticket code. Optional `boardId` restricts results to that board’s cards. Results use typed IDs and include Planner links. |
 | `fetch` | `id`: a typed search result ID such as `card:1000000000000000001`. |
 
 | Record type | Parent(s) for listing |
@@ -67,22 +69,37 @@ The opt-in MCP endpoint exposes only the workspace data allowed by the connected
 
 Member records include workspace membership IDs and display names, not private account profiles. Notifications link to their card only while it is visible to the caller. Generic record reads return attachment metadata, not file content. Use `download_attachment` explicitly for bytes. Private accounts, raw administrative settings, and credentials are not exposed. Missing or inaccessible record IDs return the same not-found error. Long text fields can be shortened (listed as `truncated`); read a record individually for a longer excerpt. Requests are limited per Planner account (`MCP_REQUESTS_PER_MINUTE`, default 120).
 
+### Working within a board
+
+Use `get_record` with `type: "board"` to check the board’s ticket settings. For example, to find bugs on a particular board, call `list_board_cards` with `{"boardId":"1000000000000000001","ticketKind":"bugFixRequest"}`. Use the same filters and the returned `nextAfterId` as `afterId` for the next page. The `generic` filter includes older unnumbered cards.
+
+If only a code is known, use `search` with `{"query":"WS-BG-005"}`. A name may contain this text and different boards can issue the same code. Check the returned `ticketCode` and `boardId`; do not assume the first match is correct. Once the board is known, use `get_card_by_ticket` with `{"boardId":"1000000000000000001","ticketCode":"WS-BG-005"}`. Pass the returned numeric-string card ID, **not** the ticket code, to mutations such as `add_card_comment`.
+
+Individual card reads include the connected user’s `isSubscribed`, the `coverAttachmentId`, and the `stopwatch` (null or a recorded `total` in seconds plus `startedAt` while running). Attachment metadata includes `canBeCover`. Reading a card does not subscribe the user.
+
 ## Card write tools
 
 All authenticated connections show card-write tools. Planner checks permissions on the specific board, card, and action, including role, comment, and placement rules. Mutations return the affected record ID. Use the read tools to verify state.
 
 | Tool | Important inputs |
 | --- | --- |
-| `create_card` | `listId`, `type` (`project` or `story`), `name`, `position`, `idempotencyKey`; optional description and due-date fields |
+| `create_card` | `ticketKind` on ticket-enabled boards; `listId`, `type` (`project` or `story`), `name`, `position`, `idempotencyKey`; optional description and due-date fields |
 | `edit_card` | `id`, and the fields to change (`type`, `name`, `description`, `dueDate`, `isDueCompleted`) |
-| `duplicate_card` | `id`, `position`, `idempotencyKey`; optional name and destination |
+| `set_card_subscription` | Card `id`, `isSubscribed` (boolean). Only affects the connected user; board viewers can also subscribe. |
+| `set_card_cover` | Card `id`, `coverAttachmentId` (an image file attached to that card, or null to clear). |
+| `set_card_stopwatch` | Card `id`, `action`: `start`, `stop`, `set`, or `clear`. Only `set` takes `totalSeconds` (nonnegative integer) and keeps a running timer running. `clear` removes the timer. |
+| `rename_attachment` | Attachment `id`, `name` (1–128 characters). Changes the display name, not the underlying filename or URL. |
+| `delete_attachment` | Attachment `id`. Board editors can permanently delete a file or link immediately, without browser approval. The card remains. |
+| `duplicate_card` | Generic sources only; `ticketKind` on ticket-enabled destinations; `id`, `position`, `idempotencyKey`; optional name and destination |
 | `move_card` | `id`, `listId`, `position`; include `boardId` for a board transfer |
 | `reorder_card` | `id`, `position` within the current list |
 | `archive_card`, `trash_card` | `id`; moves to the card's board Archive or Trash |
 | `restore_card` | `id`, `position`, optional `listId`; defaults to the previous list when available |
 | `request_card_deletion` | `id` of a card in Trash; returns a Planner approval URL, not a deletion result |
 
-Deletion URLs expire after five minutes. The connected user signs into Planner, verifies the named card and ID, and chooses **Permanently delete card** or **Cancel**. Approval and cancellation are single-use. The browser approval performs the deletion; there is no tool that can approve it. Restoring the card or losing access invalidates the request. Treat approval URLs as private and redact them from reverse-proxy access logs.
+Card deletion URLs expire after five minutes. The connected user signs into Planner, verifies the named card and ID, and approves or cancels once. Only browser approval permanently deletes a card. Losing edit access or restoring the card invalidates the pending request. Treat approval URLs as private and redact them from reverse-proxy access logs.
+
+Check the destination board’s `ticketingEnabled` and `ticketPrefix` with `get_record`. If enabled, explicitly supply `generic`, `featureRequest`, `changeRequest` or `bugFixRequest` as `ticketKind` on every create or copy. Otherwise omit it. Read the resulting card by ID for its immutable kind and server-assigned `ticketCode` and `ticketIndex`. Generic and legacy cards have no code. A numbered card can move only within its board and cannot be copied. Deletion still requires approval and never frees the number.
 
 Card details have dedicated tools:
 

@@ -198,6 +198,7 @@ module.exports = {
   },
 
   exits: {
+    invalidTicket: { responseType: 'unprocessableEntity' },
     notEnoughRights: {
       responseType: 'forbidden',
     },
@@ -226,6 +227,14 @@ module.exports = {
 
   async fn(inputs) {
     const { currentUser } = this.req;
+    if (
+      ['ticketCode', 'ticketIndex', 'ticketKind'].some(
+        (key) =>
+          Object.hasOwn(this.req.body || {}, key) || Object.hasOwn(this.req.query || {}, key),
+      )
+    ) {
+      throw { invalidTicket: 'Ticket identity cannot be edited' };
+    }
 
     const pathToProject = await sails.helpers.cards
       .getPathToProjectById(inputs.id)
@@ -335,6 +344,9 @@ module.exports = {
         actorUser: currentUser,
         request: this.req,
       })
+      .intercept('ticketTransfer', () => ({
+        invalidTicket: 'Tickets cannot be copied or moved to another board',
+      }))
       .intercept('positionMustBeInValues', () => Errors.POSITION_MUST_BE_PRESENT)
       .intercept('listMustBeInValues', () => Errors.LIST_MUST_BE_PRESENT)
       .intercept(

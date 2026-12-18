@@ -17,6 +17,7 @@ import selectors from '../../../selectors';
 import { useClosable, useForm, useNestedRef } from '../../../hooks';
 import { isComposing, isModifierKeyPressed } from '../../../utils/event-helpers';
 import { CardTypeIcons } from '../../../constants/Icons';
+import TicketChoices from '../TicketChoices';
 import SelectCardTypeStep from '../SelectCardTypeStep';
 
 import styles from './AddCard.module.scss';
@@ -26,8 +27,11 @@ const DEFAULT_DATA = {
 };
 
 const AddCard = React.memo(({ isOpened, className, onCreate, onClose }) => {
-  const { defaultCardType: defaultType, limitCardTypesToDefaultOne: limitTypesToDefaultOne } =
-    useSelector(selectors.selectCurrentBoard);
+  const {
+    defaultCardType: defaultType,
+    limitCardTypesToDefaultOne: limitTypesToDefaultOne,
+    ticketingEnabled,
+  } = useSelector(selectors.selectCurrentBoard);
 
   const [t] = useTranslation();
   const prevDefaultType = usePrevious(defaultType);
@@ -37,6 +41,7 @@ const AddCard = React.memo(({ isOpened, className, onCreate, onClose }) => {
     type: defaultType,
   }));
 
+  const choosing = ticketingEnabled && !data.ticketKind;
   const [focusNameFieldState, focusNameField] = useToggle();
   const [isClosableActiveRef, activateClosable, deactivateClosable] = useClosable();
 
@@ -56,6 +61,7 @@ const AddCard = React.memo(({ isOpened, className, onCreate, onClose }) => {
         return;
       }
 
+      if (!ticketingEnabled) delete cleanData.ticketKind;
       onCreate(cleanData, autoOpen);
 
       setData({
@@ -69,7 +75,7 @@ const AddCard = React.memo(({ isOpened, className, onCreate, onClose }) => {
         focusNameField();
       }
     },
-    [onCreate, onClose, defaultType, data, setData, focusNameField, nameFieldRef],
+    [onCreate, onClose, defaultType, data, setData, focusNameField, nameFieldRef, ticketingEnabled],
   );
 
   const handleSubmit = useCallback(() => {
@@ -94,6 +100,9 @@ const AddCard = React.memo(({ isOpened, className, onCreate, onClose }) => {
 
       switch (event.key) {
         case 'Enter':
+          // Submitting may replace the focused field with the ticket chooser.
+          // Don't also trigger the board's Enter shortcut on a hovered card.
+          event.stopPropagation();
           event.preventDefault();
           submit(isModifierKeyPressed(event));
 
@@ -114,12 +123,12 @@ const AddCard = React.memo(({ isOpened, className, onCreate, onClose }) => {
   }, [deactivateClosable, nameFieldRef]);
 
   const handleAwayClick = useCallback(() => {
-    if (!isOpened || isClosableActiveRef.current) {
+    if (choosing || !isOpened || isClosableActiveRef.current) {
       return;
     }
 
     onClose();
-  }, [isOpened, onClose, isClosableActiveRef]);
+  }, [choosing, isOpened, onClose, isClosableActiveRef]);
 
   const handleClickAwayCancel = useCallback(() => {
     nameFieldRef.current.focus();
@@ -132,10 +141,8 @@ const AddCard = React.memo(({ isOpened, className, onCreate, onClose }) => {
   );
 
   useEffect(() => {
-    if (isOpened) {
-      nameFieldRef.current.focus();
-    }
-  }, [isOpened, nameFieldRef]);
+    if (isOpened && !choosing) nameFieldRef.current.focus();
+  }, [isOpened, choosing, nameFieldRef]);
 
   useEffect(() => {
     if (!isOpened && defaultType !== prevDefaultType) {
@@ -147,13 +154,26 @@ const AddCard = React.memo(({ isOpened, className, onCreate, onClose }) => {
   }, [isOpened, defaultType, prevDefaultType, setData]);
 
   useDidUpdate(() => {
-    nameFieldRef.current.focus();
+    nameFieldRef.current?.focus();
   }, [focusNameFieldState]);
 
   const SelectCardTypePopup = usePopup(SelectCardTypeStep, {
     onOpen: activateClosable,
     onClose: handleSelectTypeClose,
   });
+
+  if (choosing) {
+    return (
+      isOpened && (
+        <div className={className}>
+          <TicketChoices
+            onSelect={(ticketKind) => setData({ ...data, ticketKind })}
+            onClose={onClose}
+          />
+        </div>
+      )
+    );
+  }
 
   return (
     <Form

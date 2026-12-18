@@ -3,7 +3,12 @@ const { Long, MongoClient, MongoServerError } = require('mongodb');
 
 const { getMongoUri } = require('../utils/database-config');
 
-const transactions = new AsyncLocalStorage();
+// Sails can reload this module while previously loaded hooks still reference
+// it. Those hooks, Waterline and raw register writes must share one session
+// for the same async call chain, including nested commands.
+const contextKey = Symbol.for('planner.mongo.transactions');
+if (!globalThis[contextKey]) globalThis[contextKey] = new AsyncLocalStorage();
+const transactions = globalThis[contextKey];
 
 const connect = async () => {
   const uri = getMongoUri();

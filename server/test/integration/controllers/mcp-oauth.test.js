@@ -114,11 +114,11 @@ describe('Planner MCP OAuth', () => {
         ...overrides,
       });
 
-  const signIn = async () => {
+  const signIn = async (account = user) => {
     const pending = await api
       .post('/api/access-tokens')
       .send({
-        emailOrUsername: user.email,
+        emailOrUsername: account.email,
         password,
         withHttpOnlyToken: true,
       })
@@ -436,6 +436,8 @@ describe('Planner MCP OAuth', () => {
       });
       assert.equal((await tool('download_attachment', { id: link.id })).isError, true);
       await BoardMembership.destroyOne(boardMembership.id);
+      assert.equal((await tool('delete_attachment', { id })).content[0].text, 'Record not found.');
+      assert.ok(await Attachment.findOne(id));
       await receive(id).expect(404);
       assert.equal(
         (await tool('download_attachment', { id })).content[0].text,
@@ -640,6 +642,56 @@ describe('Planner MCP OAuth', () => {
       role: BoardMembership.Roles.EDITOR,
     });
     await destinationRole(BoardMembership.Roles.EDITOR);
+    const settings = { ticketingEnabled: true, ticketPrefix: 'WS' };
+    await Board.qm.updateOne(source.board.id, settings);
+    await Board.qm.updateOne(destination.board.id, settings);
+    await denied('create_card', { ...newCard, idempotencyKey: 'fixture-no-ticketkind' });
+    const createTicket = (ticketKind) => ({
+      ...newCard,
+      ticketKind,
+      idempotencyKey: `fixture-mcp-ticket-${ticketKind}`,
+    });
+    const bugArgs = createTicket('bugFixRequest');
+    await denied('create_card', { ...bugArgs, ticketIndex: 123 });
+    const bug = await succeeded('create_card', bugArgs);
+    assert.deepEqual(await succeeded('create_card', bugArgs), { id: bug.id, replayed: true });
+    const readCard = (card) => succeeded('get_record', { type: 'card', id: card.id });
+    assert.equal((await readCard(bug)).ticketCode, 'WS-BG-001');
+    assert.equal(
+      (await succeeded('get_record', { type: 'board', id: source.board.id })).ticketPrefix,
+      'WS',
+    );
+    await denied('move_card', { ...move, id: bug.id });
+    await denied('edit_card', { id: bug.id, ticketKind: 'generic' });
+    await denied('duplicate_card', {
+      id: bug.id,
+      ticketKind: 'generic',
+      position: 1,
+      idempotencyKey: 'fixture-mcp-no-copy',
+    });
+    const generic = await succeeded('create_card', createTicket('generic'));
+    const feature = await succeeded('create_card', createTicket('featureRequest'));
+    const change = await succeeded('create_card', createTicket('changeRequest'));
+    assert.equal((await readCard(feature)).ticketCode, 'WS-FR-001');
+    assert.equal((await readCard(change)).ticketCode, 'WS-CR-001');
+    const copied = await succeeded('duplicate_card', {
+      ...move,
+      id: generic.id,
+      ticketKind: 'bugFixRequest',
+      idempotencyKey: 'fixture-mcp-copy-generic',
+    });
+    assert.equal((await readCard(copied)).ticketCode, 'WS-BG-001');
+    const mirror = await Promise.all(
+      ['featureRequest', 'changeRequest', 'generic', 'bugFixRequest'].map(async (ticketKind) => {
+        const result = await succeeded('create_card', {
+          ...createTicket(ticketKind),
+          listId: done.id,
+          idempotencyKey: `fixture-mcp-mirror-${ticketKind}`,
+        });
+        return (await readCard(result)).ticketCode ?? null;
+      }),
+    );
+    assert.deepEqual(mirror, ['WS-FR-001', 'WS-CR-001', null, 'WS-BG-002']);
     const moveCriteria = { cardId: id, type: Action.Types.MOVE_CARD };
     const previousMoves = await Action.count(moveCriteria);
     await succeeded('move_card', move);
@@ -648,11 +700,288 @@ describe('Planner MCP OAuth', () => {
     assert.equal(await Action.count(moveCriteria), previousMoves);
   });
 
+  describe('expanded card tools', function expandedCardTools() {
+    this.timeout(15000);
+    let account;
+    let token;
+    let first;
+    let second;
+
+    const invoke = async (name, args) =>
+      (
+        await rpc(token, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }).expect(200)
+      ).body.result;
+    const run = async (name, args) => {
+      const result = await invoke(name, args);
+      assert.equal(
+        result.isError,
+        undefined,
+        `${name}: ${result.isError ? result.content[0].text : ''}`,
+      );
+      return result.structuredContent;
+    };
+    const read = (card) => run('get_record', { type: 'card', id: card.id });
+    const deny = async (name, args) => assert.equal((await invoke(name, args)).isError, true);
+    const fixture = async () => {
+      const { project } = await Project.qm.createOne(
+        { name: 'Ticket tools', type: Project.Types.PRIVATE },
+        { user },
+      );
+      const { board } = await Board.qm.createOne(
+        {
+          name: 'Tools',
+          projectId: project.id,
+          position: 100,
+          ticketPrefix: 'CASE',
+          ticketingEnabled: true,
+        },
+        { user },
+      );
+      const membership = await BoardMembership.qm.createOne({
+        boardId: board.id,
+        projectId: project.id,
+        userId: account.id,
+        role: BoardMembership.Roles.EDITOR,
+      });
+      const list = await List.qm.createOne({
+        name: 'Ready',
+        boardId: board.id,
+        position: 10,
+        type: List.Types.ACTIVE,
+      });
+      const card = await Card.qm.createOne({
+        boardId: board.id,
+        listId: list.id,
+        ticketKind: 'bugFixRequest',
+        name: 'A broken filter',
+        type: Card.Types.PROJECT,
+        position: 1,
+      });
+      return { board, card, membership };
+    };
+
+    before(async () => {
+      account = await User.qm.createOne({
+        email: 'card-tools@example.test',
+        name: 'Card tools',
+        role: User.Roles.BOARD_USER,
+        password: await bcrypt.hash(password, 4),
+        isTotpEnabled: true,
+        totpSecret: otpSecret,
+      });
+      const browserCookies = await signIn(account);
+      const { code, verifier } = await grant(browserCookies, 'workspace:read');
+      const { body } = await exchange(code, verifier).expect(200);
+      token = body.access_token;
+      first = await fixture();
+      second = await fixture();
+    });
+
+    it('scopes names, kind filters and continuation pages to the selected board', async () => {
+      const { card, board } = first;
+      const boardId = board.id;
+      const scoped = (args) => run('list_board_cards', { boardId, ...args });
+      const generic = await Card.create({
+        boardId,
+        listId: card.listId,
+        name: 'Legacy',
+        type: 'story',
+        position: 20,
+      }).fetch();
+      const trash = await List.qm.getOneTrashByBoardId(boardId);
+      const removed = await Card.qm.createOne({
+        boardId,
+        listId: trash.id,
+        name: 'Removed',
+        type: 'story',
+        ticketKind: 'generic',
+      });
+      const initial = await scoped({ limit: 1 });
+      assert.equal(initial.items[0].id, card.id);
+      assert.equal(initial.nextAfterId, card.id);
+      assert.deepEqual(
+        (await scoped({ afterId: card.id })).items.map((item) => item.id),
+        [generic.id],
+      );
+      assert.deepEqual(
+        (await scoped({ ticketKind: 'generic' })).items.map((item) => item.id),
+        [generic.id],
+      );
+      assert.deepEqual(
+        (await scoped({ scope: 'trash' })).items.map((item) => item.id),
+        [removed.id],
+      );
+      assert.equal((await scoped({ scope: 'all' })).items.length, 3);
+      assert.equal(
+        (await scoped({ query: 'CASE-BG-001', ticketKind: 'bugFixRequest' })).items[0].id,
+        card.id,
+      );
+      assert.equal((await scoped({ listId: second.card.listId })).items.length, 0);
+      assert.deepEqual(
+        (await run('search', { query: 'broken', boardId })).results.map((r) => r.id),
+        [`card:${card.id}`],
+      );
+    });
+
+    it('disambiguates ticket lookup and hides matches after membership removal', async () => {
+      const names = await toolNames(token);
+      [
+        'get_card_by_ticket',
+        'set_card_cover',
+        'set_card_subscription',
+        'set_card_stopwatch',
+        'rename_attachment',
+        'delete_attachment',
+      ].forEach((name) => assert.ok(names.includes(name)));
+      const lookup = (board) => ({ boardId: board.id, ticketCode: ' case-bg-001 ' });
+      const search = () => run('search', { query: 'case-bg-001' });
+      const { results } = await search();
+      assert.deepEqual(
+        results.map((item) => item.boardId),
+        [first.board.id, second.board.id],
+      );
+      assert.equal((await run('get_card_by_ticket', lookup(first.board))).id, first.card.id);
+      assert.equal((await run('get_card_by_ticket', lookup(second.board))).id, second.card.id);
+      assert.equal((await run('fetch', { id: results[0].id })).metadata.ticketCode, 'CASE-BG-001');
+      await BoardMembership.destroyOne(second.membership.id);
+      assert.equal(
+        (await invoke('get_card_by_ticket', lookup(second.board))).content[0].text,
+        'Record not found.',
+      );
+      assert.equal((await search()).results.length, 1);
+      await deny('list_board_cards', { boardId: second.board.id });
+      await deny('search', { boardId: second.board.id, query: 'CASE-BG-001' });
+    });
+
+    it('starts, stops, corrects and clears time; subscriptions are private and work for viewers', async () => {
+      const { card, membership } = first;
+      const { id } = card;
+      const timer = (action, totalSeconds) =>
+        run('set_card_stopwatch', { id, action, totalSeconds });
+      await timer('set', 30);
+      await timer('start');
+      assert.ok((await read(card)).stopwatch.startedAt);
+      await deny('set_card_stopwatch', { id, action: 'start' });
+      await timer('set', 42);
+      assert.ok((await read(card)).stopwatch.startedAt);
+      await timer('stop');
+      const stopped = await read(card);
+      assert.equal(stopped.stopwatch.startedAt, null);
+      assert.ok(stopped.stopwatch.total >= 42);
+      await deny('set_card_stopwatch', { id, action: 'set' });
+      await deny('set_card_stopwatch', { id, action: 'set', totalSeconds: -1 });
+      await deny('set_card_stopwatch', { id, action: 'stop', totalSeconds: 99 });
+      await timer('clear');
+      assert.equal((await read(card)).stopwatch, null);
+      await BoardMembership.updateOne(membership.id).set({ role: BoardMembership.Roles.VIEWER });
+      try {
+        await deny('set_card_stopwatch', { id, action: 'start' });
+        await run('set_card_subscription', { id, isSubscribed: true });
+        assert.equal((await read(card)).isSubscribed, true);
+        assert.equal(await CardSubscription.count({ cardId: id, userId: user.id }), 0);
+        await deny('set_card_subscription', { id, isSubscribed: true, userId: user.id });
+        await run('set_card_subscription', { id, isSubscribed: false });
+        assert.equal((await read(card)).isSubscribed, false);
+      } finally {
+        await BoardMembership.updateOne(membership.id).set({ role: BoardMembership.Roles.EDITOR });
+      }
+    });
+
+    it('only accepts cover images from the same card and can clear the cover', async () => {
+      const { card } = first;
+      const file = await UploadedFile.qm.createOne({
+        type: UploadedFile.Types.ATTACHMENT,
+        size: '10',
+      });
+      const image = await Attachment.qm.createOne({
+        cardId: card.id,
+        type: Attachment.Types.FILE,
+        name: 'Cover',
+        data: {
+          uploadedFileId: file.id,
+          filename: 'cover.png',
+          image: { thumbnailsExtension: 'png' },
+        },
+      });
+      try {
+        const metadata = await run('get_record', { type: 'attachment', id: image.id });
+        assert.equal(metadata.canBeCover, true);
+        assert.equal(metadata.data, undefined);
+        const cover = { id: card.id, coverAttachmentId: image.id };
+        await run('set_card_cover', cover);
+        assert.equal((await read(card)).coverAttachmentId, image.id);
+        await run('set_card_cover', { id: card.id, coverAttachmentId: null });
+        assert.equal((await read(card)).coverAttachmentId, null);
+        const other = await Card.qm.createOne({
+          boardId: card.boardId,
+          listId: card.listId,
+          name: 'Other',
+          type: 'story',
+          ticketKind: 'generic',
+          position: 20,
+        });
+        await deny('set_card_cover', { ...cover, id: other.id });
+        const copy = await Attachment.qm.createOne({
+          cardId: other.id,
+          type: image.type,
+          name: image.name,
+          data: image.data,
+        });
+        await run('set_card_cover', cover);
+        await run('delete_attachment', { id: image.id });
+        assert.equal((await read(card)).coverAttachmentId, null);
+        assert.equal(await Attachment.findOne(image.id), undefined);
+        assert.ok(await Attachment.findOne(copy.id));
+        assert.ok(await UploadedFile.findOne(file.id));
+        await Attachment.qm.deleteOne(copy.id);
+      } finally {
+        await Attachment.qm.deleteOne(image.id);
+        await UploadedFile.qm.deleteOne(file.id);
+      }
+    });
+
+    it('lets editors delete attachments directly without deleting the card', async () => {
+      const { card, membership } = first;
+      const link = await Attachment.qm.createOne({
+        cardId: card.id,
+        type: Attachment.Types.LINK,
+        name: 'Reference',
+        data: { hostname: 'example.test', url: 'https://example.test/' },
+      });
+      const { id } = link;
+      await deny('set_card_cover', { id: card.id, coverAttachmentId: id });
+      await run('rename_attachment', { id, name: 'Updated link' });
+      await BoardMembership.updateOne(membership.id).set({ role: BoardMembership.Roles.VIEWER });
+      try {
+        await deny('rename_attachment', { id, name: 'Denied' });
+        await deny('delete_attachment', { id });
+        assert.equal((await Attachment.findOne(id)).name, 'Updated link');
+      } finally {
+        await BoardMembership.updateOne(membership.id).set({ role: BoardMembership.Roles.EDITOR });
+      }
+      assert.deepEqual(await run('delete_attachment', { id }), { id });
+      assert.equal(await Attachment.findOne(id), undefined);
+      assert.ok(await Card.findOne(card.id));
+      await deny('delete_attachment', { id });
+    });
+  });
+
   it('requires single-use browser approval to permanently delete the specific card in Trash', async function testPermanentDeletion() {
     this.timeout(15000);
     const { project } = await Project.qm.createOne({ name: 'Deletion workspace' }, { user });
     const { board, boardMembership, lists } = await Board.qm.createOne(
-      { projectId: project.id, name: 'Deletion board', position: 100 },
+      {
+        projectId: project.id,
+        name: 'Deletion board',
+        position: 100,
+        ticketingEnabled: true,
+        ticketPrefix: 'WS',
+      },
       { user },
     );
     const trash = lists.find(({ type }) => type === List.Types.TRASH);
@@ -661,6 +990,7 @@ describe('Planner MCP OAuth', () => {
       ['Delete this card', 'Do not delete'].map((name) =>
         Card.qm.createOne({
           name,
+          ticketKind: name === 'Delete this card' ? 'bugFixRequest' : 'generic',
           boardId: board.id,
           listId: trash.id,
           type: Card.Types.PROJECT,
@@ -722,6 +1052,14 @@ describe('Planner MCP OAuth', () => {
     assert.equal(await Card.findOne(card.id), undefined);
     assert.ok(await Card.findOne(other.id));
     await decide(approved, 'approve').expect(404);
+    const next = await Card.qm.createOne({
+      boardId: board.id,
+      listId: trash.id,
+      name: 'Next',
+      type: 'story',
+      ticketKind: 'bugFixRequest',
+    });
+    assert.equal(next.ticketCode, 'WS-BG-002');
   });
 
   it('uses the same tool discovery and card writes through the local SDK HTTP and stdio transports', async function testLocalTransports() {
@@ -793,6 +1131,8 @@ describe('Planner MCP OAuth', () => {
       const { tools: stdioTools } = await stdioClient.listTools();
       assert.deepEqual(stdioTools, httpTools);
       assert.ok(stdioTools.some(({ name }) => name === 'move_card'));
+      assert.ok(stdioTools.some(({ name }) => name === 'list_board_cards'));
+      assert.ok(stdioTools.some(({ name }) => name === 'delete_attachment'));
       assert.ok(
         stdioTools.every(
           ({ name }) => !/^(?:create|edit|delete)_(?:board|list|project)$/.test(name),
@@ -833,6 +1173,11 @@ describe('Planner MCP OAuth', () => {
           });
           assert.equal(move.structuredContent.id, id);
           assert.equal((await Card.findOne(id)).listId, to.id);
+          const boardPage = await local.callTool({
+            name: 'list_board_cards',
+            arguments: { boardId: board.id, listId: to.id, ticketKind: 'generic' },
+          });
+          assert.ok(boardPage.structuredContent.items.some((item) => item.id === id));
         }),
       );
     } finally {

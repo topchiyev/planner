@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Tickets auf diesem Board',
+      enable: 'Tickets aktivieren',
+      prefix: 'Ticketpräfix',
+      preview: 'Beispiel: {{code}}',
+      format: '1–16 Buchstaben (A–Z) oder Ziffern, beginnend mit einem Buchstaben.',
+      rules:
+        'Die Auswahl ist endgültig. Tickets können nur zwischen Listen dieses Boards verschoben und nicht kopiert werden. Gelöschte Nummern werden nie wiederverwendet.',
+      choose: 'Kartenart wählen',
+      generic: 'Allgemein',
+      featureRequest: 'Funktionswunsch',
+      changeRequest: 'Änderungsanfrage',
+      bugFixRequest: 'Fehlerbehebung',
+    },
     common: {
       appearance: 'Darstellung',
       themeMode_system: 'System',

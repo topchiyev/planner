@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Tiquets del tauler',
+      enable: 'Activa els tiquets',
+      prefix: 'Prefix del tiquet',
+      preview: 'Exemple: {{code}}',
+      format: 'Entre 1 i 16 lletres (A–Z) o dígits, començant amb una lletra.',
+      rules:
+        'La tria és definitiva. Els tiquets només es poden moure entre llistes d’aquest tauler i no es poden copiar. Els números eliminats no es reutilitzen.',
+      choose: 'Tria una categoria',
+      generic: 'Genèrica',
+      featureRequest: 'Petició de funcionalitat',
+      changeRequest: 'Petició de canvi',
+      bugFixRequest: 'Correcció d’error',
+    },
     common: {
       appearance: 'Aparença',
       themeMode_system: 'Sistema',

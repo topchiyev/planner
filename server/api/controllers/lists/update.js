@@ -116,6 +116,7 @@ module.exports = {
   },
 
   exits: {
+    ticketTransfer: { responseType: 'unprocessableEntity' },
     notEnoughRights: {
       responseType: 'forbidden',
     },
@@ -178,18 +179,22 @@ module.exports = {
 
     const values = _.pick(inputs, ['type', 'position', 'name', 'color']);
 
-    list = await sails.helpers.lists.updateOne.with({
-      project,
-      board,
-      record: list,
-      values: {
-        ...values,
-        project: nextProject,
-        board: nextBoard,
-      },
-      actorUser: currentUser,
-      request: this.req,
-    });
+    list = await sails.helpers.lists.updateOne
+      .with({
+        project,
+        board,
+        record: list,
+        values: {
+          ...values,
+          project: nextProject,
+          board: nextBoard,
+        },
+        actorUser: currentUser,
+        request: this.req,
+      })
+      .intercept('ticketTransfer', () => ({
+        ticketTransfer: 'A list containing tickets cannot change boards',
+      }));
 
     if (!list) {
       throw Errors.LIST_NOT_FOUND;

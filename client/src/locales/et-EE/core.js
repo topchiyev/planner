@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Tahvli piletid',
+      enable: 'Luba piletid',
+      prefix: 'Pileti eesliide',
+      preview: 'Näide: {{code}}',
+      format: '1–16 tähte (A–Z) või numbrit, alguses täht.',
+      rules:
+        'Valik on lõplik. Pileteid saab teisaldada ainult selle tahvli loendite vahel ja neid ei saa kopeerida. Kustutatud numbreid ei kasutata uuesti.',
+      choose: 'Vali kaardi liik',
+      generic: 'Üldine',
+      featureRequest: 'Funktsiooni soov',
+      changeRequest: 'Muudatustaotlus',
+      bugFixRequest: 'Veaparandus',
+    },
     common: {
       appearance: 'Välimus',
       themeMode_system: 'Süsteem',

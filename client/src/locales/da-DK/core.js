@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Sager på tavlen',
+      enable: 'Aktivér sager',
+      prefix: 'Sagspræfiks',
+      preview: 'Eksempel: {{code}}',
+      format: '1–16 bogstaver (A–Z) eller cifre, start med et bogstav.',
+      rules:
+        'Valget er permanent. Sager kan kun flyttes mellem lister på denne tavle og kan ikke kopieres. Slettede numre genbruges aldrig.',
+      choose: 'Vælg kortkategori',
+      generic: 'Generelt',
+      featureRequest: 'Funktionsønske',
+      changeRequest: 'Ændringsanmodning',
+      bugFixRequest: 'Fejlrettelse',
+    },
     common: {
       appearance: 'Udseende',
       themeMode_system: 'System',

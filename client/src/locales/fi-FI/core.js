@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Taulun tiketit',
+      enable: 'Ota tiketit käyttöön',
+      prefix: 'Tiketin etuliite',
+      preview: 'Esimerkki: {{code}}',
+      format: '1–16 kirjainta (A–Z) tai numeroa, alussa kirjain.',
+      rules:
+        'Valinta on pysyvä. Tikettejä voi siirtää vain tämän taulun listojen välillä eikä niitä voi kopioida. Poistettuja numeroita ei käytetä uudelleen.',
+      choose: 'Valitse kortin luokka',
+      generic: 'Yleinen',
+      featureRequest: 'Ominaisuuspyyntö',
+      changeRequest: 'Muutospyyntö',
+      bugFixRequest: 'Virheenkorjaus',
+    },
     common: {
       appearance: 'Ulkoasu',
       themeMode_system: 'Järjestelmä',

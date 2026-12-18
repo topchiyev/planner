@@ -6,6 +6,7 @@
 const { BSONRegExp } = require('mongodb');
 
 const { collection, transaction } = require('../../../../db/mongo');
+const { issue, lockPlacement } = require('../../../../utils/ticketing');
 const buildSearchParts = require('../../../../utils/build-query-parts');
 const { makeRowToModelTransformer } = require('../helpers');
 
@@ -18,7 +19,14 @@ const defaultFind = (criteria, { sort = 'id', limit } = {}) =>
 
 /* Query methods */
 
-const createOne = (values) => Card.create({ ...values }).fetch();
+const createOne = (values) =>
+  transaction(async () => {
+    const identity = await issue(values);
+    if (!identity || values.ticketCode !== undefined || values.ticketIndex !== undefined) {
+      throw Object.assign(new Error('Invalid ticket choice or placement'), { code: 'E_TICKET' });
+    }
+    return Card.create({ ...values, ...identity }).fetch();
+  });
 
 const getByIds = (ids) => defaultFind(ids);
 
@@ -204,8 +212,19 @@ const update = async (criteria, values) => {
 };
 
 const updateOne = async (criteria, values) => {
-  if (!_.isUndefined(values.isClosed)) {
+  if (values.listId || values.boardId || !_.isUndefined(values.isClosed)) {
     return transaction(async () => {
+      if (values.listId || values.boardId) {
+        const source = await Card.findOne(criteria);
+        if (!source || (source.ticketCode && values.boardId && values.boardId !== source.boardId)) {
+          return { card: null };
+        }
+        if (
+          !(await lockPlacement(values.boardId || source.boardId, values.listId || source.listId))
+        ) {
+          return { card: null };
+        }
+      }
       const card = await Card.updateOne(criteria).set({ ...values });
 
       let tasks;

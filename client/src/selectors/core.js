@@ -13,7 +13,8 @@ export const selectIsEditModeEnabled = ({ core: { isEditModeEnabled } }) => isEd
 
 export const selectFilterFocusNonce = ({ core: { filterFocusNonce } }) => filterFocusNonce;
 
-export const selectClipboard = ({ core: { clipboard } }) => clipboard;
+export const selectClipboard = ({ core: { clipboard, boardId } }) =>
+  clipboard?.restrictedBoardId && clipboard.restrictedBoardId !== boardId ? null : clipboard;
 
 export const selectConfig = ({ core: { config } }) => config;
 

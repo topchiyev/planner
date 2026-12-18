@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Tábla jegyei',
+      enable: 'Jegyek engedélyezése',
+      prefix: 'Jegy előtagja',
+      preview: 'Példa: {{code}}',
+      format: '1–16 betű (A–Z) vagy számjegy, az első karakter betű.',
+      rules:
+        'A választás végleges. A jegyek csak a tábla listái között mozgathatók, és nem másolhatók. A törölt számok nem használhatók fel újra.',
+      choose: 'Válasszon kártyafajtát',
+      generic: 'Általános',
+      featureRequest: 'Funkciókérés',
+      changeRequest: 'Módosítási kérelem',
+      bugFixRequest: 'Hibajavítás',
+    },
     common: {
       appearance: 'Megjelenés',
       themeMode_system: 'Rendszer',

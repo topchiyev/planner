@@ -5,10 +5,12 @@ const {
   getProjectReadScope,
   hasBoardRead,
 } = require('../utils/workspace-access');
+const { kinds } = require('../utils/ticketing');
 const { isId } = require('../utils/validators');
 const { READ_SCOPE } = require('./oauth-provider');
 const { records } = require('./workspace-records');
 
+const ticketPattern = /^[A-Z][A-Z0-9]{0,15}-(?:FR|CR|BG)-[0-9]{3,16}$/;
 const recordType = z.enum(Object.keys(records));
 const id = z
   .string()
@@ -75,6 +77,12 @@ const present = async (type, row, scope, textLimit = 16384) => {
     const member = await sails.models.user.findOne(row.userId).select(['name']);
     if (member) values.name = member.name;
   }
+  if (type === 'card') {
+    values.stopwatch = row.stopwatch ? baseFields(row.stopwatch, ['startedAt', 'total']) : null;
+  }
+  if (type === 'attachment') {
+    values.canBeCover = row.type === Attachment.Types.FILE && !!row.data?.image;
+  }
   if (type === 'notification' && scope.cardId) values.cardId = scope.cardId;
   return {
     ...values,
@@ -83,12 +91,18 @@ const present = async (type, row, scope, textLimit = 16384) => {
   };
 };
 
-const get = async (user, type, recordId) => {
-  const row = await findRecord(type, recordId);
+const getVisible = async (user, type, row) => {
   const scope = await authorizeRead(type, row, user);
   if (!scope) throw fail('Record not found.');
-  return present(type, row, scope);
+  const record = await present(type, row, scope);
+  if (type === 'card') {
+    record.isSubscribed = await sails.helpers.users.isCardSubscriber(user.id, row.id);
+  }
+  return record;
 };
+
+const get = async (user, type, recordId) =>
+  getVisible(user, type, await findRecord(type, recordId));
 
 const listCriteria = async (user, type, parent) => {
   if (type === 'project') {
@@ -125,7 +139,17 @@ const page = async (user, type, criteria, limit, afterId) => {
   return { items, nextAfterId: rows.length > limit ? rows[limit - 1].id : null };
 };
 
-const search = async (user, query) => {
+const nameOrTicket = (query) => {
+  const name = { name: { contains: query } };
+  const ticketCode = query.toUpperCase();
+  return ticketPattern.test(ticketCode) ? { or: [name, { ticketCode }] } : name;
+};
+
+const searchScopes = async (user, boardId) => {
+  if (boardId) {
+    await get(user, 'board', boardId);
+    return { card: { boardId } };
+  }
   const { fullProjectIds, memberOrManagedProjectIds, partialBoards } =
     await getWorkspaceReadScope(user);
   const ids = [...new Set([...fullProjectIds, ...memberOrManagedProjectIds])];
@@ -134,18 +158,19 @@ const search = async (user, query) => {
   };
   const fullBoards = await sails.models.board.find(boardCriteria).select(['id']);
   const cardCriteria = { boardId: fullBoards.map(({ id: v }) => v) };
-  const scopes = { project: { id: ids }, board: boardCriteria, card: cardCriteria };
+  return { project: { id: ids }, board: boardCriteria, card: cardCriteria };
+};
+
+const search = async (user, query, boardId) => {
+  const scopes = await searchScopes(user, boardId);
   const pages = await Promise.all(
     Object.entries(scopes).map(async ([type, criteria]) => {
-      const results = await page(
-        user,
-        type,
-        { and: [criteria, { name: { contains: query } }] },
-        15,
-      );
+      const match = type === 'card' ? nameOrTicket(query) : { name: { contains: query } };
+      const results = await page(user, type, { and: [criteria, match] }, 15);
       return results.items.map((row) => ({
         id: `${type}:${row.id}`,
         title: row.name,
+        ...(type === 'card' && baseFields(row, ['boardId', 'listId', 'ticketCode'])),
         url: row.url,
         text: row.description?.slice(0, 1000) || row.name,
       }));
@@ -180,12 +205,52 @@ const workspaceTools = [
     },
   },
   {
+    name: 'list_board_cards',
+    scope: READ_SCOPE,
+    description:
+      'Page through cards on one board. Defaults to active and closed lists; choose archive, trash or all explicitly. Filter by list, ticket kind, name or exact ticket code.',
+    schema: z.strictObject({
+      boardId: id,
+      listId: id.optional(),
+      scope: z.enum(['board', 'archive', 'trash', 'all']).default('board'),
+      ticketKind: z.enum(kinds).optional(),
+      query: z.string().trim().min(1).max(128).optional(),
+      limit: z.number().int().min(1).max(50).default(25),
+      afterId: id.optional(),
+    }),
+    async run({ user }, { boardId, listId, scope, ticketKind, query, limit, afterId }) {
+      await get(user, 'board', boardId);
+      const criteria = { boardId };
+      if (listId) criteria.id = listId;
+      if (scope !== 'all') criteria.type = scope === 'board' ? List.KANBAN_TYPES : scope;
+      const lists = await List.find(criteria).select(['id']);
+      if (!lists.length) return { items: [], nextAfterId: null };
+      const filters = [{ boardId, listId: lists.map((list) => list.id) }];
+      // Legacy Generic cards may have no ticket_kind field at all.
+      if (ticketKind)
+        filters.push(ticketKind === 'generic' ? { ticketCode: null } : { ticketKind });
+      if (query) filters.push(nameOrTicket(query));
+      return page(user, 'card', { and: filters }, limit, afterId);
+    },
+  },
+  {
+    name: 'get_card_by_ticket',
+    scope: READ_SCOPE,
+    description:
+      'Get an exact ticket on a specified board. Codes can repeat across boards. Use search first if the board ID is unknown.',
+    schema: { boardId: id, ticketCode: z.string().trim().toUpperCase().regex(ticketPattern) },
+    async run({ user }, { boardId, ticketCode }) {
+      return getVisible(user, 'card', await Card.findOne({ boardId, ticketCode }));
+    },
+  },
+  {
     name: 'search',
     scope: READ_SCOPE,
-    description: 'Search the names of visible Planner projects, boards, and cards.',
-    schema: { query: z.string().trim().min(1).max(128) },
-    async run({ user }, { query }) {
-      return search(user, query);
+    description:
+      'Search visible names or an exact ticket code. With boardId, return only cards on that board. Check boardId before acting on repeated codes.',
+    schema: { query: z.string().trim().min(1).max(128), boardId: id.optional() },
+    async run({ user }, { query, boardId }) {
+      return search(user, query, boardId);
     },
   },
   {
@@ -206,7 +271,15 @@ const workspaceTools = [
         title: row.name,
         text: row.description || row.name,
         url: row.url,
-        metadata: baseFields(row, ['projectId', 'boardId', 'listId', 'dueDate']),
+        metadata: baseFields(row, [
+          'projectId',
+          'boardId',
+          'listId',
+          'dueDate',
+          'ticketCode',
+          'ticketKind',
+          'ticketIndex',
+        ]),
       };
     },
   },

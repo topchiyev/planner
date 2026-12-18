@@ -37,6 +37,12 @@ const ActionsStep = React.memo(({ listId, onNameEdit, onCardAdd, onClose }) => {
 
   const list = useSelector((state) => selectListById(state, listId));
 
+  const hasTickets = useSelector((state) =>
+    selectors
+      .selectCardIdsByListId(state, listId)
+      .some((id) => selectors.selectCardById(state, id).ticketCode),
+  );
+
   const dispatch = useDispatch();
   const [t] = useTranslation();
   const [step, openStep, handleBack] = useSteps();
@@ -165,12 +171,14 @@ const ActionsStep = React.memo(({ listId, onNameEdit, onCardAdd, onClose }) => {
               context: 'title',
             })}
           </Menu.Item>
-          <Menu.Item className={styles.menuItem} onClick={handleMoveClick}>
-            <Icon name="share square outline" className={styles.menuItemIcon} />
-            {t('action.moveList', {
-              context: 'title',
-            })}
-          </Menu.Item>
+          {!hasTickets && (
+            <Menu.Item className={styles.menuItem} onClick={handleMoveClick}>
+              <Icon name="share square outline" className={styles.menuItemIcon} />
+              {t('action.moveList', {
+                context: 'title',
+              })}
+            </Menu.Item>
+          )}
           {list.type === ListTypes.CLOSED && (
             <Menu.Item className={styles.menuItem} onClick={handleArchiveCardsClick}>
               <Icon name="folder open outline" className={styles.menuItemIcon} />

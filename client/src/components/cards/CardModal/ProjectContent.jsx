@@ -45,6 +45,8 @@ import Attachments from '../../attachments/Attachments';
 import AddAttachmentStep from '../../attachments/AddAttachmentStep';
 import AddCustomFieldGroupStep from '../../custom-field-groups/AddCustomFieldGroupStep';
 
+import TicketIdentity from '../TicketIdentity';
+
 import styles from './ProjectContent.module.scss';
 
 const ProjectContent = React.memo(() => {
@@ -357,6 +359,9 @@ const ProjectContent = React.memo(() => {
           <div className={styles.headerWrapper}>
             <Icon name={CardTypeIcons[CardTypes.PROJECT]} className={styles.moduleIcon} />
             <div className={styles.headerTitleWrapper}>
+              {(card.ticketCode || board.ticketingEnabled) && (
+                <TicketIdentity details code={card.ticketCode} kind={card.ticketKind} />
+              )}
               {canEditName ? (
                 <NameField defaultValue={card.name} onUpdate={handleNameUpdate} />
               ) : (

@@ -15,6 +15,8 @@ import { BoardViews } from '../../../constants/Enums';
 import UserAvatar from '../../users/UserAvatar';
 import LabelChip from '../../labels/LabelChip';
 
+import TicketIdentity from '../TicketIdentity';
+
 import styles from './InlineContent.module.scss';
 
 const InlineContent = React.memo(({ cardId }) => {
@@ -90,7 +92,10 @@ const InlineContent = React.memo(({ cardId }) => {
       <span
         className={classNames(styles.attachments, styles.name, card.isClosed && styles.nameClosed)}
       >
-        <div className={styles.hidable}>{card.name}</div>
+        <div className={styles.hidable}>
+          <TicketIdentity code={card.ticketCode} kind={card.ticketKind} />
+          {card.name}
+        </div>
       </span>
       {descriptionText && (
         <span className={classNames(styles.attachments, styles.descriptionText, styles.hidable)}>

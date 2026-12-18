@@ -152,7 +152,7 @@ const ShortcutsProvider = React.memo(({ children }) => {
       const isManager = selectors.selectIsCurrentUserManagerForCurrentProject(state);
       const boardMembership = selectors.selectCurrentUserMembershipForCurrentBoard(state);
 
-      if (!canCopyCard(isManager, boardMembership)) {
+      if (card.ticketCode || !canCopyCard(isManager, boardMembership)) {
         return;
       }
 

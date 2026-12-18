@@ -30,6 +30,10 @@
  *               - type
  *               - name
  *             properties:
+ *               ticketKind:
+ *                 type: string
+ *                 enum: [generic, featureRequest, changeRequest, bugFixRequest]
+ *                 description: Required on ticket-enabled destinations. Cannot be changed after creation.
  *               type:
  *                 type: string
  *                 enum: [project, story]
@@ -104,6 +108,7 @@
  */
 
 const { isDueDate, isStopwatch } = require('../../../utils/validators');
+const { kinds } = require('../../../utils/ticketing');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -120,6 +125,7 @@ const Errors = {
 
 module.exports = {
   inputs: {
+    ticketKind: { type: 'string', isIn: kinds },
     listId: {
       ...idInput,
       required: true,
@@ -160,6 +166,7 @@ module.exports = {
   },
 
   exits: {
+    invalidTicket: { responseType: 'unprocessableEntity' },
     notEnoughRights: {
       responseType: 'forbidden',
     },
@@ -173,6 +180,14 @@ module.exports = {
 
   async fn(inputs) {
     const { currentUser } = this.req;
+    if (
+      ['ticketCode', 'ticketIndex'].some(
+        (key) =>
+          Object.hasOwn(this.req.body || {}, key) || Object.hasOwn(this.req.query || {}, key),
+      )
+    ) {
+      throw { invalidTicket: 'Ticket identity cannot be edited' };
+    }
 
     const { list, board, project } = await sails.helpers.lists
       .getPathToProjectById(inputs.listId)
@@ -192,6 +207,7 @@ module.exports = {
     }
 
     const values = _.pick(inputs, [
+      'ticketKind',
       'type',
       'position',
       'name',
@@ -212,6 +228,9 @@ module.exports = {
         },
         request: this.req,
       })
+      .intercept('invalidTicket', () => ({
+        invalidTicket: 'Choose a valid ticket kind for the destination board',
+      }))
       .intercept('positionMustBeInValues', () => Errors.POSITION_MUST_BE_PRESENT);
 
     return {

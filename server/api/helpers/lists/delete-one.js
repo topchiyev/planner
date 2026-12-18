@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../db/mongo');
+
 module.exports = {
   inputs: {
     record: {
@@ -29,20 +31,15 @@ module.exports = {
   async fn(inputs) {
     const trashList = await List.qm.getOneTrashByBoardId(inputs.board.id);
 
-    const { cards } = await Card.qm.update(
-      {
-        listId: inputs.record.id,
-      },
-      {
-        listId: trashList.id,
-        position: null,
-        listChangedAt: new Date().toISOString(),
-      },
-    );
-
-    // TODO: create actions and notifications
-
-    const list = await List.qm.deleteOne(inputs.record.id);
+    const { list, cards } = await transaction(async () => {
+      const removed = await List.qm.deleteOne({ id: inputs.record.id, boardId: inputs.board.id });
+      if (!removed) return { list: null };
+      const result = await Card.qm.update(
+        { listId: removed.id, boardId: inputs.board.id },
+        { listId: trashList.id, position: null, listChangedAt: new Date().toISOString() },
+      );
+      return { list: removed, cards: result.cards };
+    });
 
     if (list) {
       sails.sockets.broadcast(

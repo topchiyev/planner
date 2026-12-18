@@ -16,6 +16,8 @@ import TimeAgo from '../../common/TimeAgo';
 import LabelChip from '../../labels/LabelChip';
 import CustomFieldValueChip from '../../custom-field-values/CustomFieldValueChip';
 
+import TicketIdentity from '../TicketIdentity';
+
 import styles from './StoryContent.module.scss';
 
 const StoryContent = React.memo(({ cardId }) => {
@@ -102,6 +104,7 @@ const StoryContent = React.memo(({ cardId }) => {
           </span>
         )}
         <div className={classNames(styles.name, card.isClosed && styles.nameClosed)}>
+          <TicketIdentity code={card.ticketCode} kind={card.ticketKind} />
           {card.name}
         </div>
         {card.description && <div className={styles.descriptionText}>{descriptionText}</div>}

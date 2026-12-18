@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Doska so‘rovlari',
+      enable: 'So‘rovlarni yoqish',
+      prefix: 'So‘rov prefiksi',
+      preview: 'Misol: {{code}}',
+      format: 'Harf bilan boshlanuvchi 1–16 ta harf (A–Z) yoki raqam.',
+      rules:
+        'Tanlov o‘zgarmaydi. So‘rovlarni faqat shu doska ro‘yxatlari orasida ko‘chirish mumkin, nusxalash mumkin emas. O‘chirilgan raqamlar qayta ishlatilmaydi.',
+      choose: 'Karta turini tanlang',
+      generic: 'Oddiy',
+      featureRequest: 'Funksiya so‘rovi',
+      changeRequest: 'O‘zgartirish so‘rovi',
+      bugFixRequest: 'Xatoni tuzatish',
+    },
     common: {
       appearance: 'Ko‘rinish',
       themeMode_system: 'Tizim',

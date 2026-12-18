@@ -32,6 +32,14 @@ const indexes = {
   list: [index('board_id', 'position'), index('board_id', 'type')],
   label: [index('board_id', 'position')],
   card: [
+    {
+      ...unique('board_id', 'ticket_kind', 'ticket_index'),
+      partialFilterExpression: { ticket_index: { $type: 'number' } },
+    },
+    {
+      ...unique('board_id', 'ticket_code'),
+      partialFilterExpression: { ticket_code: { $type: 'string' } },
+    },
     index('board_id'),
     { key: { list_id: 1, list_changed_at: -1, _id: -1 } },
     index('list_id', 'position'),

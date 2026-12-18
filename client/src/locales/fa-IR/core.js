@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'تیکت‌های تخته',
+      enable: 'فعال کردن تیکت‌ها',
+      prefix: 'پیشوند تیکت',
+      preview: 'نمونه: {{code}}',
+      format: '۱ تا ۱۶ حرف لاتین (A–Z) یا رقم، با حرف شروع شود.',
+      rules:
+        'انتخاب نهایی است. تیکت‌ها فقط بین فهرست‌های همین تخته جابه‌جا می‌شوند و قابل کپی نیستند. شماره‌های حذف‌شده دوباره استفاده نمی‌شوند.',
+      choose: 'دستهٔ کارت را انتخاب کنید',
+      generic: 'عمومی',
+      featureRequest: 'درخواست قابلیت',
+      changeRequest: 'درخواست تغییر',
+      bugFixRequest: 'درخواست رفع اشکال',
+    },
     common: {
       appearance: 'ظاهر',
       themeMode_system: 'سیستم',

@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Pano talepleri',
+      enable: 'Talepleri etkinleştir',
+      prefix: 'Talep ön eki',
+      preview: 'Örnek: {{code}}',
+      format: 'Harfle başlayan 1–16 harf (A–Z) veya rakam.',
+      rules:
+        'Seçim kalıcıdır. Talepler yalnızca bu panonun listeleri arasında taşınabilir ve kopyalanamaz. Silinen numaralar tekrar kullanılmaz.',
+      choose: 'Kart türünü seçin',
+      generic: 'Genel',
+      featureRequest: 'Özellik talebi',
+      changeRequest: 'Değişiklik talebi',
+      bugFixRequest: 'Hata düzeltme talebi',
+    },
     common: {
       appearance: 'Görünüm',
       themeMode_system: 'Sistem',

@@ -19,6 +19,19 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: '看板工单',
+      enable: '启用工单',
+      prefix: '工单前缀',
+      preview: '示例：{{code}}',
+      format: '使用 1 至 16 个字母（A–Z）或数字，以字母开头。',
+      rules: '选择后无法更改。工单只能在此看板的列表之间移动，不能复制。删除后不会重复使用编号。',
+      choose: '选择卡片类别',
+      generic: '普通',
+      featureRequest: '功能请求',
+      changeRequest: '变更请求',
+      bugFixRequest: '错误修复请求',
+    },
     common: {
       appearance: '外观',
       themeMode_system: '跟随系统',

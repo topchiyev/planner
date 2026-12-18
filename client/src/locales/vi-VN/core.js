@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Phiếu trên bảng',
+      enable: 'Bật phiếu',
+      prefix: 'Tiền tố phiếu',
+      preview: 'Ví dụ: {{code}}',
+      format: '1–16 chữ cái (A–Z) hoặc chữ số, bắt đầu bằng chữ cái.',
+      rules:
+        'Không thể đổi lựa chọn. Chỉ có thể di chuyển phiếu giữa các danh sách trên bảng này và không thể sao chép. Số đã xóa không được dùng lại.',
+      choose: 'Chọn loại thẻ',
+      generic: 'Thông thường',
+      featureRequest: 'Yêu cầu tính năng',
+      changeRequest: 'Yêu cầu thay đổi',
+      bugFixRequest: 'Yêu cầu sửa lỗi',
+    },
     common: {
       appearance: 'Giao diện',
       themeMode_system: 'Hệ thống',

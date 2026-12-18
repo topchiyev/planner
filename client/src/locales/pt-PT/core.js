@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Pedidos do quadro',
+      enable: 'Ativar pedidos',
+      prefix: 'Prefixo do pedido',
+      preview: 'Exemplo: {{code}}',
+      format: 'Use 1 a 16 letras (A–Z) ou dígitos, começando por uma letra.',
+      rules:
+        'A escolha é definitiva. Os pedidos só podem ser movidos entre listas deste quadro e não podem ser copiados. Os números eliminados nunca são reutilizados.',
+      choose: 'Escolha uma categoria',
+      generic: 'Genérico',
+      featureRequest: 'Pedido de funcionalidade',
+      changeRequest: 'Pedido de alteração',
+      bugFixRequest: 'Correção de erro',
+    },
     common: {
       appearance: 'Aparência',
       themeMode_system: 'Sistema',

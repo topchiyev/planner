@@ -27,6 +27,10 @@
  *           schema:
  *             type: object
  *             properties:
+ *               ticketKind:
+ *                 type: string
+ *                 enum: [generic, featureRequest, changeRequest, bugFixRequest]
+ *                 description: Required on ticket-enabled destinations. Cannot be changed after creation.
  *               boardId:
  *                 type: string
  *                 description: ID of the board to duplicate the card to
@@ -124,6 +128,7 @@
  *         $ref: '#/components/responses/UnprocessableEntity'
  */
 
+const { kinds } = require('../../../utils/ticketing');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -149,6 +154,7 @@ const Errors = {
 
 module.exports = {
   inputs: {
+    ticketKind: { type: 'string', isIn: kinds },
     id: {
       ...idInput,
       required: true,
@@ -168,6 +174,7 @@ module.exports = {
   },
 
   exits: {
+    invalidTicket: { responseType: 'unprocessableEntity' },
     notEnoughRights: {
       responseType: 'forbidden',
     },
@@ -190,6 +197,14 @@ module.exports = {
 
   async fn(inputs) {
     const { currentUser } = this.req;
+    if (
+      ['ticketCode', 'ticketIndex'].some(
+        (key) =>
+          Object.hasOwn(this.req.body || {}, key) || Object.hasOwn(this.req.query || {}, key),
+      )
+    ) {
+      throw { invalidTicket: 'Ticket identity cannot be edited' };
+    }
 
     const { card, list, board, project } = await sails.helpers.cards
       .getPathToProjectById(inputs.id)
@@ -249,7 +264,7 @@ module.exports = {
       }
     }
 
-    const values = _.pick(inputs, ['position', 'name']);
+    const values = _.pick(inputs, ['position', 'name', 'ticketKind']);
 
     const {
       card: nextCard,
@@ -276,6 +291,12 @@ module.exports = {
         },
         request: this.req,
       })
+      .intercept('invalidTicket', () => ({
+        invalidTicket: 'Choose a valid ticket kind for the destination board',
+      }))
+      .intercept('ticketTransfer', () => ({
+        invalidTicket: 'Tickets cannot be copied or moved to another board',
+      }))
       .intercept('positionMustBeInValues', () => Errors.POSITION_MUST_BE_PRESENT)
       .intercept('listMustBeInValues', () => Errors.LIST_MUST_BE_PRESENT);
 

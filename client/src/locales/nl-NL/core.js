@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Tickets op het bord',
+      enable: 'Tickets inschakelen',
+      prefix: 'Ticketvoorvoegsel',
+      preview: 'Voorbeeld: {{code}}',
+      format: '1–16 letters (A–Z) of cijfers, beginnend met een letter.',
+      rules:
+        'De keuze is definitief. Tickets kunnen alleen tussen lijsten op dit bord worden verplaatst en niet worden gekopieerd. Verwijderde nummers worden nooit hergebruikt.',
+      choose: 'Kies een kaartsoort',
+      generic: 'Algemeen',
+      featureRequest: 'Functieverzoek',
+      changeRequest: 'Wijzigingsverzoek',
+      bugFixRequest: 'Foutoplossing',
+    },
     common: {
       appearance: 'Weergave',
       themeMode_system: 'Systeem',

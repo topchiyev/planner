@@ -46,6 +46,14 @@ For development with hot reload, run `npm install`, `npm run server:db:init`, an
 
 Open the account menu and choose **Settings → Account → Appearance**. **System** (the default) follows the device as it changes. **Light** and **Dark** override the device for this account, including on other devices. The sign-in page follows the device until an account is loaded.
 
+### Board ticketing
+
+Project managers can turn on **Board settings → Preferences → Board ticketing**. Enter a prefix (1–16 letters A–Z or digits, starting with a letter) and save. Planner trims and uppercases it. Existing cards stay Generic. Boards may share a prefix, so share a card link or include the board name with a reference.
+
+Choose **Generic**, **Feature request (FR)**, **Change request (CR)** or **Bug fix request (BG)** for each new card. The choice is permanent and independent of the Project/Story layout. Generic cards have no number. Each board counts each request kind separately, starting at 001. Changing the prefix affects future codes only: after `WS-BG-005`, changing to `OPS` yields `OPS-BG-006`.
+
+Generic cards move normally. Copying one requires a new choice if the destination uses ticketing. Numbered cards can move between lists on their board but cannot be copied or moved to another board, even as part of a list or after ticketing is turned off. Archive, Trash and restore work as usual. Permanent deletion never frees a number. Disabling and re-enabling preserves the counters.
+
 ### MCP
 
 MCP is off by default. `MCP_ENABLED=true` enables the Streamable HTTP endpoint at `/mcp` (relative to `BASE_URL`). The transport negotiates version `2025-11-25` or compatible revisions such as `2025-06-18` with the SDK. Remote clients require HTTPS and a strong `SECRET_KEY`. Behind a reverse proxy, preserve the public Host, forward the HTTPS scheme, and set `TRUST_PROXY=true` only if clients cannot bypass the trusted proxy. For a subpath install, route the OAuth `/.well-known/` discovery URLs to Planner as well. Plain HTTP is for loopback development only.

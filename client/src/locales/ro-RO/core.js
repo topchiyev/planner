@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Tichetele panoului',
+      enable: 'Activează tichetele',
+      prefix: 'Prefixul tichetului',
+      preview: 'Exemplu: {{code}}',
+      format: '1–16 litere (A–Z) sau cifre, începând cu o literă.',
+      rules:
+        'Alegerea este definitivă. Tichetele se pot muta doar între listele acestui panou și nu se pot copia. Numerele șterse nu se refolosesc.',
+      choose: 'Alege categoria cardului',
+      generic: 'General',
+      featureRequest: 'Cerere de funcționalitate',
+      changeRequest: 'Cerere de modificare',
+      bugFixRequest: 'Corectare eroare',
+    },
     common: {
       appearance: 'Aspect',
       themeMode_system: 'Sistem',

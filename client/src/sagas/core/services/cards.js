@@ -538,6 +538,7 @@ export function* duplicateCard(id, data) {
   const { cardId: currentCardId } = yield select(selectors.selectPath);
   const sourceCard = yield select(selectors.selectCardById, id);
 
+  if (sourceCard?.ticketCode) return;
   const boardId = data.boardId || sourceCard.boardId;
   const listId = data.listId || sourceCard.listId;
 
@@ -547,6 +548,18 @@ export function* duplicateCard(id, data) {
   const nextData = {
     ...data,
   };
+
+  const destination = yield select(selectors.selectBoardById, boardId);
+  if (destination.ticketingEnabled) {
+    if (yield select((state) => state.core.choosingTicket)) return;
+    yield put({ type: ActionTypes.TICKET_CHOICE_REQUEST });
+    const { choice } = yield race({
+      choice: take(ActionTypes.TICKET_CHOICE_RESOLVE),
+      navigation: take(LOCATION_CHANGE_HANDLE),
+    });
+    if (!choice?.payload.kind) return;
+    nextData.ticketKind = choice.payload.kind;
+  }
 
   if (!nextData.position && isListFinite(list)) {
     const index = yield select(selectors.selectCardIndexById, id);
@@ -646,12 +659,15 @@ export function* copyCard(id) {
 }
 
 export function* cutCard(id) {
-  yield put(actions.cutCard(id));
+  const card = yield select(selectors.selectCardById, id);
+  yield put(actions.cutCard(id, card?.ticketCode ? card.boardId : null));
 }
 
 export function* pasteCard(listId) {
   const list = yield select(selectors.selectListById, listId);
   const clipboard = yield select(selectors.selectClipboard);
+  if (!clipboard || (clipboard.restrictedBoardId && clipboard.restrictedBoardId !== list.boardId))
+    return;
   const sourceCard = yield select(selectors.selectCardById, clipboard.cardId);
 
   yield put(actions.pasteCard());

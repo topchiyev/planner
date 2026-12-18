@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'تذاكر اللوحة',
+      enable: 'تفعيل التذاكر',
+      prefix: 'بادئة التذكرة',
+      preview: 'مثال: {{code}}',
+      format: 'من 1 إلى 16 حرفًا لاتينيًا (A–Z) أو رقمًا، تبدأ بحرف.',
+      rules:
+        'الاختيار نهائي. يمكن نقل التذاكر بين قوائم هذه اللوحة فقط ولا يمكن نسخها. لا تُستخدم الأرقام المحذوفة مجددًا.',
+      choose: 'اختر فئة البطاقة',
+      generic: 'عامة',
+      featureRequest: 'طلب ميزة',
+      changeRequest: 'طلب تغيير',
+      bugFixRequest: 'طلب إصلاح خلل',
+    },
     common: {
       appearance: 'المظهر',
       themeMode_system: 'النظام',

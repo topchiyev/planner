@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Ärenden på tavlan',
+      enable: 'Aktivera ärenden',
+      prefix: 'Ärendeprefix',
+      preview: 'Exempel: {{code}}',
+      format: '1–16 bokstäver (A–Z) eller siffror, börja med en bokstav.',
+      rules:
+        'Valet är permanent. Ärenden får endast flyttas mellan listor på denna tavla och kan inte kopieras. Borttagna nummer återanvänds aldrig.',
+      choose: 'Välj kortkategori',
+      generic: 'Allmänt',
+      featureRequest: 'Funktionsönskemål',
+      changeRequest: 'Ändringsbegäran',
+      bugFixRequest: 'Felrättning',
+    },
     common: {
       appearance: 'Utseende',
       themeMode_system: 'System',

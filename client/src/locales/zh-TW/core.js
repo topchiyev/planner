@@ -19,6 +19,19 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: '看板工單',
+      enable: '啟用工單',
+      prefix: '工單前綴',
+      preview: '範例：{{code}}',
+      format: '使用 1 至 16 個字母（A–Z）或數字，以字母開頭。',
+      rules: '選擇後無法變更。工單只能在此看板的列表之間移動，不能複製。刪除後不會重複使用編號。',
+      choose: '選擇卡片類別',
+      generic: '一般',
+      featureRequest: '功能請求',
+      changeRequest: '變更請求',
+      bugFixRequest: '錯誤修正請求',
+    },
     common: {
       appearance: '外觀',
       themeMode_system: '跟隨系統',

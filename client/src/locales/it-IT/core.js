@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Ticket della bacheca',
+      enable: 'Abilita ticket',
+      prefix: 'Prefisso ticket',
+      preview: 'Esempio: {{code}}',
+      format: 'Da 1 a 16 lettere (A–Z) o cifre, iniziando con una lettera.',
+      rules:
+        'La scelta è definitiva. I ticket si possono spostare solo tra liste di questa bacheca e non si possono copiare. I numeri eliminati non vengono riutilizzati.',
+      choose: 'Scegli una categoria',
+      generic: 'Generica',
+      featureRequest: 'Richiesta di funzionalità',
+      changeRequest: 'Richiesta di modifica',
+      bugFixRequest: 'Correzione di errore',
+    },
     common: {
       appearance: 'Aspetto',
       themeMode_system: 'Sistema',

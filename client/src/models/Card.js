@@ -16,6 +16,9 @@ export default class extends BaseModel {
   static fields = {
     id: attr(),
     type: attr(),
+    ticketKind: attr(),
+    ticketIndex: attr(),
+    ticketCode: attr(),
     position: attr(),
     name: attr(),
     description: attr(),

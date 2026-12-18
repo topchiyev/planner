@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { acceptsKind } = require('../../../utils/ticketing');
+
 module.exports = {
   inputs: {
     values: {
@@ -19,6 +21,7 @@ module.exports = {
   },
 
   exits: {
+    invalidTicket: {},
     positionMustBeInValues: {},
   },
 
@@ -32,6 +35,8 @@ module.exports = {
     } else {
       delete values.isDueCompleted;
     }
+
+    if (!acceptsKind(values.board.ticketingEnabled, values.ticketKind)) throw 'invalidTicket';
 
     if (sails.helpers.lists.isFinite(values.list)) {
       if (_.isUndefined(values.position)) {
@@ -79,13 +84,18 @@ module.exports = {
       values.isClosed = true;
     }
 
-    const card = await Card.qm.createOne({
-      ...values,
-      boardId: values.board.id,
-      listId: values.list.id,
-      creatorUserId: values.creatorUser.id,
-      listChangedAt: new Date().toISOString(),
-    });
+    const card = await Card.qm
+      .createOne({
+        ...values,
+        boardId: values.board.id,
+        listId: values.list.id,
+        creatorUserId: values.creatorUser.id,
+        listChangedAt: new Date().toISOString(),
+      })
+      .catch((error) => {
+        if (error.code === 'E_TICKET') throw 'invalidTicket';
+        throw error;
+      });
 
     sails.sockets.broadcast(
       `board:${card.boardId}`,

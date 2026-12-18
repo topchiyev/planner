@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: '보드 티켓',
+      enable: '티켓 사용',
+      prefix: '티켓 접두사',
+      preview: '예: {{code}}',
+      format: '영문자로 시작하는 1~16자의 영문자(A–Z) 또는 숫자.',
+      rules:
+        '선택한 종류는 변경할 수 없습니다. 티켓은 이 보드의 목록 사이에서만 이동할 수 있으며 복사할 수 없습니다. 삭제한 번호는 다시 사용하지 않습니다.',
+      choose: '카드 종류 선택',
+      generic: '일반',
+      featureRequest: '기능 요청',
+      changeRequest: '변경 요청',
+      bugFixRequest: '버그 수정 요청',
+    },
     common: {
       appearance: '화면 테마',
       themeMode_system: '시스템',

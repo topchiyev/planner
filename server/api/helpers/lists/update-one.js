@@ -3,6 +3,9 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../db/mongo');
+const { lockPlacement } = require('../../../utils/ticketing');
+
 module.exports = {
   inputs: {
     record: {
@@ -31,6 +34,7 @@ module.exports = {
   },
 
   exits: {
+    ticketTransfer: {},
     boardInValuesMustBelongToProject: {},
   },
 
@@ -57,100 +61,112 @@ module.exports = {
 
     const board = values.board || inputs.board;
 
-    if (!_.isUndefined(values.position)) {
-      const lists = await sails.helpers.boards.getKanbanListsById(board.id, inputs.record.id);
+    const applyPlacement = async () => {
+      const changes = { ...values };
+      const changedPositions = [];
+      let cardIdsByLabelId;
+      let prevLabels;
+      if (values.board) {
+        if (!(await lockPlacement(inputs.board.id, inputs.record.id)))
+          return { list: null, changedPositions };
+        const ticket = await Card.find({
+          listId: inputs.record.id,
+          ticketCode: { '!=': null },
+        }).limit(1);
+        if (ticket.length) throw 'ticketTransfer';
+      }
+      if (!_.isUndefined(values.position)) {
+        const lists = await sails.helpers.boards.getKanbanListsById(board.id, inputs.record.id);
 
-      const { position, repositions } = sails.helpers.utils.insertToPositionables(
-        values.position,
-        lists,
-      );
+        const { position, repositions } = sails.helpers.utils.insertToPositionables(
+          values.position,
+          lists,
+        );
 
-      values.position = position;
+        changes.position = position;
 
-      if (repositions.length > 0) {
-        // eslint-disable-next-line no-restricted-syntax
-        for (const reposition of repositions) {
-          // eslint-disable-next-line no-await-in-loop
-          await List.qm.updateOne(
-            {
-              id: reposition.record.id,
-              boardId: reposition.record.boardId,
-            },
-            {
-              position: reposition.position,
-            },
-          );
+        if (repositions.length > 0) {
+          // eslint-disable-next-line no-restricted-syntax
+          for (const reposition of repositions) {
+            // eslint-disable-next-line no-await-in-loop
+            await List.qm.updateOne(
+              {
+                id: reposition.record.id,
+                boardId: reposition.record.boardId,
+              },
+              {
+                position: reposition.position,
+              },
+            );
 
-          sails.sockets.broadcast(`board:${board.id}`, 'listUpdate', {
-            item: {
-              id: reposition.record.id,
-              position: reposition.position,
-            },
-          });
-
-          // TODO: send webhooks
+            changedPositions.push({ id: reposition.record.id, position: reposition.position });
+          }
         }
       }
-    }
 
-    let cardIdsByLabelId;
-    let prevLabels;
+      if (values.board) {
+        const cards = await Card.qm.getByListId(inputs.record.id);
+        const cardIds = sails.helpers.utils.mapRecords(cards);
 
-    if (values.board) {
-      const cards = await Card.qm.getByListId(inputs.record.id);
-      const cardIds = sails.helpers.utils.mapRecords(cards);
+        const cardLabels = await CardLabel.qm.getByCardIds(cardIds);
 
-      const cardLabels = await CardLabel.qm.getByCardIds(cardIds);
+        cardIdsByLabelId = cardLabels.reduce(
+          (result, { cardId, labelId }) => ({
+            ...result,
+            [labelId]: [...(result[labelId] || []), cardId],
+          }),
+          {},
+        );
 
-      cardIdsByLabelId = cardLabels.reduce(
-        (result, { cardId, labelId }) => ({
-          ...result,
-          [labelId]: [...(result[labelId] || []), cardId],
-        }),
-        {},
-      );
+        prevLabels = await Label.qm.getByIds(Object.keys(cardIdsByLabelId));
 
-      prevLabels = await Label.qm.getByIds(Object.keys(cardIdsByLabelId));
+        const boardMemberUserIds = await sails.helpers.boards.getMemberUserIds(values.board.id);
 
-      const boardMemberUserIds = await sails.helpers.boards.getMemberUserIds(values.board.id);
-
-      await CardSubscription.qm.delete({
-        cardId: cardIds,
-        userId: {
-          '!=': boardMemberUserIds,
-        },
-      });
-
-      await CardMembership.qm.delete({
-        cardId: cardIds,
-        userId: {
-          '!=': boardMemberUserIds,
-        },
-      });
-
-      await CardLabel.qm.delete({
-        cardId: cardIds,
-      });
-
-      const taskLists = await TaskList.qm.getByCardIds(cardIds);
-      const taskListIds = sails.helpers.utils.mapRecords(taskLists);
-
-      await Task.qm.update(
-        {
-          taskListId: taskListIds,
-          assigneeUserId: {
+        await CardSubscription.qm.delete({
+          cardId: cardIds,
+          userId: {
             '!=': boardMemberUserIds,
           },
-        },
-        {
-          assigneeUserId: null,
-        },
-      );
+        });
 
-      await sails.helpers.cards.detachCustomFields(cardIds, inputs.board.id, !!values.project);
-    }
+        await CardMembership.qm.delete({
+          cardId: cardIds,
+          userId: {
+            '!=': boardMemberUserIds,
+          },
+        });
 
-    const { list, tasks } = await List.qm.updateOne(inputs.record.id, values);
+        await CardLabel.qm.delete({
+          cardId: cardIds,
+        });
+
+        const taskLists = await TaskList.qm.getByCardIds(cardIds);
+        const taskListIds = sails.helpers.utils.mapRecords(taskLists);
+
+        await Task.qm.update(
+          {
+            taskListId: taskListIds,
+            assigneeUserId: {
+              '!=': boardMemberUserIds,
+            },
+          },
+          {
+            assigneeUserId: null,
+          },
+        );
+
+        await sails.helpers.cards.detachCustomFields(cardIds, inputs.board.id, !!values.project);
+      }
+
+      const result = await List.qm.updateOne(inputs.record.id, changes);
+      return { ...result, changedPositions, cardIdsByLabelId, prevLabels };
+    };
+    const { list, tasks, cardIdsByLabelId, prevLabels, changedPositions } = values.board
+      ? await transaction(applyPlacement)
+      : await applyPlacement();
+    changedPositions.forEach((item) => {
+      sails.sockets.broadcast(`board:${board.id}`, 'listUpdate', { item });
+    });
 
     if (list) {
       if (values.board) {

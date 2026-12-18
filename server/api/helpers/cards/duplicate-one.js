@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { acceptsKind } = require('../../../utils/ticketing');
+
 module.exports = {
   inputs: {
     record: {
@@ -31,6 +33,8 @@ module.exports = {
   },
 
   exits: {
+    invalidTicket: {},
+    ticketTransfer: {},
     positionMustBeInValues: {},
     boardInValuesMustBelongToProject: {},
     listMustBeInValues: {},
@@ -39,6 +43,7 @@ module.exports = {
 
   async fn(inputs) {
     const { values } = inputs;
+    if (inputs.record.ticketCode) throw 'ticketTransfer';
 
     if (values.project && values.project.id === inputs.project.id) {
       delete values.project;
@@ -75,6 +80,7 @@ module.exports = {
     }
 
     const list = values.list || inputs.list;
+    if (!acceptsKind(board.ticketingEnabled, values.ticketKind)) throw 'invalidTicket';
 
     if (sails.helpers.lists.isFinite(list)) {
       if (values.list && _.isUndefined(values.position)) {
@@ -168,23 +174,28 @@ module.exports = {
       values.name = `${inputs.record.name} (${t('copy')})`;
     }
 
-    let card = await Card.qm.createOne({
-      ..._.pick(inputs.record, [
-        'boardId',
-        'listId',
-        'prevListId',
-        'type',
-        'name',
-        'description',
-        'dueDate',
-        'isDueCompleted',
-        'stopwatch',
-        'isClosed',
-      ]),
-      ...values,
-      creatorUserId: values.creatorUser.id,
-      listChangedAt: new Date().toISOString(),
-    });
+    let card = await Card.qm
+      .createOne({
+        ..._.pick(inputs.record, [
+          'boardId',
+          'listId',
+          'prevListId',
+          'type',
+          'name',
+          'description',
+          'dueDate',
+          'isDueCompleted',
+          'stopwatch',
+          'isClosed',
+        ]),
+        ...values,
+        creatorUserId: values.creatorUser.id,
+        listChangedAt: new Date().toISOString(),
+      })
+      .catch((error) => {
+        if (error.code === 'E_TICKET') throw 'invalidTicket';
+        throw error;
+      });
 
     const boardMemberUserIds = await sails.helpers.boards.getMemberUserIds(card.boardId);
     const boardMemberUserIdsSet = new Set(boardMemberUserIds);

@@ -21,6 +21,7 @@ const initialState = {
   filterFocusNonce: 0,
   modal: null,
   clipboard: null,
+  choosingTicket: false,
   config: null,
   boardId: null,
   cardId: null,
@@ -36,7 +37,12 @@ const initialState = {
 // eslint-disable-next-line default-param-last
 export default (state = initialState, { type, payload }) => {
   switch (type) {
+    case ActionTypes.TICKET_CHOICE_REQUEST:
+      return { ...state, choosingTicket: true };
+    case ActionTypes.TICKET_CHOICE_RESOLVE:
+      return { ...state, choosingTicket: false };
     case LOCATION_CHANGE_HANDLE:
+      return { ...state, choosingTicket: false, modal: null };
     case ActionTypes.MODAL_CLOSE:
       return {
         ...state,
@@ -230,6 +236,7 @@ export default (state = initialState, { type, payload }) => {
         ...state,
         clipboard: {
           type: ClipboardTypes.CUT,
+          restrictedBoardId: payload.restrictedBoardId,
           cardId: payload.id,
         },
       };

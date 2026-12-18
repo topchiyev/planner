@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Tiket papan',
+      enable: 'Aktifkan tiket',
+      prefix: 'Awalan tiket',
+      preview: 'Contoh: {{code}}',
+      format: '1–16 huruf (A–Z) atau angka, diawali huruf.',
+      rules:
+        'Pilihan bersifat tetap. Tiket hanya dapat dipindahkan antar daftar di papan ini dan tidak dapat disalin. Nomor yang dihapus tidak digunakan kembali.',
+      choose: 'Pilih jenis kartu',
+      generic: 'Umum',
+      featureRequest: 'Permintaan fitur',
+      changeRequest: 'Permintaan perubahan',
+      bugFixRequest: 'Perbaikan bug',
+    },
     common: {
       appearance: 'Tampilan',
       themeMode_system: 'Sistem',

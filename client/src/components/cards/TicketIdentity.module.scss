@@ -1,0 +1,28 @@
+:global(#app) {
+  .identity {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: baseline;
+    margin-inline-end: 6px;
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 1.5;
+    vertical-align: baseline;
+  }
+
+  .code {
+    background: var(--selection);
+    color: var(--selection-text);
+    border-radius: 4px;
+    padding: 0 5px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kind {
+    color: var(--text-muted);
+  }
+}

@@ -2,6 +2,7 @@
 /* eslint-disable global-require */
 const { z } = require('zod');
 
+const { kinds } = require('../utils/ticketing');
 const { isId, isDueDate } = require('../utils/validators');
 const { writeTool, fail } = require('./write-command');
 
@@ -13,6 +14,7 @@ const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 const name = z.string().trim().min(1).max(1024);
 const position = z.number().min(0).max(Number.MAX_SAFE_INTEGER);
 const moveTo = { boardId: id.optional(), listId: id, position };
+const ticketKind = z.enum(kinds).optional();
 const cardType = z.enum(['project', 'story']);
 const dueDate = z.string().max(64).refine(isDueDate);
 const editable = {
@@ -54,40 +56,109 @@ const transition = (nameSuffix, listType) =>
 const cardTools = [
   writeTool({
     name: 'create_card',
-    description: 'Create one card in a list. Reuse the same retry key for the same request.',
+    description:
+      'Create a card. Explicit ticketKind required on ticket-enabled boards. Reuse the same retry key for the same request.',
     action: () => require('../api/controllers/cards/create'),
     type: 'card',
-    schema: {
+    schema: z.strictObject({
       ...editable,
+      ticketKind,
       dueDate: dueDate.optional(),
       listId: id,
       type: cardType,
       name,
       position,
       idempotencyKey,
-    },
+    }),
     destructive: false,
   }),
   writeTool({
     name: 'edit_card',
     description: 'Set card fields without changing the card placement.',
     action: cardUpdate,
-    schema: { id, ...editable },
+    schema: z.strictObject({ id, ...editable }),
+  }),
+  writeTool({
+    name: 'set_card_subscription',
+    description: 'Subscribe or unsubscribe the connected user to updates on one card.',
+    action: cardUpdate,
+    schema: z.strictObject({ id, isSubscribed: z.boolean() }),
+    destructive: false,
+  }),
+  writeTool({
+    name: 'set_card_cover',
+    description:
+      'Use an image file attached to this card as its cover. Pass null to clear the cover.',
+    action: cardUpdate,
+    schema: z.strictObject({ id, coverAttachmentId: id.nullable() }),
+  }),
+  writeTool({
+    name: 'set_card_stopwatch',
+    description:
+      'Start, stop, set elapsed seconds, or clear a stopwatch. Only set takes totalSeconds and preserves running state.',
+    action: cardUpdate,
+    schema: z.strictObject({
+      id,
+      action: z.enum(['start', 'stop', 'set', 'clear']),
+      totalSeconds: z.number().int().nonnegative().optional(),
+    }),
+    async prepare(user, { id: cardId, action, totalSeconds }) {
+      if ((action === 'set') !== (totalSeconds !== undefined)) {
+        throw fail('Supply totalSeconds only for set.');
+      }
+      const { card } = await editableCardPath(user, cardId);
+      const { startedAt, total = 0 } = card.stopwatch || {};
+      const now = new Date();
+      let stopwatch = null;
+      if (action === 'start') {
+        if (startedAt) throw fail('Stopwatch is already running.');
+        stopwatch = { startedAt: now.toISOString(), total };
+      } else if (action === 'stop') {
+        if (!startedAt) throw fail('Stopwatch is not running.');
+        const elapsed = Math.max(0, Math.floor((now - new Date(startedAt)) / 1000));
+        stopwatch = { startedAt: null, total: total + elapsed };
+      } else if (action === 'set') {
+        stopwatch = { startedAt: startedAt ? now.toISOString() : null, total: totalSeconds };
+      }
+      return { id: cardId, stopwatch };
+    },
+  }),
+  writeTool({
+    name: 'rename_attachment',
+    description:
+      'Rename a file or link attachment on an editable card. This changes its display name only.',
+    action: () => require('../api/controllers/attachments/update'),
+    schema: z.strictObject({ id, name: z.string().trim().min(1).max(128) }),
+  }),
+  writeTool({
+    name: 'delete_attachment',
+    description:
+      'Permanently delete one file or link by attachment ID. This does not delete the card.',
+    action: () => require('../api/controllers/attachments/delete'),
+    schema: z.strictObject({ id }),
   }),
   writeTool({
     name: 'duplicate_card',
-    description: 'Duplicate one card using Planner’s duplication rules.',
+    description:
+      'Copy a Generic card. Choose ticketKind on a ticket-enabled destination. Tickets cannot be copied.',
     action: () => require('../api/controllers/cards/duplicate'),
     type: 'card',
-    schema: { id, ...moveTo, listId: id.optional(), name: name.optional(), idempotencyKey },
+    schema: z.strictObject({
+      id,
+      ...moveTo,
+      listId: id.optional(),
+      name: name.optional(),
+      ticketKind,
+      idempotencyKey,
+    }),
     destructive: false,
   }),
   writeTool({
     name: 'move_card',
     description:
-      'Move one card to a list. Supply the destination board ID when moving between boards.',
+      'Move one card to a list. Supply boardId for cross-board moves (Generic cards only).',
     action: cardUpdate,
-    schema: { id, ...moveTo },
+    schema: z.strictObject({ id, ...moveTo }),
   }),
   writeTool({
     name: 'reorder_card',

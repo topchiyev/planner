@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Zahtevi na tabli',
+      enable: 'Uključi zahteve',
+      prefix: 'Prefiks zahteva',
+      preview: 'Primer: {{code}}',
+      format: 'Od 1 do 16 slova (A–Z) ili cifara, počevši slovom.',
+      rules:
+        'Izbor je trajan. Zahtevi mogu da se premeštaju samo između lista ove table i ne mogu da se kopiraju. Obrisani brojevi se ne koriste ponovo.',
+      choose: 'Izaberite vrstu kartice',
+      generic: 'Opšta',
+      featureRequest: 'Zahtev za funkciju',
+      changeRequest: 'Zahtev za izmenu',
+      bugFixRequest: 'Ispravka greške',
+    },
     common: {
       appearance: 'Izgled',
       themeMode_system: 'Sistemski',

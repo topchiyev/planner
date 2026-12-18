@@ -22,6 +22,8 @@ import UserAvatar from '../../users/UserAvatar';
 import LabelChip from '../../labels/LabelChip';
 import CustomFieldValueChip from '../../custom-field-values/CustomFieldValueChip';
 
+import TicketIdentity from '../TicketIdentity';
+
 import styles from './ProjectContent.module.scss';
 
 const ProjectContent = React.memo(({ cardId }) => {
@@ -148,7 +150,10 @@ const ProjectContent = React.memo(({ cardId }) => {
 
   return (
     <div className={styles.wrapper}>
-      <div className={classNames(styles.name, card.isClosed && styles.nameClosed)}>{card.name}</div>
+      <div className={classNames(styles.name, card.isClosed && styles.nameClosed)}>
+        <TicketIdentity code={card.ticketCode} kind={card.ticketKind} />
+        {card.name}
+      </div>
       {coverUrl && (
         <div className={styles.coverWrapper}>
           <img src={coverUrl} alt="" className={styles.cover} />

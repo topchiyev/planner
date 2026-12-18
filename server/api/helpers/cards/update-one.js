@@ -38,6 +38,7 @@ module.exports = {
   },
 
   exits: {
+    ticketTransfer: {},
     positionMustBeInValues: {},
     boardInValuesMustBelongToProject: {},
     listMustBeInValues: {},
@@ -63,6 +64,7 @@ module.exports = {
       if (values.board.id === inputs.board.id) {
         delete values.board;
       } else {
+        if (inputs.record.ticketCode) throw 'ticketTransfer';
         values.boardId = values.board.id;
       }
     }
@@ -231,7 +233,10 @@ module.exports = {
         values.listChangedAt = new Date().toISOString();
       }
 
-      const updateResult = await Card.qm.updateOne(inputs.record.id, values);
+      const updateResult = await Card.qm.updateOne(
+        { id: inputs.record.id, boardId: inputs.record.boardId },
+        values,
+      );
 
       ({ card } = updateResult);
       const { tasks } = updateResult;

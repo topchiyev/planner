@@ -42,6 +42,13 @@
  *                 enum: [kanban, grid, list]
  *                 description: Default view for the board
  *                 example: kanban
+ *               ticketingEnabled:
+ *                 type: boolean
+ *                 description: Requires a prefix when enabled. Disabling preserves numbers and codes.
+ *               ticketPrefix:
+ *                 type: string
+ *                 description: 1–16 alphanumeric characters starting with a letter. Trimmed and uppercased for future tickets on this board.
+ *                 example: WS
  *               defaultCardType:
  *                 type: string
  *                 enum: [project, story]
@@ -94,6 +101,7 @@
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
+  NOT_ENOUGH_RIGHTS: { notEnoughRights: 'Not enough rights' },
   BOARD_NOT_FOUND: {
     boardNotFound: 'Board not found',
   },
@@ -118,6 +126,8 @@ module.exports = {
       type: 'string',
       isIn: Object.values(Board.Views),
     },
+    ticketingEnabled: { type: 'boolean' },
+    ticketPrefix: { type: 'string' },
     defaultCardType: {
       type: 'string',
       isIn: Object.values(Card.Types),
@@ -143,6 +153,8 @@ module.exports = {
   },
 
   exits: {
+    notEnoughRights: { responseType: 'forbidden' },
+    invalidPrefix: { responseType: 'badRequest' },
     boardNotFound: {
       responseType: 'notFound',
     },
@@ -171,6 +183,8 @@ module.exports = {
         'position',
         'name',
         'defaultView',
+        'ticketingEnabled',
+        'ticketPrefix',
         'defaultCardType',
         'limitCardTypesToDefaultOne',
         'alwaysDisplayCardCreator',
@@ -187,18 +201,14 @@ module.exports = {
       throw Errors.NOT_ENOUGH_RIGHTS;
     }
 
-    const values = _.pick(inputs, [
-      'position',
-      'name',
-      'defaultView',
-      'defaultCardType',
-      'limitCardTypesToDefaultOne',
-      'alwaysDisplayCardCreator',
-      'showCardCounter',
-      'displayCardAges',
-      'expandTaskListsByDefault',
-      'isSubscribed',
-    ]);
+    const values = _.omit(inputs, 'id');
+    if (values.ticketPrefix !== undefined || values.ticketingEnabled) {
+      const prefix = (values.ticketPrefix ?? board.ticketPrefix ?? '').trim();
+      if (!/^[a-zA-Z][a-zA-Z0-9]{0,15}$/.test(prefix)) {
+        throw { invalidPrefix: 'A valid ticket prefix is required' };
+      }
+      if (values.ticketPrefix !== undefined) values.ticketPrefix = prefix.toUpperCase();
+    }
 
     board = await sails.helpers.boards.updateOne.with({
       values,

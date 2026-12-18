@@ -47,7 +47,7 @@ const MoreActionsStep = React.memo(({ onClose }) => {
 
     return {
       canEditType: isEditor,
-      canDuplicate: isEditor,
+      canDuplicate: isEditor && !card.ticketCode,
       canMove: isEditor,
     };
   }, shallowEqual);

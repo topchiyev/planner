@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Board ticketing',
+      enable: 'Enable ticketing',
+      prefix: 'Ticket prefix',
+      preview: 'Example: {{code}}',
+      format: 'Use 1–16 letters (A–Z) or digits, starting with a letter.',
+      rules:
+        'The choice is permanent. Tickets can move between lists on this board only and cannot be copied. Deleted numbers are never reused.',
+      choose: 'Choose a card kind',
+      generic: 'Generic',
+      featureRequest: 'Feature request',
+      changeRequest: 'Change request',
+      bugFixRequest: 'Bug fix request',
+    },
     common: {
       appearance: 'Appearance',
       themeMode_system: 'System',

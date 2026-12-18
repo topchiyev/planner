@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Požiadavky nástenky',
+      enable: 'Povoliť požiadavky',
+      prefix: 'Predpona požiadavky',
+      preview: 'Príklad: {{code}}',
+      format: '1–16 písmen (A–Z) alebo číslic, na začiatku písmeno.',
+      rules:
+        'Voľba je trvalá. Požiadavky môžete presúvať len medzi zoznamami tejto nástenky a nemôžete ich kopírovať. Odstránené čísla sa znova nepoužijú.',
+      choose: 'Vyberte druh karty',
+      generic: 'Všeobecná',
+      featureRequest: 'Žiadosť o funkciu',
+      changeRequest: 'Žiadosť o zmenu',
+      bugFixRequest: 'Oprava chyby',
+    },
     common: {
       appearance: 'Vzhľad',
       themeMode_system: 'Systém',

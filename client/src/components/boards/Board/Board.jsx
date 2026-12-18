@@ -3,10 +3,13 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import React from 'react';
-import { useSelector } from 'react-redux';
+import React, { useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Modal } from 'semantic-ui-react';
 
 import selectors from '../../../selectors';
+import TicketChoices from '../../cards/TicketChoices';
+import ActionTypes from '../../../constants/ActionTypes';
 import ModalTypes from '../../../constants/ModalTypes';
 import { BoardContexts, BoardViews } from '../../../constants/Enums';
 import KanbanContent from './KanbanContent';
@@ -17,6 +20,15 @@ import CardModal from '../../cards/CardModal';
 import BoardActivitiesModal from '../../activities/BoardActivitiesModal';
 
 const Board = React.memo(() => {
+  const choosingTicket = useSelector((state) => state.core.choosingTicket);
+  const dispatch = useDispatch();
+  const resolve = useCallback(
+    (kind) => {
+      dispatch({ type: ActionTypes.TICKET_CHOICE_RESOLVE, payload: { kind } });
+    },
+    [dispatch],
+  );
+  const cancel = useCallback(() => resolve(null), [resolve]);
   const board = useSelector(selectors.selectCurrentBoard);
   const modal = useSelector(selectors.selectCurrentModal);
   const isCardModalOpened = useSelector((state) => !!selectors.selectPath(state).cardId);
@@ -58,6 +70,13 @@ const Board = React.memo(() => {
         <Content />
       </ShortcutsProvider>
       {modalNode}
+      {choosingTicket && (
+        <Modal open size="mini" onClose={cancel}>
+          <Modal.Content>
+            <TicketChoices onSelect={resolve} onClose={cancel} />
+          </Modal.Content>
+        </Modal>
+      )}
     </>
   );
 });

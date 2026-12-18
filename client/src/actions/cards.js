@@ -277,10 +277,11 @@ const copyCard = (id) => ({
   },
 });
 
-const cutCard = (id) => ({
+const cutCard = (id, restrictedBoardId) => ({
   type: ActionTypes.CARD_CUT,
   payload: {
     id,
+    restrictedBoardId,
   },
 });
 

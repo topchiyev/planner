@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Chamados do quadro',
+      enable: 'Ativar chamados',
+      prefix: 'Prefixo do chamado',
+      preview: 'Exemplo: {{code}}',
+      format: 'Use de 1 a 16 letras (A–Z) ou dígitos, começando com uma letra.',
+      rules:
+        'A escolha é definitiva. Chamados só podem ser movidos entre listas deste quadro e não podem ser copiados. Números excluídos nunca são reutilizados.',
+      choose: 'Escolha uma categoria',
+      generic: 'Genérico',
+      featureRequest: 'Solicitação de recurso',
+      changeRequest: 'Solicitação de alteração',
+      bugFixRequest: 'Correção de erro',
+    },
     common: {
       appearance: 'Aparência',
       themeMode_system: 'Sistema',

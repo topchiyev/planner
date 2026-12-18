@@ -58,6 +58,7 @@ module.exports = {
     const { cards } = await Card.qm.update(
       {
         listId: inputs.record.id,
+        boardId: inputs.board.id,
       },
       {
         ...values,

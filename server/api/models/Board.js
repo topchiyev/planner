@@ -53,6 +53,13 @@
  *           default: kanban
  *           description: Default view for the board
  *           example: kanban
+ *         ticketingEnabled:
+ *           type: boolean
+ *           default: false
+ *         ticketPrefix:
+ *           type: string
+ *           nullable: true
+ *           example: WS
  *         defaultCardType:
  *           type: string
  *           enum: [project, story]
@@ -127,6 +134,17 @@ module.exports = {
       isIn: Object.values(Views),
       defaultsTo: Views.KANBAN,
       columnName: 'default_view',
+    },
+    // ticket_counters is private to the atomic issuance command, not a settings field.
+    ticketingEnabled: {
+      type: 'boolean',
+      defaultsTo: false,
+      columnName: 'ticketing_enabled',
+    },
+    ticketPrefix: {
+      type: 'string',
+      allowNull: true,
+      columnName: 'ticket_prefix',
     },
     defaultCardType: {
       type: 'string',

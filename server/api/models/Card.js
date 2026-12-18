@@ -40,6 +40,20 @@
  *           type: string
  *           description: Unique identifier for the card
  *           example: "1357158568008091264"
+ *         ticketKind:
+ *           type: string
+ *           nullable: true
+ *           enum: [generic, featureRequest, changeRequest, bugFixRequest]
+ *           description: Fixed at creation. Missing or null on legacy Generic cards.
+ *         ticketIndex:
+ *           type: integer
+ *           nullable: true
+ *           readOnly: true
+ *         ticketCode:
+ *           type: string
+ *           nullable: true
+ *           readOnly: true
+ *           example: WS-BG-006
  *         boardId:
  *           type: string
  *           description: ID of the board the card belongs to (denormalized)
@@ -157,6 +171,21 @@ module.exports = {
       type: 'string',
       isIn: Object.values(Types),
       required: true,
+    },
+    ticketKind: {
+      type: 'string',
+      allowNull: true,
+      columnName: 'ticket_kind',
+    },
+    ticketIndex: {
+      type: 'number',
+      allowNull: true,
+      columnName: 'ticket_index',
+    },
+    ticketCode: {
+      type: 'string',
+      allowNull: true,
+      columnName: 'ticket_code',
     },
     position: {
       type: 'number',

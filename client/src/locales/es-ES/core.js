@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Tickets del tablero',
+      enable: 'Activar tickets',
+      prefix: 'Prefijo de ticket',
+      preview: 'Ejemplo: {{code}}',
+      format: 'De 1 a 16 letras (A–Z) o dígitos, empezando por una letra.',
+      rules:
+        'La elección es definitiva. Los tickets solo pueden moverse entre listas de este tablero y no se pueden copiar. Los números eliminados nunca se reutilizan.',
+      choose: 'Elige una categoría',
+      generic: 'Genérica',
+      featureRequest: 'Solicitud de función',
+      changeRequest: 'Solicitud de cambio',
+      bugFixRequest: 'Corrección de error',
+    },
     common: {
       appearance: 'Apariencia',
       themeMode_system: 'Sistema',

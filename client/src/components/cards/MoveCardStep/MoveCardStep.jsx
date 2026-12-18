@@ -93,44 +93,48 @@ const MoveCardStep = React.memo(({ id, onBack, onClose }) => {
       </Popup.Header>
       <Popup.Content>
         <Form onSubmit={handleSubmit}>
-          <div className={styles.text}>{t('common.project')}</div>
-          <Dropdown
-            fluid
-            selection
-            name="projectId"
-            options={projectsToLists.map((project) => ({
-              text: project.name,
-              value: project.id,
-            }))}
-            value={selectedProject && selectedProject.id}
-            placeholder={
-              projectsToLists.length === 0 ? t('common.noProjects') : t('common.selectProject')
-            }
-            disabled={projectsToLists.length === 0}
-            className={styles.field}
-            onChange={handleFieldChange}
-          />
-          {selectedProject && (
+          {!card.ticketCode && (
             <>
-              <div className={styles.text}>{t('common.board')}</div>
+              <div className={styles.text}>{t('common.project')}</div>
               <Dropdown
                 fluid
                 selection
-                name="boardId"
-                options={selectedProject.boards.map((board) => ({
-                  text: board.name,
-                  value: board.id,
+                name="projectId"
+                options={projectsToLists.map((project) => ({
+                  text: project.name,
+                  value: project.id,
                 }))}
-                value={selectedBoard && selectedBoard.id}
+                value={selectedProject && selectedProject.id}
                 placeholder={
-                  selectedProject.boards.length === 0
-                    ? t('common.noBoards')
-                    : t('common.selectBoard')
+                  projectsToLists.length === 0 ? t('common.noProjects') : t('common.selectProject')
                 }
-                disabled={selectedProject.boards.length === 0}
+                disabled={projectsToLists.length === 0}
                 className={styles.field}
-                onChange={handleBoardIdChange}
+                onChange={handleFieldChange}
               />
+              {selectedProject && (
+                <>
+                  <div className={styles.text}>{t('common.board')}</div>
+                  <Dropdown
+                    fluid
+                    selection
+                    name="boardId"
+                    options={selectedProject.boards.map((board) => ({
+                      text: board.name,
+                      value: board.id,
+                    }))}
+                    value={selectedBoard && selectedBoard.id}
+                    placeholder={
+                      selectedProject.boards.length === 0
+                        ? t('common.noBoards')
+                        : t('common.selectBoard')
+                    }
+                    disabled={selectedProject.boards.length === 0}
+                    className={styles.field}
+                    onChange={handleBoardIdChange}
+                  />
+                </>
+              )}
             </>
           )}
           {selectedBoard && (

@@ -19,6 +19,20 @@ export default {
   },
 
   translation: {
+    ticketing: {
+      title: 'Zgłoszenia na tablicy',
+      enable: 'Włącz zgłoszenia',
+      prefix: 'Prefiks zgłoszenia',
+      preview: 'Przykład: {{code}}',
+      format: 'Od 1 do 16 liter (A–Z) lub cyfr, na początku litera.',
+      rules:
+        'Wybór jest ostateczny. Zgłoszeń nie można kopiować ani przenosić poza tablicę. Usunięte numery nie są ponownie używane.',
+      choose: 'Wybierz rodzaj karty',
+      generic: 'Ogólna',
+      featureRequest: 'Prośba o funkcję',
+      changeRequest: 'Prośba o zmianę',
+      bugFixRequest: 'Poprawka błędu',
+    },
     common: {
       appearance: 'Wygląd',
       themeMode_system: 'Systemowy',
