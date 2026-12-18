@@ -67,6 +67,7 @@ FilterListChip.propTypes = {
 const Filters = React.memo(() => {
   const board = useSelector(selectors.selectCurrentBoard);
   const userIds = useSelector(selectors.selectFilterUserIdsForCurrentBoard);
+  const labels = useSelector(selectors.selectLabelsForCurrentBoard);
   const labelIds = useSelector(selectors.selectFilterLabelIdsForCurrentBoard);
   const excludedLabelIds = useSelector(selectors.selectFilterExcludedLabelIdsForCurrentBoard);
   const listIds = useSelector(selectors.selectFilterListIdsForCurrentBoard);
@@ -142,11 +143,20 @@ const Filters = React.memo(() => {
       userIds,
       labelIds,
       search: board.search || '',
+      ticketKind: board.filterTicketKind || '',
       excludedLabelIds,
       listIds,
       noMember: !!board.filterNoMember,
     }),
-    [board.filterNoMember, board.search, excludedLabelIds, labelIds, listIds, userIds],
+    [
+      board.filterNoMember,
+      board.filterTicketKind,
+      board.search,
+      excludedLabelIds,
+      labelIds,
+      listIds,
+      userIds,
+    ],
   );
 
   const hasFilter =
@@ -155,6 +165,7 @@ const Filters = React.memo(() => {
     excludedLabelIds.length > 0 ||
     listIds.length > 0 ||
     !!board.filterNoMember ||
+    !!currentFilter.ticketKind ||
     currentFilter.search.length > 0;
 
   const savedFilters = useMemo(
@@ -181,6 +192,7 @@ const Filters = React.memo(() => {
         sameIds(item.excludedLabelIds || [], currentFilter.excludedLabelIds) &&
         sameIds(item.listIds || [], currentFilter.listIds) &&
         !!item.noMember === currentFilter.noMember &&
+        (item.ticketKind || '') === currentFilter.ticketKind &&
         (item.search || '') === currentFilter.search,
     );
 
@@ -335,11 +347,12 @@ const Filters = React.memo(() => {
     debouncedSearch.cancel();
     setSearch('');
 
-    if (board.search) {
-      dispatch(entryActions.searchInCurrentBoard(''));
+    if (board.search || board.filterTicketKind) {
+      dispatch(entryActions.searchInCurrentBoard('', ''));
     }
   }, [
     board.filterNoMember,
+    board.filterTicketKind,
     board.search,
     debouncedSearch,
     dispatch,
@@ -362,11 +375,13 @@ const Filters = React.memo(() => {
         dispatch(entryActions.addUserToFilterInCurrentBoard(userId));
       });
 
-      (filter.labelIds || []).forEach((labelId) => {
+      // A saved filter can outlive a label (for example after migration).
+      const exists = (labelId) => labels.some((label) => label.id === labelId);
+      (filter.labelIds || []).filter(exists).forEach((labelId) => {
         dispatch(entryActions.updateLabelFilterInCurrentBoard(labelId, LabelFilterModes.INCLUDE));
       });
 
-      (filter.excludedLabelIds || []).forEach((labelId) => {
+      (filter.excludedLabelIds || []).filter(exists).forEach((labelId) => {
         dispatch(entryActions.updateLabelFilterInCurrentBoard(labelId, LabelFilterModes.EXCLUDE));
       });
 
@@ -374,13 +389,13 @@ const Filters = React.memo(() => {
         dispatch(entryActions.addListToFilterInCurrentBoard(listId));
       });
 
-      if (filter.search) {
+      if (filter.search || filter.ticketKind) {
         debouncedSearch.cancel();
-        setSearch(filter.search);
-        dispatch(entryActions.searchInCurrentBoard(filter.search));
+        setSearch(filter.search || '');
+        dispatch(entryActions.searchInCurrentBoard(filter.search || '', filter.ticketKind || ''));
       }
     },
-    [debouncedSearch, dispatch],
+    [debouncedSearch, dispatch, labels],
   );
 
   // Clearing everything at once leaves the snapshot behind, so the very next
@@ -505,6 +520,29 @@ const Filters = React.memo(() => {
           </span>
         ))}
       </span>
+      {(board.ticketingEnabled || board.ticketPrefix || currentFilter.ticketKind) && (
+        <span className={styles.filter}>
+          <select
+            aria-label={t('ticketing.choose')}
+            className={classNames(styles.filterLabel, styles.ticketKind)}
+            value={currentFilter.ticketKind}
+            onChange={(event) => {
+              debouncedSearch.cancel();
+              dispatch(entryActions.searchInCurrentBoard(search, event.target.value));
+              if (!event.target.value) invalidateLastFilter();
+            }}
+          >
+            <option value="">
+              {t('ticketing.choose')}: {t('common.all')}
+            </option>
+            {['generic', 'featureRequest', 'changeRequest', 'bugFixRequest'].map((kind) => (
+              <option key={kind} value={kind}>
+                {t(`ticketing.${kind}`)}
+              </option>
+            ))}
+          </select>
+        </span>
+      )}
       {isListView && (
         <span className={styles.filter}>
           <ListsFilterPopup

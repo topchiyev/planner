@@ -11,7 +11,12 @@ const TicketIdentity = React.memo(({ code, kind, details }) => {
   return (
     <span className={styles.identity}>
       {code && (
-        <span className={styles.code} title={label} aria-label={`${label}: ${code}`}>
+        <span
+          className={styles.code}
+          data-kind={kind}
+          title={label}
+          aria-label={`${label}: ${code}`}
+        >
           {code}
         </span>
       )}

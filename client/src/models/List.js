@@ -6,7 +6,7 @@
 import { attr, fk } from 'redux-orm';
 
 import BaseModel from './BaseModel';
-import buildSearchParts from '../utils/build-search-parts';
+import filterCardSearch from '../utils/filter-card-search';
 import filterCardLabels from '../utils/filter-card-labels';
 import { isListFinite } from '../utils/record-helpers';
 import ActionTypes from '../constants/ActionTypes';
@@ -329,34 +329,7 @@ export default class extends BaseModel {
       return cardModels;
     }
 
-    if (this.board.search) {
-      if (this.board.search.startsWith('/')) {
-        let searchRegex;
-        try {
-          searchRegex = new RegExp(this.board.search.substring(1), 'i');
-        } catch {
-          return [];
-        }
-
-        cardModels = cardModels.filter(
-          (cardModel) =>
-            searchRegex.test(cardModel.name) ||
-            (cardModel.description && searchRegex.test(cardModel.description)),
-        );
-      } else {
-        const searchParts = buildSearchParts(this.board.search);
-
-        cardModels = cardModels.filter((cardModel) => {
-          const name = cardModel.name.toLowerCase();
-          const description = cardModel.description && cardModel.description.toLowerCase();
-
-          return searchParts.every(
-            (searchPart) =>
-              name.includes(searchPart) || (description && description.includes(searchPart)),
-          );
-        });
-      }
-    }
+    cardModels = filterCardSearch(cardModels, this.board.search, this.board.filterTicketKind);
 
     const filterUserIds = this.board.filterUsers.toRefArray().map((user) => user.id);
 

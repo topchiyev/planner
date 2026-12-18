@@ -36,7 +36,7 @@ const _preloadImage = (url) =>
 
 export function* fetchCards(listId) {
   const { boardId, lastCard } = yield select(selectors.selectListById, listId);
-  const { search } = yield select(selectors.selectBoardById, boardId);
+  const { search, filterTicketKind } = yield select(selectors.selectBoardById, boardId);
   const filterUserIds = yield select(selectors.selectFilterUserIdsForCurrentBoard);
   const filterLabelIds = yield select(selectors.selectFilterLabelIdsForCurrentBoard);
   const filterExcludedLabelIds = yield select(
@@ -49,6 +49,7 @@ export function* fetchCards(listId) {
     try {
       response.body = yield call(request, api.getCards, listId, {
         search: (search && search.trim()) || undefined,
+        ticketKind: filterTicketKind || undefined,
         userIds: filterUserIds.length > 0 ? filterUserIds.join(',') : undefined,
         labelIds: filterLabelIds.length > 0 ? filterLabelIds.join(',') : undefined,
         excludedLabelIds:

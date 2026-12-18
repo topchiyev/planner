@@ -20,6 +20,11 @@ describe('Card filters on MongoDB', () => {
         listChangedAt: '2026-01-01T00:00:00.000Z',
       })),
     ).fetch();
+    await Card.updateOne(cards[0].id).set({
+      ticketCode: 'WS-BG-064',
+      ticketKind: 'bugFixRequest',
+      ticketIndex: 64,
+    });
     await CardLabel.createEach([
       { cardId: cards[0].id, labelId: included },
       { cardId: cards[1].id, labelId: included },
@@ -60,6 +65,16 @@ describe('Card filters on MongoDB', () => {
     await assertCards({ search: 'task', excludedLabelIds: [included] }, []);
     await assertCards({ search: '/^frontend', excludedLabelIds: [included] }, [2]);
     await assertCards({ search: '/[' }, []);
+  });
+
+  it('combines ticket codes and kind with text, regex and labels', async () => {
+    await assertCards(
+      { search: 'ws-bg-064 front', ticketKind: 'bugFixRequest', labelIds: [included] },
+      [0],
+    );
+    await assertCards({ search: '/^WS-BG-064$' }, [0]);
+    await assertCards({ ticketKind: 'generic' }, [3, 2, 1]);
+    await assertCards({ search: 'ws-bg-064', ticketKind: 'changeRequest' }, []);
   });
 
   it('includes members and task assignees without duplicates', () =>

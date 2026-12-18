@@ -20,6 +20,21 @@
     white-space: normal;
     font-weight: bold;
     font-variant-numeric: tabular-nums;
+
+    &[data-kind='featureRequest'] {
+      background: var(--success-surface);
+      color: var(--success-text);
+    }
+
+    &[data-kind='changeRequest'] {
+      background: var(--warning-surface);
+      color: var(--warning-text);
+    }
+
+    &[data-kind='bugFixRequest'] {
+      background: var(--danger-surface);
+      color: var(--danger-text);
+    }
   }
 
   .kind {

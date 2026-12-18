@@ -57,6 +57,7 @@ const isFilterMeaningful = (filter) =>
     (filter.excludedLabelIds && filter.excludedLabelIds.length > 0) ||
     (filter.listIds && filter.listIds.length > 0) ||
     !!filter.noMember ||
+    !!filter.ticketKind ||
     (filter.search && filter.search.length > 0));
 
 // One shape for both buckets. `userIds` / `labelIds` / `search` are the
@@ -65,6 +66,7 @@ const normalizeFilter = (filter) => ({
   userIds: filter.userIds || [],
   labelIds: filter.labelIds || [],
   search: filter.search || '',
+  ticketKind: filter.ticketKind || '',
   excludedLabelIds: filter.excludedLabelIds || [],
   listIds: filter.listIds || [],
   noMember: !!filter.noMember,

@@ -6,7 +6,7 @@
 import { attr, fk, many } from 'redux-orm';
 
 import BaseModel from './BaseModel';
-import buildSearchParts from '../utils/build-search-parts';
+import filterCardSearch from '../utils/filter-card-search';
 import filterCardLabels from '../utils/filter-card-labels';
 import { isListKanban } from '../utils/record-helpers';
 import { recallBoardView } from '../utils/board-view-memory';
@@ -23,6 +23,7 @@ const prepareFetchedBoard = (board) => ({
   // starts, not where it has to stay.
   view: recallBoardView(board.id, BoardContexts.BOARD) || board.defaultView,
   search: '',
+  filterTicketKind: '',
 });
 
 export default class extends BaseModel {
@@ -44,6 +45,7 @@ export default class extends BaseModel {
     context: attr(),
     view: attr(),
     search: attr(),
+    filterTicketKind: attr(),
     isSubscribed: attr({
       getDefault: () => false,
     }),
@@ -242,6 +244,7 @@ export default class extends BaseModel {
       case ActionTypes.IN_BOARD_SEARCH:
         Board.withId(payload.id).update({
           search: payload.value,
+          ...(payload.ticketKind !== undefined && { filterTicketKind: payload.ticketKind }),
         });
 
         break;
@@ -380,34 +383,7 @@ export default class extends BaseModel {
       return cardModels;
     }
 
-    if (this.search) {
-      if (this.search.startsWith('/')) {
-        let searchRegex;
-        try {
-          searchRegex = new RegExp(this.search.substring(1), 'i');
-        } catch {
-          return [];
-        }
-
-        cardModels = cardModels.filter(
-          (cardModel) =>
-            searchRegex.test(cardModel.name) ||
-            (cardModel.description && searchRegex.test(cardModel.description)),
-        );
-      } else {
-        const searchParts = buildSearchParts(this.search);
-
-        cardModels = cardModels.filter((cardModel) => {
-          const name = cardModel.name.toLowerCase();
-          const description = cardModel.description && cardModel.description.toLowerCase();
-
-          return searchParts.every(
-            (searchPart) =>
-              name.includes(searchPart) || (description && description.includes(searchPart)),
-          );
-        });
-      }
-    }
+    cardModels = filterCardSearch(cardModels, this.search, this.filterTicketKind);
 
     const filterUserIds = this.filterUsers.toRefArray().map((user) => user.id);
 

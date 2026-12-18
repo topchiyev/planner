@@ -206,11 +206,11 @@ export function* updateViewInCurrentBoard(value) {
   yield call(updateBoardView, boardId, value);
 }
 
-export function* searchInCurrentBoard(value) {
+export function* searchInCurrentBoard(value, ticketKind) {
   const { boardId } = yield select(selectors.selectPath);
   const currentListId = yield select(selectors.selectCurrentListId);
 
-  yield put(actions.searchInBoard(boardId, value, currentListId));
+  yield put(actions.searchInBoard(boardId, value, currentListId, ticketKind));
 }
 
 export function* deleteBoard(id) {

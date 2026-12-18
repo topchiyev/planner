@@ -38,11 +38,17 @@
  *       - name: search
  *         in: query
  *         required: false
- *         description: Search term to filter cards
+ *         description: Search the title, description and ticket code
  *         schema:
  *           type: string
  *           maxLength: 128
  *           example: bug fix
+ *       - name: ticketKind
+ *         in: query
+ *         description: Filter by ticket kind. Generic includes unnumbered legacy cards.
+ *         schema:
+ *           type: string
+ *           enum: [generic, featureRequest, changeRequest, bugFixRequest]
  *       - name: userIds
  *         in: query
  *         required: false
@@ -155,6 +161,7 @@
 const moment = require('moment');
 
 const { isId } = require('../../../utils/validators');
+const { kinds } = require('../../../utils/ticketing');
 const { idInput, idsInput } = require('../../../utils/inputs');
 
 const { hasBoardRead } = require('../../../utils/workspace-access');
@@ -196,6 +203,7 @@ module.exports = {
       isNotEmptyString: true,
       maxLength: 128,
     },
+    ticketKind: { type: 'string', isIn: kinds },
     userIds: idsInput,
     labelIds: idsInput,
     excludedLabelIds: idsInput,
@@ -265,6 +273,7 @@ module.exports = {
     const cards = await Card.qm.getByEndlessListId(list.id, {
       before,
       search: inputs.search,
+      ticketKind: inputs.ticketKind,
       userIds: filterUserIds,
       labelIds: filterLabelIds,
       excludedLabelIds: filterExcludedLabelIds,

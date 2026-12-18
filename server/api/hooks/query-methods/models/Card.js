@@ -51,7 +51,7 @@ const getByListId = async (listId, { exceptIdOrIds, sort = ['position', 'id'] } 
 
 const getByEndlessListId = async (
   listId,
-  { before, search, userIds, labelIds, excludedLabelIds },
+  { before, search, ticketKind, userIds, labelIds, excludedLabelIds },
 ) => {
   if (userIds?.length === 0 || labelIds?.length === 0) {
     return [];
@@ -66,20 +66,20 @@ const getByEndlessListId = async (
     ];
   }
 
+  if (ticketKind === 'generic') match.ticket_code = null;
+  else if (ticketKind) match.ticket_kind = ticketKind;
+
   if (search) {
     const parts = search.startsWith('/')
       ? [search.slice(1)]
       : buildSearchParts(search).map((part) => RegExp.escape(part));
     if (parts.length > 0) {
-      // As in the board UI, all words must match the name or all must match
-      // the description. Explicit regex mode is evaluated by MongoDB.
-      match.$and = [
-        {
-          $or: ['name', 'description'].map((field) => ({
-            $and: parts.map((part) => ({ [field]: new BSONRegExp(part, 'i') })),
-          })),
-        },
-      ];
+      // Match the board UI: each word can occur in a different field.
+      match.$and = parts.map((part) => ({
+        $or: ['name', 'description', 'ticket_code'].map((field) => ({
+          [field]: new BSONRegExp(part, 'i'),
+        })),
+      }));
     }
   }
 

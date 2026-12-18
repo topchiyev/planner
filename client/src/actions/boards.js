@@ -127,11 +127,12 @@ const updateBoardContext = (id, value) => ({
   },
 });
 
-const searchInBoard = (id, value, currentListId) => ({
+const searchInBoard = (id, value, currentListId, ticketKind) => ({
   type: ActionTypes.IN_BOARD_SEARCH,
   payload: {
     id,
     value,
+    ticketKind,
     currentListId,
   },
 });

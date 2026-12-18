@@ -81,6 +81,45 @@ Then('both ticket references survive a reload', async () => {
   await expect(page.getByText('Notes', { exact: true })).toBeVisible();
 });
 
+Then('I can filter tickets by code and kind', async () => {
+  const kind = page.getByRole('combobox', { name: 'Choose a card kind' });
+  const search = page.getByPlaceholder('Search cards...');
+  const bug = page.getByText('WS-BG-001');
+  const feature = page.getByText('WS-FR-001');
+  await search.fill('ws-bg-001 filter');
+  await expect(feature).not.toBeVisible();
+  await expect(bug).toBeVisible();
+  await kind.selectOption('featureRequest');
+  await expect(bug).not.toBeVisible();
+  await search.fill('');
+  await expect(feature).toBeVisible();
+  await expect(bug).not.toBeVisible();
+  await kind.selectOption('generic');
+  await expect(feature).not.toBeVisible();
+  await expect(page.getByText('Notes', { exact: true })).toBeVisible();
+  await kind.selectOption('');
+  await expect(bug).toBeVisible();
+});
+
+Then('the three ticket codes use distinct colors in both themes', async () => {
+  const colors = async (colorScheme) => {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+    const badges = await Promise.all(
+      ['BG', 'CR', 'FR'].map((kind) =>
+        page.getByText(`WS-${kind}-001`, { exact: true }).evaluate((element) => {
+          const { backgroundColor, color } = getComputedStyle(element);
+          return { backgroundColor, color };
+        }),
+      ),
+    );
+    expect(new Set(badges.map((badge) => badge.backgroundColor)).size).toBe(3);
+    expect(new Set(badges.map((badge) => badge.color)).size).toBe(3);
+    return badges;
+  };
+  expect(await colors('light')).not.toEqual(await colors('dark'));
+});
+
 Then('the bug details show its fixed classification', async () => {
   await page.getByText('WS-BG-001').click();
   const dialog = page.locator('.ui.modal.visible').last();
