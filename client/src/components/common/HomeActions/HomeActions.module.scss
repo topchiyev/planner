@@ -23,11 +23,25 @@
   }
 
   .actionFilters {
-    flex-grow: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+
+    @media (max-width: 480px) {
+      &:first-child {
+        padding-left: 10px;
+        margin-right: 8px;
+      }
+    }
   }
 
   .actionRightSide {
     margin-left: auto;
+
+    @media (max-width: 480px) {
+      &:last-child {
+        padding-right: 10px;
+      }
+    }
   }
 
   .actions {
@@ -39,6 +53,7 @@
   }
 
   .wrapper {
+    box-shadow: inset 0 -1px var(--divider);
     display: flex;
     justify-content: center;
     overflow-x: auto;

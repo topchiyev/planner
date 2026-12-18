@@ -10,7 +10,7 @@ import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router';
-import { Button, Icon } from 'semantic-ui-react';
+import { Icon } from 'semantic-ui-react';
 
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
@@ -80,6 +80,9 @@ const ProjectCard = React.memo(
       );
     }, [project, dispatch]);
 
+    const gradientClass =
+      project.backgroundType === ProjectBackgroundTypes.GRADIENT &&
+      globalStyles[`background${upperFirst(camelCase(project.backgroundGradient))}`];
     const withSidebar = withTypeIndicator || (withFavoriteButton && !project.isHidden);
 
     return (
@@ -88,6 +91,8 @@ const ProjectCard = React.memo(
           className,
           styles.wrapper,
           styles[`wrapper${upperFirst(size)}`],
+          (gradientClass || backgroundImageUrl) && styles.wrapperWithCover,
+          isActive && styles.wrapperActive,
           project.isHidden && styles.wrapperHidden,
         )}
       >
@@ -100,11 +105,7 @@ const ProjectCard = React.memo(
           className={styles.content}
         >
           <div
-            className={classNames(
-              styles.cover,
-              project.backgroundType === ProjectBackgroundTypes.GRADIENT &&
-                globalStyles[`background${upperFirst(camelCase(project.backgroundGradient))}`],
-            )}
+            className={classNames(styles.cover, gradientClass)}
             style={{
               background: backgroundImageUrl && `url("${backgroundImageUrl}") center / cover`,
             }}
@@ -115,15 +116,7 @@ const ProjectCard = React.memo(
           <div
             className={classNames(styles.information, withSidebar && styles.informationWithSidebar)}
           >
-            <div
-              className={classNames(
-                styles.title,
-                isActive !== undefined && styles.titleActivatable,
-                isActive && styles.titleActive,
-              )}
-            >
-              {project.name}
-            </div>
+            <div className={styles.title}>{project.name}</div>
             {withDescription && project.description && (
               <div className={styles.description}>{project.description}</div>
             )}
@@ -148,19 +141,22 @@ const ProjectCard = React.memo(
           )}
         </Link>
         {withFavoriteButton && !project.isHidden && (
-          <Button
+          <button
+            type="button"
+            aria-label={`★ ${project.name}`}
             className={classNames(
               styles.favoriteButton,
               !project.isFavorite && styles.favoriteButtonAppearable,
             )}
+            aria-pressed={project.isFavorite}
             onClick={handleToggleFavoriteClick}
           >
             <Icon
               fitted
               name={project.isFavorite ? 'star' : 'star outline'}
-              className={classNames(styles.icon, styles.favoriteButtonIcon)}
+              className={styles.icon}
             />
-          </Button>
+          </button>
         )}
       </div>
     );

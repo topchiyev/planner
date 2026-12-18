@@ -21,7 +21,7 @@
     padding: 10px 20px 0 20px;
 
     @supports (-moz-appearance: none) {
-      scrollbar-color: rgba(0, 0, 0, 0.32) transparent;
+      scrollbar-color: var(--field-border) transparent;
       scrollbar-width: thin;
     }
 

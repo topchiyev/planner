@@ -17,6 +17,14 @@ Feature: Planner's shared appearance
       | 375   | dark  | compact |
       | 1280  | dark  | full    |
 
+  Scenario: Home tiles, favorites and controls follow appearance without replacing custom covers
+    Given a 375 pixel wide viewport with light device appearance
+    And the user is logged in with email or username "demo" and password "demo"
+    When the home page shows a favorite project and a project with a gradient
+    Then the home page uses the light project palette
+    When the device appearance changes to dark
+    Then the home page uses the dark project palette
+
   Scenario: Account appearance overrides the device and persists across reloads
     Given a 375 pixel wide viewport with light device appearance
     And the user is logged in with email or username "demo" and password "demo"

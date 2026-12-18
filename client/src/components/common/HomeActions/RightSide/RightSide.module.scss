@@ -6,11 +6,15 @@
 :global(#app) {
   .action:not(:last-child) {
     margin-right: 10px;
+
+    @media (max-width: 480px) {
+      margin-right: 4px;
+    }
   }
 
   .button {
-    background: var(--column);
-    border: none;
+    background: var(--surface);
+    border: 1px solid var(--divider);
     border-radius: 3px;
     color: var(--text-muted);
     cursor: pointer;
@@ -18,11 +22,17 @@
     font-size: 13px;
     line-height: 20px;
     outline: none;
-    padding: 8px 15px;
+    padding: 7px 0;
     width: 43px;
 
-    &:hover {
+    @media (max-width: 480px) {
+      width: 36px;
+    }
+
+    &:hover,
+    &[aria-pressed='true'] {
       background: var(--selection);
+      color: var(--selection-text);
     }
   }
 
@@ -30,12 +40,12 @@
     .button {
       border-radius: 0;
 
-      &:enabled {
-        background: var(--surface);
-
-        &:hover {
-          background: var(--selection);
-        }
+      &:disabled {
+        background: var(--primary-action);
+        border-color: var(--primary-action);
+        color: var(--primary-action-text);
+        cursor: default;
+        opacity: 1;
       }
 
       &:first-child {

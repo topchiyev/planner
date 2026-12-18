@@ -12,6 +12,7 @@
 
     input {
       font-size: 13px;
+      min-width: 0;
     }
   }
 
@@ -19,14 +20,9 @@
     color: var(--text-muted);
     max-width: 400px;
 
-    input {
-      background: var(--column);
-      border: none;
-      color: var(--text-muted) !important;
-
-      &::placeholder {
-        color: var(--text-muted);
-      }
+    &:global(.ui.input) > input {
+      background: var(--field-surface);
+      border: 1px solid var(--field-border);
     }
   }
 }

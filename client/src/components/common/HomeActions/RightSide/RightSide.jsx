@@ -4,7 +4,6 @@
  */
 
 import React, { useCallback } from 'react';
-import classNames from 'classnames';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { Icon } from 'semantic-ui-react';
@@ -60,7 +59,9 @@ const RightSide = React.memo(() => {
         >
           <button
             type="button"
-            className={classNames(styles.button)}
+            aria-label={t('common.showHiddenProjects')}
+            aria-pressed={isHiddenVisible}
+            className={styles.button}
             onClick={handleToggleHiddenClick}
           >
             <Icon fitted name={isHiddenVisible ? 'eye slash' : 'eye'} />
@@ -70,7 +71,11 @@ const RightSide = React.memo(() => {
       <div className={styles.action}>
         <SelectOrderPopup value={currentOrder} onSelect={handleOrderSelect}>
           <Tooltip content={t('common.selectOrder', { context: 'title' })}>
-            <button type="button" className={styles.button}>
+            <button
+              type="button"
+              aria-label={t('common.selectOrder', { context: 'title' })}
+              className={styles.button}
+            >
               <Icon fitted name={ProjectOrderIcons[currentOrder]} />
             </button>
           </Tooltip>
@@ -83,6 +88,8 @@ const RightSide = React.memo(() => {
               <button
                 type="button"
                 value={view}
+                aria-label={t(TOOLTIP_BY_VIEW[view])}
+                aria-pressed={view === currentView}
                 disabled={view === currentView}
                 className={styles.button}
                 onClick={handleSelectViewClick}

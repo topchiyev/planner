@@ -12,7 +12,7 @@
     padding: 0 20px;
 
     @supports (-moz-appearance: none) {
-      scrollbar-color: rgba(0, 0, 0, 0.32) rgba(0, 0, 0, 0.08);
+      scrollbar-color: var(--field-border) var(--column);
     }
   }
 }

@@ -5,34 +5,29 @@
 
 :global(#app) {
   .content {
-    color: #fff;
+    color: var(--text);
+    display: block;
+    height: 100%;
+
+    &:focus-visible::after {
+      border: 2px solid var(--focus-ring);
+      border-radius: inherit;
+      content: '';
+      inset: 0;
+      position: absolute;
+    }
   }
 
   .cover {
-    background: #555;
-    bottom: 0;
-    left: 0;
+    background: var(--surface);
+    inset: 0;
     position: absolute;
-    right: 0;
-    top: 0;
-    transition: filter 0.2s ease;
-
-    &::after {
-      background: #000;
-      bottom: 0;
-      content: "";
-      left: 0;
-      opacity: 0.6;
-      position: absolute;
-      right: 0;
-      top: 0;
-    }
   }
 
   .description {
     border-left: 1px solid;
     display: -webkit-box;
-    font-weight: lighter;
+    color: var(--text-muted);
     hyphens: auto;
     left: 0;
     line-height: 1.2;
@@ -49,7 +44,9 @@
 
   .favoriteButton {
     background: none;
-    box-shadow: none;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
     height: 36px;
     line-height: 1;
     margin: 0;
@@ -60,7 +57,11 @@
     width: 36px;
 
     &:hover {
-      background: rgba(0, 0, 0, 0.12);
+      background: var(--selection);
+
+      .icon {
+        color: var(--selection-text);
+      }
     }
   }
 
@@ -69,7 +70,7 @@
   }
 
   .icon {
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--text-muted);
     font-size: 18px;
   }
 
@@ -84,7 +85,7 @@
     border: none;
     border-radius: 3px;
     outline: none;
-    padding: 0px 6px;
+    padding: 0 6px;
     position: absolute;
     transition: background 0.3s ease;
   }
@@ -99,15 +100,6 @@
     position: absolute;
     word-break: break-word;
     -webkit-box-orient: vertical;
-  }
-
-  .titleActivatable {
-    color: #fff;
-  }
-
-  .titleActive {
-    color: #fff;
-    font-weight: bold;
   }
 
   .typeIndicator {
@@ -131,11 +123,8 @@
     overflow: hidden;
     position: relative;
 
-    &:hover {
-      .cover {
-        filter: brightness(0.8);
-      }
-
+    &:hover,
+    &:focus-within {
       .description {
         opacity: 1;
         transform: translate(0, 0);
@@ -144,8 +133,50 @@
       .favoriteButtonAppearable {
         opacity: 1;
       }
+    }
+  }
 
-      .titleActivatable {
+  .wrapperActive .title {
+    font-weight: bold;
+  }
+
+  .wrapper:not(.wrapperWithCover) {
+    border: 1px solid var(--divider);
+
+    &:hover,
+    &:focus-within,
+    &.wrapperActive {
+      border-color: var(--focus-ring);
+    }
+
+    &.wrapperActive .cover {
+      background: var(--selection);
+    }
+
+    .favoriteButton[aria-pressed='true'] .icon {
+      color: var(--focus-ring);
+    }
+  }
+
+  /* Only custom artwork needs a scrim and fixed foreground contrast. */
+  .wrapperWithCover {
+    .cover::after {
+      background: rgba(0, 0, 0, 0.6);
+      content: '';
+      inset: 0;
+      position: absolute;
+    }
+
+    .content,
+    .description,
+    .icon {
+      color: #fff;
+    }
+
+    .favoriteButton:hover {
+      background: rgba(0, 0, 0, 0.32);
+
+      .icon {
         color: #fff;
       }
     }
@@ -188,10 +219,20 @@
     }
 
     .title {
-      font-size: 22px;
+      font-size: clamp(17px, 3vw, 22px);
       line-clamp: 2;
       -webkit-line-clamp: 2;
       margin: 0 20px 14px 20px;
+    }
+
+    @media (max-width: 480px) {
+      .title {
+        margin: 0 12px 12px;
+      }
+
+      .description {
+        margin-left: 12px;
+      }
     }
   }
 }

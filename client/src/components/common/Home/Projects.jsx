@@ -54,7 +54,6 @@ const Projects = React.memo(({ ids, title, titleIcon, withTypeIndicator, onAdd }
               className={classNames(styles.card, styles.addButton)}
               onClick={onAdd}
             >
-              <div className={styles.addButtonCover} />
               <div className={styles.addButtonTitleWrapper}>
                 <div className={styles.addButtonTitle}>
                   <PlusIcon className={styles.addButtonTitleIcon} />

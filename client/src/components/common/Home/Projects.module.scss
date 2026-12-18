@@ -5,34 +5,24 @@
 
 :global(#app) {
   .addButton {
-    background: transparent;
-    border: none;
+    background: var(--column);
+    border: 1px dashed var(--field-border);
     border-radius: 4px;
     color: var(--text-muted);
     cursor: pointer;
-    fill: var(--text-muted);
+    fill: currentColor;
     overflow: hidden;
     padding: 0;
     position: relative;
     text-align: center;
     width: 100%;
 
-    &:hover {
-      .addButtonCover {
-        filter: brightness(0.8);
-      }
+    &:hover,
+    &:focus-visible {
+      background: var(--selection);
+      border-color: var(--focus-ring);
+      color: var(--selection-text);
     }
-  }
-
-  .addButtonCover {
-    background: var(--column);
-    bottom: 0;
-    content: "";
-    left: 0;
-    position: absolute;
-    right: 0;
-    top: 0;
-    transition: filter 0.2s ease;
   }
 
   .addButtonTitle {
@@ -59,11 +49,7 @@
   .card {
     box-shadow: var(--card-shadow);
     height: 150px;
-    transition: box-shadow 0.2s ease;
-
-    &:hover {
-      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.1), 0 32px 64px rgba(0, 0, 0, 0.1);
-    }
+    transition: border-color 0.2s ease, background-color 0.2s ease;
   }
 
   .column {
