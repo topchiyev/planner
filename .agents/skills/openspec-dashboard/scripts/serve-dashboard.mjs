@@ -1,16 +1,19 @@
 import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { isGeneratedDashboard, readProject, resolveProject, writeDashboard } from './project.mjs';
+import { readProject, resolveSource } from './project.mjs';
 
 const host = '127.0.0.1';
-const defaultOutput = 'openspec/dashboard.html';
+const routes = new Map([
+  ['/', 'overview'], ['/api/archive', 'archive'], ['/api/specifications', 'specifications'],
+  ['/api/search', 'search'], ['/api/page', 'page']
+]);
 
 function controlAddress(root) {
   const key = createHash('sha256').update(JSON.stringify([homedir(), root])).digest('hex').slice(0, 24);
@@ -53,10 +56,12 @@ function listen(server, options) {
   return listening;
 }
 
-async function runServer(root, output, port, socketPath) {
-  let file;
+async function runServer(root, port, socketPath) {
+  const { renderDashboard } = await import('./dashboard.mjs');
   const dashboard = createServer((req, res) => {
-    if (req.url !== '/') {
+    const [path, query] = req.url.split('?', 2);
+    const view = routes.get(path);
+    if (!view) {
       res.writeHead(404).end();
       return;
     }
@@ -65,18 +70,24 @@ async function runServer(root, output, port, socketPath) {
       return;
     }
     try {
-      if (realpathSync(file) !== file) throw new Error('Unexpected dashboard path.');
-      const html = readFileSync(file);
-      if (!isGeneratedDashboard(html)) {
-        throw new Error('Expected generated dashboard HTML.');
+      const project = resolveSource(root);
+      if (project.root !== root) throw new Error('Project root changed.');
+      const target = new URLSearchParams(query).get('id') ?? '';
+      const result = renderDashboard(project, readProject(project), view, target);
+      if (result === undefined) {
+        res.writeHead(404).end();
+        return;
       }
+      const html = view === 'overview';
+      const body = Buffer.from(html ? result : JSON.stringify(result));
       res.writeHead(200, {
         'Cache-Control': 'no-store',
-        'Content-Type': 'text/html; charset=utf-8',
-        'Content-Length': html.length
-      }).end(req.method === 'HEAD' ? undefined : html);
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Type': html ? 'text/html; charset=utf-8' : 'application/json; charset=utf-8',
+        'Content-Length': body.length
+      }).end(req.method === 'HEAD' ? undefined : body);
     } catch {
-      res.writeHead(503).end('Dashboard unavailable. Regenerate it and reload.');
+      res.writeHead(503).end('Dashboard unavailable. Check the openspec/ directory and reload.');
     }
   });
 
@@ -96,12 +107,7 @@ async function runServer(root, output, port, socketPath) {
 
   const ready = (async () => {
     await listen(commands, { path: socketPath });
-    const project = resolveProject(root, output);
-    if (!existsSync(project.output)) {
-      const { renderDashboard } = await import('./dashboard.mjs');
-      writeDashboard(project.output, renderDashboard(project, readProject(project)));
-    }
-    file = realpathSync(project.output);
+    resolveSource(root);
     await listen(dashboard, { host, port });
     return { url: `http://${host}:${dashboard.address().port}/` };
   })();
@@ -115,7 +121,7 @@ async function runServer(root, output, port, socketPath) {
   }
 }
 
-async function start(root, output, port, socketPath) {
+async function start(root, port, socketPath) {
   const previousSocket = process.platform === 'win32'
     ? undefined : lstatSync(socketPath, { throwIfNoEntry: false });
   const running = await control(socketPath);
@@ -129,7 +135,7 @@ async function start(root, output, port, socketPath) {
     }
   }
 
-  const child = fork(fileURLToPath(import.meta.url), ['_serve', root, output, String(port), socketPath], {
+  const child = fork(fileURLToPath(import.meta.url), ['_serve', root, String(port), socketPath], {
     detached: true,
     execArgv: [],
     stdio: ['ignore', 'ignore', 'ignore', 'ipc']
@@ -151,18 +157,18 @@ async function start(root, output, port, socketPath) {
   throw new Error(result.error);
 }
 
-const usage = 'Usage: node serve-dashboard.mjs <serve|status|stop> [--project-root DIRECTORY] [--output RELATIVE_HTML_PATH] [--port PORT]';
+const usage = 'Usage: node serve-dashboard.mjs <serve|status|stop> [--project-root DIRECTORY] [--port PORT]';
 
 try {
   if (process.argv[2] === '_serve' && process.send) {
-    const [root, output, port, socketPath] = process.argv.slice(3);
-    await runServer(root, output, Number(port), socketPath);
+    const [root, port, socketPath] = process.argv.slice(3);
+    await runServer(root, Number(port), socketPath);
   } else {
     const { values, positionals } = parseArgs({
       allowPositionals: true,
       options: {
         'project-root': { type: 'string', default: process.cwd() },
-        output: { type: 'string', default: defaultOutput },
+        output: { type: 'string' }, // Accepted for older callers; only exports use an output path.
         port: { type: 'string', default: '0' },
         help: { type: 'boolean', short: 'h' }
       }
@@ -178,7 +184,7 @@ try {
         if (!/^\d+$/.test(values.port) || Number(values.port) > 65535) {
           throw new Error('Expected --port to be an integer from 0 to 65535.');
         }
-        console.log((await start(root, values.output, Number(values.port), socketPath)).url);
+        console.log((await start(root, Number(values.port), socketPath)).url);
       } else {
         const stopping = action === 'stop';
         const running = await control(socketPath, stopping ? 'POST' : 'GET');
@@ -188,6 +194,7 @@ try {
     }
   }
 } catch (error) {
-  console.error(`Could not manage the OpenSpec Dashboard server. ${error.message}`);
+  if (process.send) process.send({ error: error.message });
+  else console.error(`Could not manage the OpenSpec Dashboard server. ${error.message}`);
   process.exitCode = 1;
 }

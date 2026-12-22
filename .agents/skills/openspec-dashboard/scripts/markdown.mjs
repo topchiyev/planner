@@ -97,7 +97,8 @@ export function parseDocument(document) {
   }
 
   return {
-    ...document,
+    path: document.path,
+    name: document.name,
     id,
     title: title ?? document.name,
     headings,
@@ -134,13 +135,14 @@ function resolveLink(href, document, documents, groups, outputPath) {
 
   const targetDocument = documents.get(targetPath);
   if (targetDocument) {
-    return fragment(targetDocument.headings.get(heading) ?? targetDocument.id);
+    return fragment((heading && targetDocument.headings.get(heading)) || targetDocument.id);
   }
 
   const directory = targetPath.replace(/\/$/, '');
   const group = groups.get(directory);
   if (group) return fragment(group);
 
+  if (!outputPath) return null;
   const relativePath = posix.relative(posix.dirname(outputPath), targetPath);
   const encodedRelativePath = relativePath.split('/').map(encodeURIComponent).join('/');
   return `./${encodedRelativePath}${query}${encodedHeading ? `#${encodedHeading}` : ''}`;

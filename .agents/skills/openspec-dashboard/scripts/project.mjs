@@ -17,7 +17,7 @@ function isInside(directory, path) {
     && !pathFromDirectory.startsWith(`..${sep}`) && !isAbsolute(pathFromDirectory);
 }
 
-export function resolveProject(projectRoot, outputPath) {
+export function resolveSource(projectRoot) {
   const root = realpathSync(projectRoot);
   const openSpecPath = join(root, 'openspec');
   const source = lstatSync(openSpecPath, { throwIfNoEntry: false });
@@ -25,6 +25,12 @@ export function resolveProject(projectRoot, outputPath) {
     throw new Error(`Expected an openspec/ directory in ${root}`);
   }
 
+  return { name: basename(root), root, openSpecPath };
+}
+
+export function resolveProject(projectRoot, outputPath) {
+  const project = resolveSource(projectRoot);
+  const { root } = project;
   const output = resolve(root, outputPath);
   if (isAbsolute(outputPath) || extname(output).toLowerCase() !== '.html' || !isInside(root, output)) {
     throw new Error('The output must be a repository-relative .html file.');
@@ -45,7 +51,7 @@ export function resolveProject(projectRoot, outputPath) {
     }
   }
 
-  return { name: basename(root), root, openSpecPath, output };
+  return { ...project, output };
 }
 
 function readDirectory(path, optional = false) {
@@ -60,7 +66,7 @@ function readDocument(root, path) {
   return {
     path: relative(root, path).split(sep).join('/'),
     name: basename(path),
-    markdown: readFileSync(path, 'utf8')
+    get markdown() { return readFileSync(path, 'utf8'); }
   };
 }
 

@@ -17,10 +17,10 @@ function overviewList(items) {
   return items.length ? `<ul class="document-list overview-link">${items.join('\n')}</ul>` : '';
 }
 
-function foldableSection(id, title, items, emptyText) {
+function foldableSection(id, title, content) {
   return `<details class="dashboard-section foldable-section" id="${id}" data-deferred-list>
     <summary>${title}</summary>
-    <template>${escapeHtml(overviewList(items) || `<p class="empty">${emptyText}</p>`)}</template>
+    ${content ? `<template>${escapeHtml(content)}</template>` : '<div role="status"></div>'}
   </details>`;
 }
 
@@ -61,8 +61,8 @@ function creationDate(metadata) {
 }
 
 function compareActiveChanges(first, second) {
-  const firstStarted = Number((first.tasks?.completedTasks ?? 0) > 0);
-  const secondStarted = Number((second.tasks?.completedTasks ?? 0) > 0);
+  const firstStarted = Number((first.progress?.completedTasks ?? 0) > 0);
+  const secondStarted = Number((second.progress?.completedTasks ?? 0) > 0);
   return secondStarted - firstStarted
     || (second.lastActivity ?? -Infinity) - (first.lastActivity ?? -Infinity)
     || first.name.localeCompare(second.name, 'en');
@@ -109,22 +109,22 @@ function pageMarkup({ id, title, path, navigation = '', controls = '', content, 
     : page;
 }
 
-function changeLandingPages(change) {
+function changeLandingPages(change, target) {
   const pages = [];
-  if (!change.proposal) {
+  if (!change.proposal && (!target || target === change.proposalId)) {
     pages.push(pageMarkup({
       id: change.proposalId,
       title: 'Proposal',
-      deferred: change.archived,
+      deferred: !target && change.archived,
       navigation: changeNavigation(change, change.proposalId),
       content: '<h1>Proposal</h1><p>No proposal is available for this change.</p>'
     }));
   }
-  if (change.deltaId) {
+  if (change.deltaId && (!target || target === change.deltaId)) {
     pages.push(pageMarkup({
       id: change.deltaId,
       title: 'Delta specs',
-      deferred: change.archived,
+      deferred: !target && change.archived,
       navigation: changeNavigation(change, change.deltaId),
       content: `<h1>Delta specs</h1><ul class="delta-spec-list">${change.deltaSpecs.map(spec =>
         linkItem({ id: spec.id, title: posix.basename(posix.dirname(spec.path)) })
@@ -134,13 +134,22 @@ function changeLandingPages(change) {
   return pages;
 }
 
-export function renderDashboard(project, source) {
+export function renderDashboard(project, source, view = 'export', target = '') {
+  const live = view !== 'export';
   const documents = new Map();
   const groups = new Map();
   const changeByDocument = new Map();
 
   function addDocument(rawDocument) {
-    const document = parseDocument(rawDocument);
+    // A live request needs the routing index, but only some Markdown bodies.
+    let parsed;
+    const document = {
+      path: rawDocument.path,
+      id: documentId(rawDocument.path),
+      load() { return parsed ??= parseDocument(rawDocument); },
+      get title() { return this.load().title; },
+      get headings() { return this.load().headings; }
+    };
     documents.set(document.path, document);
     return document;
   }
@@ -172,18 +181,57 @@ export function renderDashboard(project, source) {
   }
 
   const overview = source.overview && addDocument(source.overview);
-  const specificationLinks = source.topLevelSpecifications.map(document => linkItem(addDocument(document)));
+  const specifications = source.topLevelSpecifications.map(addDocument);
   for (const group of source.specificationGroups) {
-    const specifications = group.documents.map(addDocument);
-    if (specifications.length) groups.set(group.path, specifications[0].id);
-    for (const specification of specifications) specificationLinks.push(linkItem(specification));
+    const entries = group.documents.map(addDocument);
+    if (entries.length) groups.set(group.path, entries[0].id);
+    specifications.push(...entries);
   }
-  const changes = source.changes.map(group => addChange(group)).sort(compareActiveChanges);
+  const changes = source.changes.map(group => addChange(group));
   const archives = source.archives.map(group => addChange(group, true));
-  const outputPath = relative(project.root, project.output).split(sep).join('/');
+  const allChanges = [...changes, ...archives];
+  const outputPath = live ? null : relative(project.root, project.output).split(sep).join('/');
+
+  function renderPage(document) {
+    const change = changeByDocument.get(document);
+    const sectionId = change?.deltaSpecs.includes(document) ? change.deltaId : document.id;
+    const parsed = document.load();
+    const heading = parsed.headings.size ? '' : `<h1>${escapeHtml(parsed.title)}</h1>`;
+    return pageMarkup({
+      ...parsed,
+      deferred: !live && (change ? change.archived : document !== overview),
+      navigation: change ? changeNavigation(change, document.id, sectionId) : '',
+      controls: change?.tasks === document ? taskProgress(parsed) + taskFilter(document.id) : '',
+      content: heading + renderDocument(parsed, documents, groups, outputPath)
+    });
+  }
+
+  function archiveList() {
+    return overviewList(archives.map(change => linkItem({ id: change.proposalId, title: change.name })))
+      || '<p class="empty">No archived tasks.</p>';
+  }
+
+  function specList() {
+    return overviewList(specifications.map(spec => linkItem(spec))) || '<p class="empty">No living specs.</p>';
+  }
+
+  if (view === 'archive') return archiveList();
+  if (view === 'specifications') return specList();
+  if (view === 'search') return Array.from(documents.values(), ({ id, title, path }) => ({ id, title, path }));
+  if (view === 'page') {
+    // Resolve only discovered IDs, never a path supplied by the browser.
+    for (const document of documents.values()) {
+      if (target === document.id || target.startsWith(`${document.id}--`)) return renderPage(document);
+    }
+    const change = allChanges.find(item => item.proposalId === target || item.deltaId === target);
+    return change && target ? changeLandingPages(change, target)[0] : undefined;
+  }
+
+  for (const change of changes) change.progress = change.tasks?.load();
+  changes.sort(compareActiveChanges);
   const projectName = escapeHtml(project.name);
 
-  const taskDocuments = changes.map(change => change.tasks).filter(Boolean);
+  const taskDocuments = changes.map(change => change.progress).filter(Boolean);
   const completedTasks = taskDocuments.reduce((total, document) => total + document.completedTasks, 0);
   const totalTasks = taskDocuments.reduce((total, document) => total + document.totalTasks, 0);
   const changeLink = (change, detail) => linkItem({ id: change.proposalId, title: change.name }, change.id, detail);
@@ -191,22 +239,10 @@ export function renderDashboard(project, source) {
     const created = change.created
       ? `<span class="change-created">Created <time datetime="${change.created}">${change.created}</time></span>`
       : '';
-    return changeLink(change, taskProgress(change.tasks, `Tasks complete for ${change.name}`) + created);
+    return changeLink(change, taskProgress(change.progress, `Tasks complete for ${change.name}`) + created);
   });
-  const archivedChangeLinks = archives.map(change => linkItem({ id: change.proposalId, title: change.name }));
-  const documentViews = Array.from(documents.values(), document => {
-    const change = changeByDocument.get(document);
-    const sectionId = change?.deltaSpecs.includes(document) ? change.deltaId : document.id;
-    const heading = document.headings.size ? '' : `<h1>${escapeHtml(document.title)}</h1>`;
-    return pageMarkup({
-      ...document,
-      deferred: change ? change.archived : document !== overview,
-      navigation: change ? changeNavigation(change, document.id, sectionId) : '',
-      controls: change?.tasks === document ? taskProgress(document) + taskFilter(document.id) : '',
-      content: heading + renderDocument(document, documents, groups, outputPath)
-    });
-  });
-  const landingPages = [...changes, ...archives].flatMap(changeLandingPages);
+  const documentViews = live ? [] : Array.from(documents.values(), renderPage);
+  const landingPages = live ? [] : allChanges.flatMap(change => changeLandingPages(change));
 
   return `${outputMarker}
 <!doctype html>
@@ -214,7 +250,7 @@ export function renderDashboard(project, source) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${live ? "connect-src 'self'; " : ''}style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>${projectName} · OpenSpec Dashboard</title>
   <script>${asset('theme.js')}</script>
   <style>${asset('dashboard.css')}</style>
@@ -239,13 +275,14 @@ export function renderDashboard(project, source) {
     <div id="change-navigation" class="frame change-navigation" hidden></div>
   </header>
   <main class="frame" id="main" tabindex="-1">
+    ${live ? '<p id="page-status" role="status" hidden></p>' : ''}
     <div id="overview" tabindex="-1">
       <header class="hero">
         <h1>${projectName}</h1>
         <dl class="statistics">
           ${statistic(changes.length, 'Active changes')}
           ${statistic(`${completedTasks} / ${totalTasks}`, 'Active tasks complete')}
-          ${statistic(specificationLinks.length, 'Specification documents')}
+          ${statistic(specifications.length, 'Specification documents')}
           ${statistic(archives.length, 'Archived changes')}
         </dl>
       </header>
@@ -259,8 +296,8 @@ export function renderDashboard(project, source) {
         ${overview ? overviewList([linkItem(overview)]) : ''}
         ${section('active-changes', 'Active changes',
           overviewList(activeChangeLinks), 'No active changes.')}
-        ${foldableSection('archive', 'Archived tasks', archivedChangeLinks, 'No archived tasks.')}
-        ${foldableSection('specifications', 'Specs', specificationLinks, 'No living specs.')}
+        ${foldableSection('archive', 'Archived tasks', live ? null : archiveList())}
+        ${foldableSection('specifications', 'Specs', live ? null : specList())}
       </div>
     </div>
     ${[...documentViews, ...landingPages].join('\n')}

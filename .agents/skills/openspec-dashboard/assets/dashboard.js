@@ -5,6 +5,17 @@ const sections = document.getElementById('dashboard-sections');
 const search = document.getElementById('document-search');
 const searchResults = document.getElementById('search-results');
 const searchStatus = document.getElementById('search-status');
+const pageStatus = document.getElementById('page-status');
+const live = Boolean(pageStatus);
+let searchIndex;
+let navigationVersion = 0;
+
+async function requestData(route) {
+  const response = await fetch(`./api/${route}`, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Dashboard request failed (${response.status})`);
+  return response.json();
+}
+
 const deferredPages = new Map(Array.from(document.querySelectorAll('[data-deferred-page]'),
   page => [page.dataset.deferredPage, page]));
 const documents = Array.from(document.querySelectorAll('[data-document][data-path], [data-deferred-page][data-path]'), view => ({
@@ -43,7 +54,7 @@ function updateScrollPadding() {
   document.documentElement.style.setProperty('--topbar-height', `${topbar.offsetHeight}px`);
 }
 
-function updateSearch() {
+async function updateSearch() {
   const query = search.value.trim().toLocaleLowerCase();
   searchResults.replaceChildren();
   searchResults.hidden = !query;
@@ -51,7 +62,25 @@ function updateSearch() {
   searchStatus.textContent = '';
   if (!query) return;
 
-  const matches = documents.filter(entry =>
+  if (live) {
+    searchStatus.textContent = 'Searching…';
+    try {
+      searchIndex ??= requestData('search');
+      const entries = await searchIndex;
+      if (query !== search.value.trim().toLocaleLowerCase()) return;
+      searchResults.replaceChildren();
+      showResults(entries, query);
+    } catch {
+      searchIndex = null;
+      if (search.value.trim()) searchStatus.textContent = 'Could not load search results. Try again.';
+    }
+  } else {
+    showResults(documents, query);
+  }
+}
+
+function showResults(entries, query) {
+  const matches = entries.filter(entry =>
     entry.title.toLocaleLowerCase().includes(query) ||
     entry.path.toLocaleLowerCase().includes(query)
   );
@@ -73,17 +102,37 @@ function updateSearch() {
     : 'No documents found.';
 }
 
-function updateView() {
+async function updateView() {
+  const version = ++navigationVersion;
+  if (live) pageStatus.hidden = true;
   let target;
   try {
-    target = resolveTarget(decodeURIComponent(location.hash.slice(1)));
+    const id = decodeURIComponent(location.hash.slice(1));
+    target = resolveTarget(id);
+    if (live && !target && /^(document-|delta-specs-)/.test(id)) {
+      pageStatus.textContent = 'Loading document…';
+      pageStatus.hidden = false;
+      const html = await requestData(`page?id=${encodeURIComponent(id)}`);
+      if (version !== navigationVersion) return;
+      pageStatus.hidden = true;
+      const main = document.getElementById('main');
+      main.insertAdjacentHTML('beforeend', html);
+      target = document.getElementById(id) ?? main.lastElementChild;
+    }
   } catch {
-    target = null;
+    if (version !== navigationVersion) return;
+    if (live) {
+      pageStatus.textContent = 'Could not load this document. Reload to refresh the dashboard.';
+      pageStatus.hidden = false;
+    }
   }
 
   const nextDocument = target?.closest('[data-document]');
   if (activeDocument !== nextDocument) {
-    if (activeDocument) activeDocument.hidden = true;
+    if (activeDocument) {
+      if (live) activeDocument.remove();
+      else activeDocument.hidden = true;
+    }
     activeDocument = nextDocument;
     const navigation = activeDocument?.querySelector('[data-change-navigation]');
     changeNavigation.replaceChildren(navigation?.content.cloneNode(true) ?? '');
@@ -138,10 +187,23 @@ function initializeTaskFilter(filter) {
 
 for (const disclosure of document.querySelectorAll('[data-deferred-list]')) {
   const template = disclosure.querySelector('template');
-  function loadList() {
+  async function loadList() {
     if (!disclosure.open) return;
-    mountMarkup(template);
     disclosure.removeEventListener('toggle', loadList);
+    if (template) {
+      mountMarkup(template);
+      return;
+    }
+    const status = disclosure.querySelector('[role=status]');
+    status.textContent = 'Loading…';
+    try {
+      const html = await requestData(disclosure.id);
+      status.insertAdjacentHTML('beforebegin', html);
+      status.remove();
+    } catch {
+      status.textContent = 'Could not load this list. Close and reopen to retry.';
+      disclosure.addEventListener('toggle', loadList);
+    }
   }
   disclosure.addEventListener('toggle', loadList);
   loadList();
