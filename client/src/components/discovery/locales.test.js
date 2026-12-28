@@ -9,11 +9,20 @@ const placeholders = (text) => (text.match(/{{[^}]+}}/g) || []).sort();
 
 test.each(Object.entries({ german, french, russian, ukrainian }))(
   'Discovery %s covers all labels and preserves interpolation',
-  (_, messages) => {
-    expect(Object.keys(messages).sort()).toEqual(Object.keys(english).sort());
+  (language, messages) => {
+    const expected = { ...english };
+    if (['russian', 'ukrainian'].includes(language)) {
+      Object.keys(english)
+        .filter((key) => key.endsWith('_other'))
+        .forEach((key) => {
+          expected[key.replace(/_other$/, '_few')] = english[key];
+          expected[key.replace(/_other$/, '_many')] = english[key];
+        });
+    }
+    expect(Object.keys(messages).sort()).toEqual(Object.keys(expected).sort());
     Object.entries(messages).forEach(([key, text]) => {
       expect(text.trim()).not.toBe('');
-      expect(placeholders(text)).toEqual(placeholders(english[key]));
+      expect(placeholders(text)).toEqual(placeholders(expected[key]));
     });
   },
 );

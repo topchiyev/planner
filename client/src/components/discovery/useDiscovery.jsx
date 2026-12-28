@@ -12,6 +12,7 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 
 import socket from '../../api/socket';
+import discoveryQuery from '../../api/discovery-query';
 import http from '../../api/http';
 import selectors from '../../selectors';
 import Config from '../../constants/Config';
@@ -30,13 +31,30 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
   const generation = useRef(0);
 
   const mounted = useRef(false);
+  const rejectUnauthorized = useCallback(
+    (err) => {
+      if (mounted.current && (err?.code === 'E_UNAUTHORIZED' || err?.status === 401)) {
+        generation.current += 1;
+        pendingDrafts.clear();
+        setState(null);
+        setError(err);
+      }
+      throw err;
+    },
+    [pendingDrafts],
+  );
+
   const request = useCallback(
     (method, path, data) => {
       // Sails otherwise queues requests for replay before reauthorization.
       if (!mounted.current || !socket.isConnected()) return Promise.reject(new Error('Offline'));
-      return socket[method](path, data, headers);
+      const response =
+        method === 'get'
+          ? socket.get(discoveryQuery(path, data), {}, headers)
+          : socket[method](path, data, headers);
+      return response.catch(rejectUnauthorized);
     },
-    [headers],
+    [headers, rejectUnauthorized],
   );
   const refresh = useCallback(async () => {
     generation.current += 1;
@@ -94,11 +112,11 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
   const upload = useCallback(
     async (file, questionId) => {
       const data = { expectedRevision: revision, ...(questionId && { questionId }), file };
-      const { item } = await http.post(`${root}/files`, data, headers);
+      const { item } = await http.post(`${root}/files`, data, headers).catch(rejectUnauthorized);
       if (!questionId) await refresh();
       return item;
     },
-    [headers, root, revision, refresh],
+    [headers, root, revision, refresh, rejectUnauthorized],
   );
   const download = useCallback(
     async (path, filename) => {
@@ -106,6 +124,7 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
         headers,
         credentials: 'include',
       });
+      if (response.status === 401) rejectUnauthorized(response);
       if (!response.ok) throw new Error(t('discovery.unavailable'));
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
@@ -114,7 +133,7 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     },
-    [headers, t],
+    [headers, t, rejectUnauthorized],
   );
   const value = useMemo(
     () => ({ state, run, request, refresh, download, upload, busy, error, pendingDrafts }),

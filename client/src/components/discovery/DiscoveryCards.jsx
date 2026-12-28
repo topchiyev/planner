@@ -11,6 +11,8 @@ import Paths from '../../constants/Paths';
 import { listDiscoveries, changeCardLink } from '../../api/discoveries';
 import styles from './DiscoveryPage.module.scss';
 
+const canLink = (item) => item.isMember && ['draft', 'active'].includes(item.status);
+
 function DiscoveryCards({ cardId }) {
   const [t] = useTranslation();
   const token = useSelector(selectors.selectAccessToken);
@@ -63,10 +65,7 @@ function DiscoveryCards({ cardId }) {
     return <Button onClick={refresh}>{t('discovery.retryList')}</Button>;
   }
   const available = projects.filter(
-    (item) =>
-      item.isMember &&
-      item.status !== 'archived' &&
-      !response.items.some((linked) => linked.id === item.id),
+    (item) => canLink(item) && !response.items.some((linked) => linked.id === item.id),
   );
   if (!available.length && !response.items.length) {
     return null;
@@ -82,7 +81,7 @@ function DiscoveryCards({ cardId }) {
       {response.items.map((item) => (
         <div key={item.id} className={styles.row}>
           <Link to={Paths.DISCOVERY.replace(':id', item.id)}>{item.title}</Link>
-          {item.isMember && item.status !== 'archived' && (
+          {canLink(item) && (
             <Button size="small" disabled={busy} onClick={() => update(item, false)}>
               {t('discovery.unlinkCard')}
             </Button>

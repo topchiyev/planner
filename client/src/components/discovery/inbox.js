@@ -1,3 +1,5 @@
+import Paths from '../../constants/Paths';
+
 export const inboxPath = '/discovery-notifications';
 
 export const groupDiscoveries = (items) => {
@@ -18,7 +20,7 @@ export const groupDiscoveries = (items) => {
 };
 
 export const interviewPath = ({ discoveryId, questionId }) =>
-  `/discoveries/${encodeURIComponent(discoveryId)}?tab=interview${
+  `${Paths.DISCOVERIES}/${encodeURIComponent(discoveryId)}?tab=interview${
     questionId ? `&questionId=${encodeURIComponent(questionId)}` : ''
   }`;
 

@@ -48,6 +48,15 @@
     margin-top: calc(264px + var(--promo-banner-height, 0px));
   }
 
+  // Discovery uses the shared header, but has no board or home toolbar.
+  .wrapperDiscovery {
+    margin-top: calc(51px + var(--promo-banner-height, 0px));
+  }
+
+  .wrapperDiscoveryWithFavorites {
+    margin-top: calc(141px + var(--promo-banner-height, 0px));
+  }
+
   .wrapperFlex {
     display: flex;
   }

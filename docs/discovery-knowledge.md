@@ -1,5 +1,16 @@
 # Discovery knowledge and Findings downloads
 
+## Reading and writing Findings
+
+Open **Findings** (`tab=knowledge`) for the live Markdown report. Choose **Start Findings** for a blank report or **Edit** to revise it. **Insert evidence at cursor** links a question, decision or answer. Follow a link in the rendered report to inspect the evidence. If the record changed, expand **Version history** and use **Load more** until you reach the last version at or before the document revision. Missing evidence is not replaced with a newer answer.
+
+- **Download → Markdown** or **PDF** exports the saved Findings, not shared notes or unsaved edits.
+- **More → Shared notes** opens the separate notebook. In either document, **More → Version history** toggles its attributed revisions. **More → History** opens the workspace journal, oldest first, including file changes and removals. **Load more** continues the authorized read. An access or workspace refresh restarts the list.
+- **More → Sources** opens [reference files](discovery-files.md). **More → Snapshots** lists named milestones. Choose **Capture snapshot** and enter a name, reason and summary. **Read snapshot** shows the captured revision, notes, files and discussion. Use **Download** there for that milestone's Findings. **Back to snapshots** returns to the list; **Current revision** returns to live Findings.
+- In the snapshot list, choose another snapshot or **Current revision** under **Compare with**, then **Compare**. Expand changes for before and after details. Nothing is restored or overwritten.
+
+Members can edit both documents and capture snapshots in Draft and Active. Completed still permits Findings and snapshots, but not notes or source changes. Archived and nonmember views, including managers who haven't joined, are read-only here. Save before leaving. A brief reconnect can recover pending document text in the same authorized session, not across reloads. If the revision changed, copy your edits before cancelling and reconcile against the current text.
+
 ## Shared content and history
 
 `saveDocument` addresses exactly one `notes` or `findings` document per Discovery. Send `{type, text}` and the current expected Discovery revision. Text is shared with everyone who can read the investigation, including historical readers. Never paste secrets or private card data. Keep assumptions and questions for human review separate from decisions; for example, record the conflicting answer IDs and revisions in notes, then link the accepted evidence in the question conclusion. Markdown can include stable evidence references such as `[answer 42](#answer-42)` and the relevant revision in the label. References are author-supplied text, not permission to resolve an arbitrary record or URL. Changes preserve the document ID. On conflict, refresh and reconcile before resubmitting.

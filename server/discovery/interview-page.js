@@ -89,4 +89,6 @@ const questionPage = async ({ discovery }, query) => {
   return rows.length > limit ? { items, next: items[limit - 1].id } : { items };
 };
 
-module.exports = { questionPage, progress, live };
+const pageInput = querySchema.pick({ after: true, limit: true });
+
+module.exports = { questionPage, progress, live, pageInput };

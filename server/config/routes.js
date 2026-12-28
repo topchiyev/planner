@@ -206,6 +206,7 @@ module.exports.routes = {
   'GET /api/discoveries/:id': 'discoveries/show',
   'POST /api/discoveries/:id/commands': 'discoveries/command',
   'DELETE /api/discoveries/:id': 'discoveries/delete',
+  'GET /api/discoveries/:id/drafts': 'discoveries/list-drafts',
   'GET /api/discoveries/:id/drafts/:questionId': 'discoveries/get-draft',
   'PUT /api/discoveries/:id/drafts/:questionId': 'discoveries/save-draft',
   'POST /api/discoveries/:id/files': 'discoveries/upload',

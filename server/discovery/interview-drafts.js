@@ -4,7 +4,7 @@ const mongo = require('../db/mongo');
 const { scope } = require('./access');
 const { check } = require('./errors');
 const { parse, draft, id } = require('./interview-input');
-const { live } = require('./interview-page');
+const { live, pageInput } = require('./interview-page');
 
 const currentPrompt = (question, content) => {
   check(live(question), 409, 'Question is not accepting answers');
@@ -20,13 +20,32 @@ const drafts = () => mongo.collection('discovery_draft');
 const key = (user, discoveryId, questionId) => ({ discoveryId, questionId, userId: user.id });
 const conflict = (ok) => check(ok, 409, 'Draft changed; refresh before saving');
 
-const withDraft = (user, discoveryId, questionId, work) =>
+const withActiveMember = (user, discoveryId, work) =>
   mongo.transaction(async () => {
     parse(id, discoveryId);
-    parse(id, questionId);
     const { discovery, isMember } = await scope(user, discoveryId);
     check(isMember, 403, 'Membership required');
     check(discovery.status === 'active', 409, 'Interview inactive');
+    return work();
+  });
+
+const listDrafts = (user, discoveryId, query) =>
+  withActiveMember(user, discoveryId, async () => {
+    const { after, limit } = parse(pageInput, query);
+    const filter = { discoveryId, userId: user.id, content: { $exists: true } };
+    if (after) filter.questionId = { $gt: after };
+    const rows = await drafts()
+      .find(filter, { ...mongo.sessionOptions(), projection: { _id: 0, questionId: 1 } })
+      .sort({ questionId: 1 })
+      .limit(limit + 1)
+      .toArray();
+    const items = rows.slice(0, limit).map(({ questionId }) => questionId);
+    return rows.length > limit ? { items, next: items[limit - 1] } : { items };
+  });
+
+const withDraft = (user, discoveryId, questionId, work) =>
+  withActiveMember(user, discoveryId, async () => {
+    parse(id, questionId);
     const question = await mongo
       .collection('discovery_question')
       .findOne({ _id: questionId, discoveryId }, mongo.sessionOptions());
@@ -121,4 +140,4 @@ const consumeDraft = async (ctx, questionId, promptVersion, version, revision) =
   conflict(result.matchedCount);
 };
 
-module.exports = { getDraft, saveDraft, consumeDraft, currentPrompt };
+module.exports = { listDrafts, getDraft, saveDraft, consumeDraft, currentPrompt };

@@ -64,6 +64,43 @@ export const buildTree = (topics, questions) => {
   return { sections, roots, children, byId };
 };
 
+export const liveQueue = ({ sections }) =>
+  sections.flatMap(({ rows }) => rows.map(({ q }) => q).filter(isLive));
+
+export const unansweredIds = (queue, answers, userId) => {
+  const versions = new Map();
+  answers.forEach((answer) => {
+    if (answer.userId === userId) versions.set(answer.questionId, answer.promptVersion);
+  });
+  return new Set(
+    queue
+      .filter(
+        (q) =>
+          q.state !== 'resolved' && (!versions.has(q.id) || versions.get(q.id) !== q.promptVersion),
+      )
+      .map((q) => q.id),
+  );
+};
+
+export const questionSteps = (queue, selected, unanswered) => {
+  const index = queue.findIndex((q) => q.id === selected?.id);
+  let skip = null;
+  if (index >= 0) {
+    for (let offset = 1; offset < queue.length; offset += 1) {
+      const { id } = queue[(index + offset) % queue.length];
+      if (unanswered.has(id)) {
+        skip = id;
+        break;
+      }
+    }
+  }
+  return {
+    previous: queue[index - 1]?.id ?? null,
+    next: index >= 0 ? (queue[index + 1]?.id ?? null) : null,
+    skip,
+  };
+};
+
 export const visibleRows = (rows, expanded, filter) => {
   if (filter) {
     return rows.filter(({ q }) =>

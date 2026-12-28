@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpRight, LockKeyhole, Paperclip, Users, X } from 'lucide-react';
 import isEqual from 'lodash/isEqual';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
@@ -6,43 +7,9 @@ import { useTranslation } from 'react-i18next';
 
 import selectors from '../../selectors';
 import { useDiscovery } from './useDiscovery';
-
+import useLeaveGuard from './useLeaveGuard';
+import Discussion, { FileLink, Failure, Response } from './InterviewDiscussion';
 import styles from './Interview.module.scss';
-
-const byPosition = (a, b) => a.position - b.position || a.id.localeCompare(b.id);
-
-// A retired node still provides context and may have live descendants.
-const buildQueue = (topics, questions) => {
-  const children = new Map();
-  const byId = new Map();
-  questions.forEach((question) => {
-    if (question.state !== 'draft') {
-      byId.set(question.id, question);
-      const key = question.parentId ? `q:${question.parentId}` : `t:${question.topicId}`;
-      if (!children.has(key)) children.set(key, []);
-      children.get(key).push(question);
-    }
-  });
-  const queue = [];
-  const stack = [];
-  const pushChildren = (key) => {
-    children
-      .get(key)
-      ?.sort(byPosition)
-      .reverse()
-      .forEach((child) => stack.push(child));
-  };
-  [...topics]
-    .sort(byPosition)
-    .reverse()
-    .forEach(({ id }) => pushChildren(`t:${id}`));
-  while (stack.length) {
-    const node = stack.pop();
-    if (node.state !== 'obsolete') queue.push(node);
-    pushChildren(`q:${node.id}`);
-  }
-  return { queue, byId };
-};
 
 const fields = (answer = {}) => ({
   text: answer.text || '',
@@ -67,7 +34,12 @@ const recover = ({ draft, sent }, item) => {
     isEqual(item.content, sent.content)
   ) {
     return {
-      draft: { ...draft, saved: sent.content, savedBase: sent.base, version: item.version },
+      draft: {
+        ...draft,
+        saved: sent.content,
+        savedBase: sent.base,
+        version: item.version,
+      },
     };
   }
   return { draft, error: 'interviewConflict' };
@@ -126,6 +98,7 @@ const useDraft = (question, own, enabled) => {
         const base = (item ? item.baseAnswerRevision : answer?.revision) ?? 0;
         setDraft({
           content,
+          other: !!content.alternative,
           saved: content,
           version: item ? item.version : 0,
           base,
@@ -143,9 +116,12 @@ const useDraft = (question, own, enabled) => {
   const dirty = draft && (draft.content !== draft.saved || draft.base !== draft.savedBase);
   useLayoutEffect(() => {
     if (!draft) return;
-    if (dirty) {
+    if (dirty || draft.buffer) {
       const sent = pendingDrafts.get(path)?.sent;
-      pendingDrafts.set(path, { draft, sent: sent?.version === draft.version ? sent : null });
+      pendingDrafts.set(path, {
+        draft,
+        sent: sent?.version === draft.version ? sent : null,
+      });
     } else {
       pendingDrafts.delete(path);
     }
@@ -190,9 +166,15 @@ const useDraft = (question, own, enabled) => {
     pendingDrafts.delete(path);
     retry();
   };
-  const change = (patch) =>
+  useLeaveGuard({
+    busy: saving,
+    dirty: !!(dirty || draft?.buffer || (!draft && pendingDrafts.has(path))),
+    onDiscard: reload,
+  });
+  const change = (patch, editor = {}) =>
     setDraft((current) => ({
       ...current,
+      ...editor,
       content: { ...current.content, ...patch },
     }));
   return {
@@ -201,331 +183,126 @@ const useDraft = (question, own, enabled) => {
     reload,
     error,
     dirty,
+    saving,
     retry,
     accept: () => setDraft((current) => ({ ...current, base: own?.revision ?? 0 })),
   };
 };
 
-function FileLink({ id, name }) {
-  const [t] = useTranslation();
-  const { state, download } = useDiscovery();
-  const [failed, setFailed] = useState(false);
-  const open = async () => {
-    setFailed(false);
-    try {
-      await download(`/discoveries/${state.item.id}/files/${id}`, name);
-    } catch {
-      setFailed(true);
-    }
-  };
+const validResponse = ({ text, alternative, choices }, other, type, options) => {
+  if (other) return alternative.trim() && !text && !choices.length;
+  if (alternative) return false;
+  if (type === 'text') return text.trim() && !choices.length;
   return (
-    <>
-      <button type="button" onClick={open}>
-        {name}
-      </button>
-      {failed && <span role="alert">{t('discovery.interviewDownloadFailed')}</span>}
-    </>
+    !text &&
+    choices.length &&
+    (type === 'multiple' || choices.length === 1) &&
+    choices.every((choice) => options.includes(choice))
   );
-}
-FileLink.propTypes = { id: PropTypes.string.isRequired, name: PropTypes.string.isRequired };
-
-function Failure() {
-  const [t] = useTranslation();
-  const { refresh } = useDiscovery();
-  return (
-    <div role="alert">
-      {t('discovery.interviewFailed')}
-      <button type="button" onClick={() => refresh().catch(() => {})}>
-        {t('discovery.interviewRefresh')}
-      </button>
-    </div>
-  );
-}
-
-function CommentForm({ answerId, comment, onClose }) {
-  const [t] = useTranslation();
-  const { state, run, busy } = useDiscovery();
-  const userId = useSelector(selectors.selectCurrentUserId);
-  const others = state.members.filter((member) => member.id !== userId);
-  const fieldId = React.useId();
-  const [text, setText] = useState(comment?.text || '');
-  const [mentions, setMentions] = useState(comment?.mentionUserIds || []);
-  const [revision] = useState(comment?.revision);
-  const [failed, setFailed] = useState(false);
-  const changed = revision !== comment?.revision;
-  const post = async (event) => {
-    event.preventDefault();
-    setFailed(false);
-    try {
-      await run('comment', {
-        ...(comment && { id: comment.id }),
-        answerId,
-        text,
-        mentionUserIds: mentions.filter((id) => others.some((member) => member.id === id)),
-      });
-      setText('');
-      setMentions([]);
-      onClose();
-    } catch {
-      setFailed(true);
-    }
-  };
-  return (
-    <form onSubmit={post}>
-      <label htmlFor={fieldId}>
-        {t(comment ? 'discovery.interviewEdit' : 'discovery.interviewComment')}
-        <textarea
-          id={fieldId}
-          rows={2}
-          value={text}
-          disabled={busy}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </label>
-      {others.length > 0 && (
-        <details open={mentions.length > 0 || undefined}>
-          <summary>{t('discovery.interviewMention')}</summary>
-          {others.map(({ id, name }) => (
-            <label htmlFor={`${fieldId}-${id}`} key={id}>
-              <input
-                id={`${fieldId}-${id}`}
-                type="checkbox"
-                checked={mentions.includes(id)}
-                disabled={busy}
-                onChange={() => setMentions(toggle(mentions, id))}
-              />{' '}
-              {name}
-            </label>
-          ))}
-        </details>
-      )}
-      {changed && <div role="alert">{t('discovery.interviewCommentChanged')}</div>}
-      {failed && <Failure />}
-      <div className={styles.row}>
-        <button type="submit" disabled={changed || busy || !text.trim()}>
-          {t(comment ? 'discovery.interviewSave' : 'discovery.interviewPost')}
-        </button>
-        {comment && (
-          <button type="button" onClick={onClose}>
-            {t('discovery.interviewCancel')}
-          </button>
-        )}
-      </div>
-    </form>
-  );
-}
-CommentForm.propTypes = {
-  answerId: PropTypes.string.isRequired,
-  comment: PropTypes.shape({
-    id: PropTypes.string,
-    revision: PropTypes.number,
-    text: PropTypes.string,
-    mentionUserIds: PropTypes.arrayOf(PropTypes.string),
-  }),
-  onClose: PropTypes.func,
 };
-CommentForm.defaultProps = { comment: null, onClose: () => {} };
 
-const stamp = (record, names) => (
-  <div className={styles.row}>
-    <strong>{names.get(record.userId) || record.userId}</strong>
-    <small>{new Date(record.updatedAt || record.createdAt).toLocaleString()}</small>
-  </div>
-);
-
-function Discussion({ questionId, promptVersion }) {
-  const [t] = useTranslation();
-  const { state, run, busy } = useDiscovery();
-  const userId = useSelector(selectors.selectCurrentUserId);
-  const [editing, setEditing] = useState(null);
-  const [removing, setRemoving] = useState(null);
-  const [failed, setFailed] = useState(false);
-  const { item } = state;
-  const active = item.status === 'active';
-  const write = active && item.isMember;
-  const names = new Map(state.members.map(({ id, name }) => [id, name]));
-  const remove = async () => {
-    setFailed(false);
-    try {
-      await run('removeComment', { commentId: removing });
-      setRemoving(null);
-    } catch {
-      setFailed(true);
-    }
-  };
-  const answers = state.answers.filter((answer) => answer.questionId === questionId);
-  if (!answers.length) return null;
-  return (
-    <section>
-      <h3>{t('discovery.interviewDiscussion')}</h3>
-      {answers.map((answer) => (
-        <article key={answer.id} className={styles.answer}>
-          {stamp(answer, names)}
-          {answer.promptVersion !== promptVersion && (
-            <small>
-              {t('discovery.interviewEarlier', { prompt: answer.prompt })}{' '}
-              {(answer.options || []).join(' · ')}
-            </small>
-          )}
-          <p>{answer.text || answer.alternative || answer.choices?.join(', ')}</p>
-          {answer.explanation && <p>{answer.explanation}</p>}
-          {answer.fileIds?.map((id) => (
-            <FileLink
-              key={id}
-              id={id}
-              name={state.sources.find((source) => source.id === id)?.name || id}
-            />
-          ))}
-          {state.comments
-            .filter((comment) => comment.answerId === answer.id)
-            .map((comment) => {
-              const mine = write && comment.userId === userId;
-              return (
-                <div className={styles.comment} key={comment.id}>
-                  {stamp(comment, names)}
-                  {mine && editing === comment.id ? (
-                    <CommentForm
-                      answerId={answer.id}
-                      comment={comment}
-                      onClose={() => setEditing(null)}
-                    />
-                  ) : (
-                    <>
-                      <p>{comment.text}</p>
-                      {comment.mentionUserIds?.map((id) => (
-                        <small key={id}>@{names.get(id) || id} </small>
-                      ))}
-                      <div className={styles.row}>
-                        {mine && (
-                          <button type="button" onClick={() => setEditing(comment.id)}>
-                            {t('discovery.interviewEdit')}
-                          </button>
-                        )}
-                        {(mine || (active && item.isManager)) &&
-                          (removing === comment.id ? (
-                            <>
-                              <span>{t('discovery.interviewConfirm')}</span>
-                              <button type="button" disabled={busy} onClick={remove}>
-                                {t('discovery.interviewRemove')}
-                              </button>
-                              <button type="button" onClick={() => setRemoving(null)}>
-                                {t('discovery.interviewCancel')}
-                              </button>
-                              {failed && <Failure />}
-                            </>
-                          ) : (
-                            <button type="button" onClick={() => setRemoving(comment.id)}>
-                              {t('discovery.interviewRemove')}
-                            </button>
-                          ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          {write && <CommentForm answerId={answer.id} />}
-        </article>
-      ))}
-    </section>
-  );
-}
-Discussion.propTypes = {
-  questionId: PropTypes.string.isRequired,
+const questionType = PropTypes.shape({
+  id: PropTypes.string.isRequired,
   promptVersion: PropTypes.number.isRequired,
-};
+  type: PropTypes.string.isRequired,
+  options: PropTypes.arrayOf(PropTypes.string),
+  state: PropTypes.string.isRequired,
+  needsReview: PropTypes.bool,
+  reason: PropTypes.string,
+  conclusion: PropTypes.shape({ text: PropTypes.string }),
+});
 
-const statuses = {
-  open: 'interviewOpen',
-  answered: 'interviewAnswered',
-  clarification: 'interviewClarification',
-  resolved: 'interviewResolved',
-};
-
-function Interview() {
-  const [t] = useTranslation();
-  const { state, pendingDrafts } = useDiscovery();
+function Interview({ workspace }) {
+  const {
+    state: { item },
+  } = useDiscovery();
   const userId = useSelector(selectors.selectCurrentUserId);
-  const { item, questions, topics } = state;
-  const { queue, byId } = useMemo(() => buildQueue(topics, questions), [topics, questions]);
-  const [selected, setSelected] = useState(
-    () =>
-      Array.from(pendingDrafts.values()).find((entry) => entry.draft)?.draft.content.questionId ||
-      new URLSearchParams(window.location.search).get('questionId') ||
-      queue[0]?.id,
-  );
-  const index = Math.max(
-    0,
-    queue.findIndex(({ id }) => id === selected),
-  );
-  const question = queue[index];
-  const focusOnMove = useRef(false);
-  const heading = useRef(null);
-  useEffect(() => {
-    if (focusOnMove.current && heading.current) heading.current.focus();
-    focusOnMove.current = false;
-  }, [selected]);
-  if (!question) return <p>{t('discovery.interviewEmpty')}</p>;
+  const { selected, skip, navigate } = workspace;
+  if (!selected) return null;
   return (
     <FocusedQuestion
-      key={JSON.stringify([item.id, userId, item.isMember, item.status, question.id])}
-      queue={queue}
-      byId={byId}
-      index={index}
-      heading={heading}
-      go={(id) => {
-        focusOnMove.current = true;
-        setSelected(id);
-      }}
+      key={JSON.stringify([item.id, userId, item.isMember, item.status, selected.id])}
+      question={selected}
+      skip={skip}
+      navigate={navigate}
     />
   );
 }
+Interview.propTypes = {
+  workspace: PropTypes.shape({
+    selected: questionType,
+    skip: PropTypes.string,
+    navigate: PropTypes.func.isRequired,
+  }).isRequired,
+};
 
-function FocusedQuestion({ queue, byId, index, go, heading }) {
+function FocusedQuestion({ question, skip, navigate }) {
   const [t] = useTranslation();
   const { state, busy, run, upload } = useDiscovery();
   const userId = useSelector(selectors.selectCurrentUserId);
-  const { item, topics, answers } = state;
-  const question = queue[index];
+  const { item, answers } = state;
   const writable = item.isMember && item.status === 'active';
   const fieldId = React.useId();
+  const fileInput = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [files, setFiles] = useState([]);
   const [notice, setNotice] = useState(null);
+  const [revising, setRevising] = useState(false);
   const mine = answers.find(
     (answer) =>
       answer.userId === userId &&
       answer.questionId === question.id &&
       answer.promptVersion === question.promptVersion,
   );
-  const { draft, change, reload, error, dirty, retry, accept } = useDraft(question, mine, writable);
-  const topic = topics.find(({ id }) => id === question.topicId);
-  const parents = [];
-  for (let parent = byId.get(question.parentId); parent; parent = byId.get(parent.parentId))
-    parents.push(parent);
+  const { draft, change, reload, error, dirty, saving, retry, accept } = useDraft(
+    question,
+    mine,
+    writable,
+  );
+  useLeaveGuard({ busy: !!busy || uploading });
   const content = draft?.content;
   const changed = content && content.promptVersion !== question.promptVersion;
   const external = draft && draft.base !== (mine?.revision ?? 0);
   const multiple = question.type === 'multiple';
-  const options = question.type === 'yesNo' ? ['yes', 'no'] : question.options;
-  const blocked = busy || uploading || !!dirty;
+  const yesNo = question.type === 'yesNo';
+  const options = yesNo ? ['yes', 'no'] : question.options || [];
+  const blocked = busy || uploading || saving;
+  const shared = mine && !revising && !dirty && !draft?.version && !draft?.buffer && !uploading;
+  const valid = content && validResponse(content, draft.other, question.type, options);
   const cannotSubmit =
     blocked ||
+    dirty ||
     changed ||
     external ||
     !!error ||
-    !content ||
-    !(content.text.trim() || content.alternative.trim() || content.choices.length);
-  const skip = useMemo(() => {
-    const answered = new Set(
-      answers
-        .filter(
-          (a) => a.userId === userId && a.promptVersion === byId.get(a.questionId)?.promptVersion,
-        )
-        .map((a) => a.questionId),
+    !valid ||
+    !draft?.version ||
+    (mine && isEqual(fields(mine), fields(content)));
+
+  // Keep the inactive input outside content: neither PUT nor answer may serialize it.
+  const switchMode = (other, choice) => {
+    const { text, choices, alternative } = content;
+    let buffer = null;
+    if (other && (text || choices.length)) buffer = { text, choices };
+    if (!other && alternative) buffer = { alternative };
+    change(
+      {
+        text: '',
+        choices: [],
+        alternative: '',
+        ...draft.buffer,
+        ...(choice && { choices: [choice] }),
+      },
+      { other, buffer },
     );
-    return queue.findIndex((q, i) => i > index && !answered.has(q.id));
-  }, [answers, byId, index, queue, userId]);
+  };
+  const choose = (choice) => {
+    if (draft.other) switchMode(false, choice);
+    else
+      change({
+        choices: multiple ? toggle(content.choices, choice) : [choice],
+      });
+  };
   const attach = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
@@ -548,79 +325,73 @@ function FocusedQuestion({ queue, byId, index, go, heading }) {
     if (cannotSubmit) return;
     setNotice(null);
     try {
-      await run('answer', { ...content, ...(draft.version && { draftVersion: draft.version }) });
+      await run('answer', {
+        ...content,
+        draftVersion: draft.version,
+      });
       setNotice('interviewSubmitted');
+      setRevising(false);
+      setFiles([]);
       reload();
     } catch {
       setNotice('interviewFailed');
     }
   };
-  let status = 'interviewReady';
-  if (!draft) status = 'interviewLoading';
-  else if (dirty) status = 'interviewSaving';
-  else if (draft.version) status = 'interviewSaved';
+  let status = draft?.version ? 'interviewSaved' : 'interviewReady';
+  if (dirty) status = 'interviewSaving';
   if (uploading) status = 'interviewUploading';
+  const next = skip && (
+    <button type="button" disabled={blocked} onClick={() => navigate('interview', skip)}>
+      {t(mine ? 'discovery.interviewNextUnanswered' : 'discovery.interviewSkip')}
+    </button>
+  );
+  const alternative = (
+    <textarea
+      aria-label={t('discovery.interviewAlternative')}
+      placeholder={t('discovery.interviewAlternative')}
+      rows={3}
+      maxLength={20000}
+      value={content?.alternative || ''}
+      onChange={(e) => change({ alternative: e.target.value })}
+    />
+  );
+  const toggleMode = (
+    <button type="button" onClick={() => switchMode(!draft.other)}>
+      {t(draft?.other ? 'discovery.interviewPrescribed' : 'discovery.interviewAlternative')}
+    </button>
+  );
   return (
     <div className={styles.interview}>
-      <div className={styles.row}>
-        <button type="button" disabled={blocked || !index} onClick={() => go(queue[index - 1].id)}>
-          {t('discovery.interviewPrevious')}
-        </button>
-        <select
-          aria-label={t('discovery.interviewJump')}
-          disabled={blocked}
-          value={question.id}
-          onChange={(e) => go(e.target.value)}
-        >
-          {queue.map((q, i) => (
-            <option key={q.id} value={q.id}>
-              {i + 1}. {q.prompt}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          disabled={blocked || index === queue.length - 1}
-          onClick={() => go(queue[index + 1].id)}
-        >
-          {t('discovery.interviewNext')}
-        </button>
-      </div>
-      <h3>{topic.title}</h3>
-      {topic.introduction && <p>{topic.introduction}</p>}
-      {parents.reverse().map((parent) => (
-        <small key={parent.id}>
-          {parent.state === 'obsolete'
-            ? t('discovery.interviewRetired', { prompt: parent.prompt })
-            : parent.prompt}
-        </small>
-      ))}
-      <div className={styles.row}>
-        <small>
-          {t('discovery.interviewPosition', { number: index + 1, total: queue.length })}
-        </small>
-        <strong>{t(`discovery.${statuses[question.state]}`)}</strong>
-        {question.needsReview && <strong>{t('discovery.interviewReview')}</strong>}
-      </div>
-      <h2 tabIndex={-1} ref={heading}>
-        {question.prompt}
-      </h2>
+      {question.state === 'resolved' && (
+        <p>
+          <strong>{t('discovery.interviewResolved')}</strong> {question.conclusion?.text}
+        </p>
+      )}
+      {question.state === 'clarification' && (
+        <strong>{t('discovery.interviewClarification')}</strong>
+      )}
+      {question.needsReview && (
+        <p>
+          <strong>{t('discovery.interviewReview')}</strong>
+        </p>
+      )}
       {question.reason && <p>{question.reason}</p>}
-      {question.conclusion && <p>{question.conclusion.text}</p>}
       {!writable && <p>{t('discovery.interviewReadOnly')}</p>}
       {writable && (
         <>
-          <div role={error ? 'alert' : 'status'}>{t(`discovery.${error || status}`)}</div>
           {error && (
-            <div className={styles.row}>
-              <button type="button" disabled={uploading} onClick={retry}>
-                {t('discovery.interviewRetry')}
-              </button>
-              {draft && (
-                <button type="button" disabled={uploading} onClick={reload}>
-                  {t('discovery.interviewReload')}
+            <div role="alert">
+              {t(`discovery.${error}`)}
+              <div className={styles.row}>
+                <button type="button" disabled={blocked} onClick={retry}>
+                  {t('discovery.interviewRetry')}
                 </button>
-              )}
+                {draft && (
+                  <button type="button" disabled={blocked} onClick={reload}>
+                    {t('discovery.interviewReload')}
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {notice === 'interviewFailed' ? (
@@ -640,27 +411,57 @@ function FocusedQuestion({ queue, byId, index, go, heading }) {
               )}
             </>
           ) : (
-            notice && <div role="status">{t(`discovery.${notice}`)}</div>
+            notice && (
+              <div role={notice === 'interviewSubmitted' ? 'status' : 'alert'}>
+                {t(`discovery.${notice}`)}
+              </div>
+            )
           )}
-          {content && (
+          {!draft && !error && <div role="status">{t('discovery.interviewLoading')}</div>}
+          {draft && shared && (
+            <>
+              <strong>{t('discovery.interviewShared')}</strong>
+              <Response answer={mine} />
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  disabled={blocked}
+                  onClick={() => {
+                    setRevising(true);
+                    setNotice(null);
+                    if (external || changed) reload();
+                  }}
+                >
+                  {t('discovery.interviewRevise')}
+                </button>
+                {next}
+              </div>
+            </>
+          )}
+          {draft && !shared && (
             <form onSubmit={submit}>
               {changed && (
                 <div role="alert">
                   {t('discovery.interviewChanged')}
-                  <p>{content.text || content.choices.join(', ')}</p>
+                  <p>{content.text || content.alternative || content.choices.join(', ')}</p>
                   <button
                     type="button"
-                    onClick={() =>
-                      change({
-                        promptVersion: question.promptVersion,
-                        choices: [],
-                        text: question.type === 'text' ? content.text : '',
-                        alternative:
-                          question.type === 'text'
-                            ? content.alternative
-                            : content.alternative || content.text,
-                      })
-                    }
+                    disabled={blocked}
+                    onClick={() => {
+                      const written =
+                        question.type === 'text'
+                          ? content.alternative
+                          : content.alternative || content.text;
+                      change(
+                        {
+                          promptVersion: question.promptVersion,
+                          choices: [],
+                          text: question.type === 'text' ? content.text : '',
+                          alternative: written,
+                        },
+                        { other: !!written, buffer: null },
+                      );
+                    }}
                   >
                     {t('discovery.interviewReuse')}
                   </button>
@@ -668,98 +469,148 @@ function FocusedQuestion({ queue, byId, index, go, heading }) {
               )}
               {external && !changed && (
                 <div role="alert">
-                  {t('discovery.interviewAnswerChanged')}{' '}
-                  <button type="button" onClick={accept}>
+                  {t('discovery.interviewAnswerChanged')}
+                  {mine && <Response answer={mine} />}
+                  <button type="button" disabled={blocked} onClick={accept}>
                     {t('discovery.interviewCompared')}
                   </button>
                 </div>
               )}
               <fieldset disabled={busy || uploading || changed}>
-                <legend>
+                <legend className={mine ? undefined : styles.hidden}>
                   {t(mine ? 'discovery.interviewRevise' : 'discovery.interviewAnswer')}
                 </legend>
                 {question.type === 'text' ? (
-                  <textarea
-                    aria-label={t('discovery.interviewAnswer')}
-                    rows={4}
-                    value={content.text}
-                    onChange={(e) => change({ text: e.target.value, alternative: '' })}
-                  />
+                  <>
+                    {draft.other ? (
+                      alternative
+                    ) : (
+                      <textarea
+                        aria-label={t('discovery.interviewAnswer')}
+                        placeholder={t('discovery.interviewAnswer')}
+                        rows={4}
+                        maxLength={50000}
+                        value={content.text}
+                        onChange={(e) => change({ text: e.target.value })}
+                      />
+                    )}
+                    {toggleMode}
+                  </>
                 ) : (
                   <>
-                    <small>
-                      {t(multiple ? 'discovery.interviewMultiple' : 'discovery.interviewSingle')}
-                    </small>
-                    {options.map((value, i) => (
-                      <label htmlFor={`${fieldId}-${i}`} key={value}>
-                        <input
-                          id={`${fieldId}-${i}`}
-                          type={multiple ? 'checkbox' : 'radio'}
-                          name="choice"
-                          checked={content.choices.includes(value)}
-                          onChange={() =>
-                            change({
-                              choices: multiple ? toggle(content.choices, value) : [value],
-                              alternative: '',
-                            })
-                          }
-                        />
-                        {question.type !== 'yesNo'
-                          ? value
-                          : t(value === 'yes' ? 'discovery.interviewYes' : 'discovery.interviewNo')}
-                      </label>
-                    ))}
+                    {!yesNo && (
+                      <small>
+                        {t(multiple ? 'discovery.interviewMultiple' : 'discovery.interviewSingle')}
+                      </small>
+                    )}
+                    {(!multiple || !draft.other) && (
+                      <div className={yesNo ? styles.compact : styles.options}>
+                        {options.map((value, i) => (
+                          <label htmlFor={`${fieldId}-${i}`} key={value}>
+                            <input
+                              id={`${fieldId}-${i}`}
+                              type={multiple ? 'checkbox' : 'radio'}
+                              name="choice"
+                              checked={content.choices.includes(value)}
+                              onChange={() => choose(value)}
+                            />
+                            {yesNo
+                              ? t(
+                                  value === 'yes'
+                                    ? 'discovery.interviewYes'
+                                    : 'discovery.interviewNo',
+                                )
+                              : value}
+                          </label>
+                        ))}
+                        {!multiple && (
+                          <label htmlFor={`${fieldId}-other`}>
+                            <input
+                              id={`${fieldId}-other`}
+                              type="radio"
+                              name="choice"
+                              checked={draft.other}
+                              onChange={() => switchMode(true)}
+                            />
+                            {t('discovery.interviewOther')}
+                          </label>
+                        )}
+                      </div>
+                    )}
+                    {draft.other && alternative}
+                    {(multiple || (draft.other && draft.buffer)) && toggleMode}
                   </>
                 )}
-                <label htmlFor={`${fieldId}-Alternative`}>
-                  {t('discovery.interviewAlternative')}
+                {(draft.other || draft.buffer) && (
+                  <small>{t('discovery.interviewActiveOnly')}</small>
+                )}
+                <div className={styles.reason}>
                   <textarea
-                    id={`${fieldId}-Alternative`}
+                    aria-label={t('discovery.interviewExplain')}
+                    placeholder={t('discovery.interviewReason')}
                     rows={2}
-                    value={content.alternative}
-                    onChange={(e) => change({ alternative: e.target.value, choices: [], text: '' })}
-                  />
-                </label>
-                <label htmlFor={`${fieldId}-Explain`}>
-                  {t('discovery.interviewExplain')}
-                  <textarea
-                    id={`${fieldId}-Explain`}
-                    rows={2}
+                    maxLength={50000}
                     value={content.explanation}
                     onChange={(e) => change({ explanation: e.target.value })}
                   />
-                </label>
-                <label htmlFor={`${fieldId}-Attach`}>
-                  {t('discovery.interviewAttach')}
-                  <input id={`${fieldId}-Attach`} type="file" onChange={attach} />
-                </label>
-                {content.fileIds.map((id) => {
-                  const name =
-                    [...files, ...state.sources].find((file) => file.id === id)?.name || id;
-                  return (
-                    <div key={id} className={styles.row}>
-                      <FileLink id={id} name={name} />
-                      <button
-                        type="button"
-                        onClick={() => change({ fileIds: toggle(content.fileIds, id) })}
-                      >
-                        {t('discovery.interviewDetach', { name })}
-                      </button>
-                    </div>
-                  );
-                })}
-                <small>{t('discovery.interviewSharing')}</small>
-                <div className={styles.row}>
+                  {content.fileIds.map((id, index) => {
+                    const name =
+                      [...files, ...state.sources].find((file) => file.id === id)?.name ||
+                      t('discovery.interviewFile', { number: index + 1 });
+                    const detach = t('discovery.interviewDetach', { name });
+                    return (
+                      <div key={id} className={styles.row}>
+                        <FileLink id={id} name={name} />
+                        <button
+                          type="button"
+                          aria-label={detach}
+                          title={detach}
+                          onClick={() => change({ fileIds: toggle(content.fileIds, id) })}
+                        >
+                          <X size={18} strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <div className={styles.tools}>
+                    <input
+                      type="file"
+                      ref={fileInput}
+                      hidden
+                      aria-label={t('discovery.interviewAttach')}
+                      onChange={attach}
+                    />
+                    <button
+                      type="button"
+                      aria-label={t('discovery.interviewAttach')}
+                      title={t('discovery.interviewAttach')}
+                      disabled={content.fileIds.length >= 20}
+                      onClick={() => fileInput.current.click()}
+                    >
+                      <Paperclip size={18} strokeWidth={1.75} />
+                    </button>
+                    {!error && !changed && (
+                      <small role="status">
+                        <LockKeyhole size={14} strokeWidth={1.75} />
+                        {t(`discovery.${status}`)}
+                      </small>
+                    )}
+                  </div>
+                </div>
+                <div className={styles.actions}>
+                  {next}
                   <button type="submit" className={styles.primary} disabled={cannotSubmit}>
                     {t(mine ? 'discovery.interviewUpdate' : 'discovery.interviewSubmit')}
+                    <ArrowUpRight size={18} strokeWidth={1.75} />
                   </button>
                 </div>
+                <small className={styles.audience}>
+                  <Users size={15} strokeWidth={1.75} />
+                  {t('discovery.interviewSharing')}
+                </small>
               </fieldset>
             </form>
           )}
-          <button type="button" disabled={blocked || skip < 0} onClick={() => go(queue[skip].id)}>
-            {t('discovery.interviewSkip')}
-          </button>
         </>
       )}
       <Discussion questionId={question.id} promptVersion={question.promptVersion} />
@@ -768,25 +619,10 @@ function FocusedQuestion({ queue, byId, index, go, heading }) {
 }
 
 FocusedQuestion.propTypes = {
-  queue: PropTypes.arrayOf(
-    PropTypes.shape({
-      id: PropTypes.string.isRequired,
-      promptVersion: PropTypes.number.isRequired,
-      parentId: PropTypes.string,
-      topicId: PropTypes.string.isRequired,
-      type: PropTypes.string.isRequired,
-      options: PropTypes.arrayOf(PropTypes.string),
-      prompt: PropTypes.string.isRequired,
-      state: PropTypes.string.isRequired,
-      needsReview: PropTypes.bool,
-      reason: PropTypes.string,
-      conclusion: PropTypes.shape({ text: PropTypes.string }),
-    }),
-  ).isRequired,
-  byId: PropTypes.instanceOf(Map).isRequired,
-  index: PropTypes.number.isRequired,
-  go: PropTypes.func.isRequired,
-  heading: PropTypes.shape({ current: PropTypes.shape({ focus: PropTypes.func }) }).isRequired,
+  question: questionType.isRequired,
+  skip: PropTypes.string,
+  navigate: PropTypes.func.isRequired,
 };
+FocusedQuestion.defaultProps = { skip: null };
 
 export default Interview;

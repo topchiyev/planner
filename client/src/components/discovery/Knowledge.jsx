@@ -3,11 +3,13 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { Button, Form } from 'semantic-ui-react';
 import { MarkdownEditorView, useMarkdownEditor } from '@gravity-ui/markdown-editor';
+import { ChevronDown, Download, Pencil } from 'lucide-react';
 import MarkdownIt from 'markdown-it';
 import groupBy from 'lodash/groupBy';
 import sortBy from 'lodash/sortBy';
 
 import { useDiscovery } from './useDiscovery';
+import useLeaveGuard from './useLeaveGuard';
 import reportsStrings from './reportsStrings';
 import styles from './Knowledge.module.scss';
 
@@ -19,6 +21,7 @@ const reportType = PropTypes.shape({
   revision: PropTypes.number,
 });
 const workspaceType = PropTypes.shape({
+  readGeneration: PropTypes.number,
   item: PropTypes.shape({
     title: PropTypes.string,
     status: PropTypes.string,
@@ -38,11 +41,17 @@ const labelFor = (t, value) => {
   const key = `report${value.charAt(0).toUpperCase()}${value.slice(1)}`;
   return reportsStrings[key] ? t(`discovery.${key}`) : value;
 };
+// Keep local discard and detach confirmations consistent with the navigation guard.
+// eslint-disable-next-line no-alert
+const confirmAction = (message) => window.confirm(message);
 const root = (id) => `/discoveries/${encodeURIComponent(id)}`;
-const author = (data, id) => data.members.find((member) => member.id === id)?.name || id;
-const attribution = (data, entry) =>
+const author = (t, data, id) => {
+  const name = data.members.find((member) => member.id === id)?.name;
+  return name && name !== id ? name : t('discovery.reportUnknown');
+};
+const attribution = (t, data, entry) =>
   [
-    author(data, entry.userId),
+    author(t, data, entry.userId),
     entry.createdAt && new Date(entry.createdAt).toLocaleString(),
     entry.channel,
   ]
@@ -53,10 +62,11 @@ const answerText = (answer) =>
     .filter(Boolean)
     .join(' — ');
 
-const useOperation = () => {
+const useOperation = ({ dirty = false, onDiscard } = {}) => {
   const { busy } = useDiscovery();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  useLeaveGuard({ busy: pending, dirty, onDiscard });
   const perform = async (operation) => {
     setPending(true);
     setFailed(false);
@@ -86,6 +96,19 @@ function Failure() {
 
 // A fresh query or workspace revision discards the entire cursor chain, including late responses.
 function Pages({ query, children }) {
+  const { state } = useDiscovery();
+  return (
+    <Cursor key={JSON.stringify([state.readGeneration, state.item.revision, query])} query={query}>
+      {children}
+    </Cursor>
+  );
+}
+Pages.propTypes = {
+  query: record.isRequired,
+  children: PropTypes.func.isRequired,
+};
+
+function Cursor({ query, children }) {
   const [t] = useTranslation();
   const { state, request } = useDiscovery();
   const latest = useRef(request);
@@ -145,7 +168,7 @@ function Pages({ query, children }) {
     </>
   );
 }
-Pages.propTypes = { query: record.isRequired, children: PropTypes.func.isRequired };
+Cursor.propTypes = Pages.propTypes;
 
 // Unlike the general card renderer, never emit image tags or allow embedded HTML.
 const markdown = new MarkdownIt({ html: false, breaks: true, linkify: true });
@@ -206,20 +229,21 @@ function Reader({ data, document }) {
         const item = (answer ? data.answers : data.questions).find((row) => row.id === id);
         return (
           <div className={styles.evidence} tabIndex={-1} id={prefix + href.slice(1)} key={href}>
-            <strong>{href.slice(1)}</strong>{' '}
+            <strong>{labelFor(t, kind)}</strong>{' '}
             {item && item.revision > document.revision ? (
               <HistoryDetails summary={t('discovery.reportHistory')}>
                 <Pages
-                  query={{ view: 'history', kind: answer ? 'answer' : 'question', entityId: id }}
-                >
-                  {({ items, next }) => {
-                    const version = items
-                      .filter((row) => row.revision <= document.revision)
-                      .sort((a, b) => b.revision - a.revision)[0];
-                    return (
-                      evidenceText(kind, version?.record) || (!next && t('discovery.reportMissing'))
-                    );
+                  query={{
+                    view: 'history',
+                    kind: answer ? 'answer' : 'question',
+                    entityId: id,
+                    throughRevision: document.revision,
                   }}
+                >
+                  {({ items, next }) =>
+                    !next &&
+                    (evidenceText(kind, items.at(-1)?.record) || t('discovery.reportMissing'))
+                  }
                 </Pages>
               </HistoryDetails>
             ) : (
@@ -231,13 +255,19 @@ function Reader({ data, document }) {
     </div>
   );
 }
-Reader.propTypes = { data: workspaceType.isRequired, document: reportType.isRequired };
+Reader.propTypes = {
+  data: workspaceType.isRequired,
+  document: reportType.isRequired,
+};
 
 function Editor({ document, close }) {
   const [t] = useTranslation();
   const { state, run, pendingDrafts } = useDiscovery();
-  const { perform, disabled, failed } = useOperation();
-  const [recovered] = useState(() => pendingDrafts.get('report'));
+  const [recovered] = useState(() => {
+    const draft = pendingDrafts.get('report');
+    return draft?.type === document.type ? draft : null;
+  });
+  const [dirty, setDirty] = useState(Boolean(recovered));
   const [base] = useState(recovered?.base ?? state.item.revision);
   const stale = base !== state.item.revision;
   // Use Planner's Gravity editor in markup mode only: WYSIWYG would load remote images.
@@ -250,7 +280,12 @@ function Editor({ document, close }) {
   // interrupted edit retains its original base and cannot overwrite a newer head.
   useEffect(() => {
     const remember = () => {
-      pendingDrafts.set('report', { type: document.type, text: editor.getValue(), base });
+      setDirty(true);
+      pendingDrafts.set('report', {
+        type: document.type,
+        text: editor.getValue(),
+        base,
+      });
     };
     editor.on('change', remember);
     return () => editor.off('change', remember);
@@ -259,9 +294,13 @@ function Editor({ document, close }) {
     pendingDrafts.delete('report');
     close();
   };
+  const { perform, disabled, failed } = useOperation({ dirty, onDiscard: finish });
   const save = () =>
     perform(async () => {
-      await run('saveDocument', { type: document.type, text: editor.getValue() });
+      await run('saveDocument', {
+        type: document.type,
+        text: editor.getValue(),
+      });
       finish();
     });
   const options = [
@@ -274,9 +313,12 @@ function Editor({ document, close }) {
   return (
     <div className={styles.editor}>
       <p>{t('discovery.reportAudience')}</p>
-      <MarkdownEditorView editor={editor} settingsVisible={false} stickyToolbar />
+      <div inert={disabled ? '' : undefined}>
+        <MarkdownEditorView editor={editor} settingsVisible={false} stickyToolbar />
+      </div>
       <div className={styles.row}>
         <select
+          disabled={disabled}
           aria-label={t('discovery.reportInsert')}
           value=""
           onChange={(event) => editor.insert(event.target.value)}
@@ -287,8 +329,10 @@ function Editor({ document, close }) {
           {options.map(([kind, label, item]) => {
             const key = `${kind}-${item.id}`;
             return (
-              <option key={key} value={`[${label} ${item.id}](#${key})`}>
-                {label} · {evidenceText(kind, item).slice(0, 100)} · {item.id}
+              <option key={key} value={`[${label}](#${key})`}>
+                {label} · {kind === 'answer' && `${author(t, state, item.userId)} · `}
+                {evidenceText(kind, item)?.slice(0, 100)} ·{' '}
+                {t('discovery.reportRevision', { revision: item.revision })}
               </option>
             );
           })}
@@ -296,7 +340,12 @@ function Editor({ document, close }) {
         <Button positive disabled={disabled || stale} onClick={save}>
           {t('action.save')}
         </Button>
-        <Button disabled={disabled} onClick={finish}>
+        <Button
+          disabled={disabled}
+          onClick={() => {
+            if (!dirty || confirmAction(t('discovery.reportDiscard'))) finish();
+          }}
+        >
           {t('action.cancel')}
         </Button>
       </div>
@@ -305,7 +354,59 @@ function Editor({ document, close }) {
     </div>
   );
 }
-Editor.propTypes = { document: reportType.isRequired, close: PropTypes.func.isRequired };
+Editor.propTypes = {
+  document: reportType.isRequired,
+  close: PropTypes.func.isRequired,
+};
+
+function Disclosure({ label, children }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef(null);
+  const id = useId();
+  const container = useRef(null);
+  const close = () => {
+    setOpen(false);
+    trigger.current.focus();
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const dismiss = (event) => {
+      if (!container.current?.contains(event.target)) setOpen(false);
+    };
+    const escape = (event) => {
+      if (event.key === 'Escape') close();
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  return (
+    <div className={styles.disclosure} ref={container}>
+      <button
+        type="button"
+        ref={trigger}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        {label}
+        <ChevronDown size={18} strokeWidth={1.75} aria-hidden />
+      </button>
+      <div id={id} hidden={!open} className={styles.options}>
+        {open && children(close)}
+      </div>
+    </div>
+  );
+}
+Disclosure.propTypes = {
+  label: PropTypes.string.isRequired,
+  children: PropTypes.func.isRequired,
+};
 
 function Downloads({ snapshotId }) {
   const [t] = useTranslation();
@@ -313,102 +414,151 @@ function Downloads({ snapshotId }) {
   const { perform, disabled, failed } = useOperation();
   const suffix = snapshotId ? `&snapshotId=${encodeURIComponent(snapshotId)}` : '';
   return (
-    <div className={styles.row}>
-      {t('discovery.reportDownload')}
-      {['md', 'pdf'].map((format) => (
-        <Button
-          key={format}
-          size="small"
-          icon="download"
-          disabled={disabled}
-          content={t(format === 'md' ? 'discovery.reportMarkdown' : 'discovery.reportPdf')}
-          onClick={() =>
-            perform(() =>
-              download(
-                `${root(state.item.id)}/export?format=${format}${suffix}`,
-                `findings${snapshotId ? `-${snapshotId}` : ''}.${format}`,
-              ),
-            )
-          }
-        />
-      ))}
+    <>
+      <Disclosure label={t('discovery.reportDownload')}>
+        {(close) =>
+          ['md', 'pdf'].map((format) => (
+            <button
+              type="button"
+              key={format}
+              disabled={disabled}
+              onClick={() => {
+                close();
+                perform(() =>
+                  download(
+                    `${root(state.item.id)}/export?format=${format}${suffix}`,
+                    `findings${snapshotId ? `-${snapshotId}` : ''}.${format}`,
+                  ),
+                );
+              }}
+            >
+              <Download size={18} strokeWidth={1.75} aria-hidden />
+              {t(format === 'md' ? 'discovery.reportMarkdown' : 'discovery.reportPdf')}
+            </button>
+          ))
+        }
+      </Disclosure>
       {failed && <Failure />}
-    </div>
+    </>
   );
 }
 Downloads.propTypes = { snapshotId: PropTypes.string.isRequired };
 
-function Reports({ data, snapshotId, editable, editing, setEditing }) {
+function Report({ data, snapshotId, editable, type, navigate }) {
   const [t] = useTranslation();
-  const [history, setHistory] = useState(null);
-  return ['findings', 'notes'].map((type) => {
-    const document = data.documents.find((doc) => doc.type === type) || { type, text: '' };
-    const findings = type === 'findings';
-    return (
-      <section key={type}>
-        <div className={styles.row}>
-          <h3>{t(findings ? 'discovery.reportFindings' : 'discovery.reportNotes')}</h3>
-          {document.revision && (
-            <small>{t('discovery.reportRevision', { revision: document.revision })}</small>
-          )}
-          {editable && !editing && (
-            <Button
-              size="small"
-              icon="edit"
-              content={t('action.edit')}
-              onClick={() => setEditing(type)}
-            />
-          )}
-          {!snapshotId && document.id && (
-            <Button
-              size="small"
-              aria-expanded={history === type}
-              onClick={() => setHistory(history === type ? null : type)}
+  const { pendingDrafts } = useDiscovery();
+  const [history, setHistory] = useState(false);
+  const [editing, setEditing] = useState(
+    () => editable && pendingDrafts.get('report')?.type === type,
+  );
+  const document = data.documents.find((doc) => doc.type === type) || {
+    type,
+    text: '',
+  };
+  const findings = type === 'findings';
+  const actions = [
+    ['notes', 'reportNotes'],
+    ['snapshots', 'reportSnapshots'],
+    ['sources', 'reportSources'],
+    ['history', 'reportWorkspaceHistory'],
+  ];
+  return (
+    <section>
+      <div className={styles.row}>
+        <h3 tabIndex={-1}>{t(findings ? 'discovery.reportFindings' : 'discovery.reportNotes')}</h3>
+        {document.revision && (
+          <small>{t('discovery.reportRevision', { revision: document.revision })}</small>
+        )}
+        {!editing && (
+          <div className={styles.actions} key={data.readGeneration}>
+            {editable && (
+              <button type="button" onClick={() => setEditing(true)}>
+                <Pencil size={18} strokeWidth={1.75} aria-hidden />
+                {t(findings && !document.text ? 'discovery.reportStart' : 'action.edit')}
+              </button>
+            )}
+            {findings && document.id && <Downloads snapshotId={snapshotId} />}
+            {!snapshotId && (
+              <Disclosure label={t('discovery.reportActions')}>
+                {(close) => (
+                  <>
+                    {document.id && (
+                      <button
+                        type="button"
+                        aria-expanded={history}
+                        onClick={() => {
+                          close();
+                          setHistory(!history);
+                        }}
+                      >
+                        {t('discovery.reportHistory')}
+                      </button>
+                    )}
+                    {actions
+                      .filter(([panel]) => panel !== type)
+                      .map(([panel, key]) => (
+                        <button
+                          type="button"
+                          key={panel}
+                          onClick={() => {
+                            close();
+                            navigate('knowledge', undefined, panel);
+                          }}
+                        >
+                          {t(`discovery.${key}`)}
+                        </button>
+                      ))}
+                  </>
+                )}
+              </Disclosure>
+            )}
+          </div>
+        )}
+      </div>
+      {!findings && editable && <p className={styles.muted}>{t('discovery.reportNotesHint')}</p>}
+      {editing ? (
+        <Editor document={document} close={() => setEditing(false)} />
+      ) : (
+        <>
+          {history && document.id && (
+            <Pages
+              query={{
+                view: 'history',
+                kind: 'document',
+                entityId: document.id,
+              }}
             >
-              {t('discovery.reportHistory')}
-            </Button>
+              {({ items }) =>
+                items.map((version) => (
+                  <HistoryDetails
+                    key={`${version.revision}-${version.ordinal}`}
+                    summary={`${t('discovery.reportRevision', { revision: version.revision })} · ${attribution(t, data, version)}`}
+                  >
+                    {version.reason}
+                    {version.record && <Reader data={data} document={version.record} />}
+                  </HistoryDetails>
+                ))
+              }
+            </Pages>
           )}
-        </div>
-        {!findings && editable && <p className={styles.muted}>{t('discovery.reportNotesHint')}</p>}
-        {editable && editing === type ? (
-          <Editor document={document} close={() => setEditing(null)} />
-        ) : (
-          <Reader data={data} document={document} />
-        )}
-        {!document.text && editing !== type && (
-          <p className={styles.muted}>{t('discovery.reportEmpty')}</p>
-        )}
-        {findings && document.id && <Downloads snapshotId={snapshotId} />}
-        {history === type && (
-          <Pages
-            key={document.revision}
-            query={{ view: 'history', kind: 'document', entityId: document.id }}
-          >
-            {({ items }) =>
-              items.map((version) => (
-                <HistoryDetails
-                  key={`${version.revision}-${version.ordinal}`}
-                  summary={`${t('discovery.reportRevision', { revision: version.revision })} · ${attribution(data, version)}`}
-                >
-                  {version.reason}
-                  {version.record && <Reader data={data} document={version.record} />}
-                </HistoryDetails>
-              ))
-            }
-          </Pages>
-        )}
-      </section>
-    );
-  });
+          {document.text ? (
+            <Reader data={data} document={document} />
+          ) : (
+            <p className={styles.muted}>{t('discovery.reportEmpty')}</p>
+          )}
+        </>
+      )}
+    </section>
+  );
 }
-Reports.propTypes = {
+Report.propTypes = {
   data: workspaceType.isRequired,
-  snapshotId: PropTypes.string.isRequired,
-  editable: PropTypes.bool.isRequired,
-  editing: PropTypes.string,
-  setEditing: PropTypes.func,
+  snapshotId: PropTypes.string,
+  editable: PropTypes.bool,
+  type: PropTypes.string.isRequired,
+  navigate: PropTypes.func,
 };
-Reports.defaultProps = { editing: null, setEditing: undefined };
+Report.defaultProps = { snapshotId: '', editable: false, navigate: undefined };
 
 function Sources({ data, editable }) {
   const [t] = useTranslation();
@@ -416,6 +566,9 @@ function Sources({ data, editable }) {
   const { perform, disabled, failed } = useOperation();
   const inputId = useId();
   const answers = new Set(data.answers.flatMap((answer) => answer.fileIds || []));
+  const sources = data.sources.filter(
+    (source) => !source.questionId && !source.answerId && !answers.has(source.id),
+  );
   return (
     <section>
       <h3>{t('discovery.reportSources')}</h3>
@@ -436,64 +589,81 @@ function Sources({ data, editable }) {
           />
         </>
       )}
-      {data.sources
-        .filter((source) => !source.questionId && !source.answerId && !answers.has(source.id))
-        .map((source) => (
-          <div className={styles.row} key={source.id}>
+      {!sources.length && <p className={styles.muted}>{t('discovery.reportNoSources')}</p>}
+      {sources.map((source) => (
+        <div className={styles.row} key={source.id}>
+          <Button
+            size="small"
+            disabled={disabled}
+            icon="download"
+            content={source.name}
+            onClick={() =>
+              perform(() =>
+                download(
+                  `${root(state.item.id)}/files/${encodeURIComponent(source.id)}`,
+                  source.name,
+                ),
+              )
+            }
+          />
+          {editable && (
             <Button
-              size="small"
+              size="mini"
               disabled={disabled}
-              icon="download"
-              content={source.name}
-              onClick={() =>
-                perform(() =>
-                  download(
-                    `${root(state.item.id)}/files/${encodeURIComponent(source.id)}`,
-                    source.name,
-                  ),
-                )
-              }
-            />
-            {editable && (
-              <Button
-                size="mini"
-                disabled={disabled}
-                onClick={() => perform(() => run('detachSource', { sourceId: source.id }))}
-              >
-                {t('discovery.reportDetach')}
-              </Button>
-            )}
-          </div>
-        ))}
+              onClick={() => {
+                if (confirmAction(t('discovery.reportDetachConfirm', { name: source.name })))
+                  perform(() => run('detachSource', { sourceId: source.id }));
+              }}
+            >
+              {t('discovery.reportDetach')}
+            </Button>
+          )}
+        </div>
+      ))}
       {failed && <Failure />}
     </section>
   );
 }
-Sources.propTypes = { data: workspaceType.isRequired, editable: PropTypes.bool.isRequired };
+Sources.propTypes = {
+  data: workspaceType.isRequired,
+  editable: PropTypes.bool.isRequired,
+};
 
-function Capture() {
+function Capture({ close }) {
   const [t] = useTranslation();
   const { run } = useDiscovery();
-  const { perform, disabled, failed } = useOperation();
-  const [open, setOpen] = useState(false);
-  if (!open) return <Button onClick={() => setOpen(true)}>{t('discovery.reportCapture')}</Button>;
+  const [dirty, setDirty] = useState(false);
+  const { perform, disabled, failed } = useOperation({ dirty, onDiscard: close });
   return (
     <Form
+      onChange={() => setDirty(true)}
       onSubmit={(event) => {
+        if (disabled) return;
         const fields = Object.fromEntries(new FormData(event.currentTarget));
         perform(async () => {
           await run('snapshot', fields);
-          setOpen(false);
+          close();
         });
       }}
     >
-      <Form.Input required name="title" label={t('discovery.reportTitle')} />
-      <Form.Input required name="reason" label={t('discovery.reportReason')} />
-      <Form.TextArea required name="summary" label={t('discovery.reportSummary')} />
+      <Form.Input disabled={disabled} required name="title" label={t('discovery.reportTitle')} />
+      <Form.Input disabled={disabled} required name="reason" label={t('discovery.reportReason')} />
+      <Form.TextArea
+        disabled={disabled}
+        required
+        name="summary"
+        label={t('discovery.reportSummary')}
+      />
       <Button positive disabled={disabled} type="submit">
         {t('discovery.reportCapture')}
       </Button>
-      <Button disabled={disabled} type="button" onClick={() => setOpen(false)}>
+      <Button
+        disabled={disabled}
+        type="button"
+        onClick={() => {
+          if (!dirty || confirmAction(t('discovery.reportDiscard'))) close();
+        }}
+      >
         {t('action.cancel')}
       </Button>
       {failed && <Failure />}
@@ -501,22 +671,31 @@ function Capture() {
   );
 }
 
+Capture.propTypes = { close: PropTypes.func.isRequired };
+
 function Timeline({ navigate, editable }) {
+  const [capturing, setCapturing] = useState(false);
   const [t] = useTranslation();
   const { state } = useDiscovery();
   const [targets, setTargets] = useState({});
+  if (editable && capturing) return <Capture close={() => setCapturing(false)} />;
   const snapshots = sortBy(state.snapshots, 'capturedRevision').reverse();
   return (
     <section>
       <h3>{t('discovery.reportSnapshots')}</h3>
-      {editable && <Capture />}
+      {editable && (
+        <Button onClick={() => setCapturing(true)}>{t('discovery.reportCapture')}</Button>
+      )}
+      {!snapshots.length && <p className={styles.muted}>{t('discovery.reportNoSnapshots')}</p>}
       {snapshots.map((snapshot) => (
         <article key={snapshot.id}>
           <h4>
             {snapshot.title} ·{' '}
-            {t('discovery.reportRevision', { revision: snapshot.capturedRevision })}
+            {t('discovery.reportRevision', {
+              revision: snapshot.capturedRevision,
+            })}
           </h4>
-          <small>{attribution(state, snapshot)}</small>
+          <small>{attribution(t, state, snapshot)}</small>
           <p>
             {t('discovery.reportReason')}: {snapshot.reason}
           </p>
@@ -546,7 +725,9 @@ function Timeline({ navigate, editable }) {
                 navigate({
                   view: 'compare',
                   snapshotId: snapshot.id,
-                  ...(targets[snapshot.id] && { toSnapshotId: targets[snapshot.id] }),
+                  ...(targets[snapshot.id] && {
+                    toSnapshotId: targets[snapshot.id],
+                  }),
                   limit: 25,
                 })
               }
@@ -559,7 +740,10 @@ function Timeline({ navigate, editable }) {
     </section>
   );
 }
-Timeline.propTypes = { navigate: PropTypes.func.isRequired, editable: PropTypes.bool.isRequired };
+Timeline.propTypes = {
+  navigate: PropTypes.func.isRequired,
+  editable: PropTypes.bool.isRequired,
+};
 
 // Flatten iteratively so a deep captured branch never consumes the JS call stack.
 const orderedQuestions = (questions) => {
@@ -598,11 +782,16 @@ function Discussion({ data }) {
                 {labelFor(t, question.state)} {question.needsReview && t('discovery.reportReview')}
               </summary>
               <small>
-                {question.id} · {t('discovery.reportRevision', { revision: question.revision })}
+                {t('discovery.reportRevision', {
+                  revision: question.revision,
+                })}
               </small>
               <p>{question.options?.join(' · ')}</p>
               <p>
-                {question.reason} {question.replacementId}
+                {question.reason}{' '}
+                {question.replacementId &&
+                  (data.questions.find((row) => row.id === question.replacementId)?.prompt ||
+                    t('discovery.reportMissing'))}
               </p>
               {question.conclusion && (
                 <blockquote>
@@ -610,7 +799,8 @@ function Discussion({ data }) {
                   <p>{question.conclusion.reason}</p>
                   {question.conclusion.evidence?.map(({ answerId, revision }) => (
                     <small key={answerId}>
-                      {answerId} · {t('discovery.reportRevision', { revision })}{' '}
+                      {author(t, data, data.answers.find((row) => row.id === answerId)?.userId)} ·{' '}
+                      {t('discovery.reportRevision', { revision })}{' '}
                     </small>
                   ))}
                 </blockquote>
@@ -618,8 +808,10 @@ function Discussion({ data }) {
               {(answers[question.id] || []).map((answer) => (
                 <article key={answer.id}>
                   <small>
-                    {attribution(data, answer)} · {answer.id} ·{' '}
-                    {t('discovery.reportRevision', { revision: answer.revision })}
+                    {attribution(t, data, answer)} ·{' '}
+                    {t('discovery.reportRevision', {
+                      revision: answer.revision,
+                    })}
                   </small>
                   {answer.promptVersion !== question.promptVersion && (
                     <p>
@@ -628,7 +820,8 @@ function Discussion({ data }) {
                   )}
                   <p>{answerText(answer)}</p>
                   {answer.fileIds?.map((id) => {
-                    const name = data.sources.find((source) => source.id === id)?.name || id;
+                    const name = data.sources.find((source) => source.id === id)?.name;
+                    if (!name) return <p key={id}>{t('discovery.reportMissing')}</p>;
                     return (
                       <Button
                         disabled={disabled}
@@ -649,7 +842,7 @@ function Discussion({ data }) {
                   })}
                   {(comments[answer.id] || []).map((comment) => (
                     <blockquote key={comment.id}>
-                      <small>{attribution(data, comment)}</small>
+                      <small>{attribution(t, data, comment)}</small>
                       <p>{comment.text}</p>
                     </blockquote>
                   ))}
@@ -679,13 +872,17 @@ function Snapshot({ data, snapshotId }) {
       <p>
         {t('discovery.reportScope')}: {data.item.scope}
       </p>
-      <Reports data={data} snapshotId={snapshotId} editable={false} />
+      <Report data={data} snapshotId={snapshotId} type="findings" />
+      <Report data={data} snapshotId={snapshotId} type="notes" />
       <Sources data={data} editable={false} />
       <Discussion data={data} />
     </>
   );
 }
-Snapshot.propTypes = { data: workspaceType.isRequired, snapshotId: PropTypes.string.isRequired };
+Snapshot.propTypes = {
+  data: workspaceType.isRequired,
+  snapshotId: PropTypes.string.isRequired,
+};
 
 function ChangeRecord({ value }) {
   const [t] = useTranslation();
@@ -741,7 +938,7 @@ function Comparison({ data }) {
       {data.items.map(({ kind, entityId, change, before, after }) => (
         <details key={`${kind}-${entityId}-${change}`}>
           <summary>
-            {labelFor(t, kind)} · {entityId} · {labelFor(t, change)}{' '}
+            {labelFor(t, kind)} · {labelFor(t, change)}{' '}
             {after?.needsReview && t('discovery.reportReview')}
           </summary>
           <div className={styles.diff}>
@@ -764,34 +961,109 @@ Comparison.propTypes = {
   data: PropTypes.shape({ counts: record, items: PropTypes.arrayOf(record) }).isRequired,
 };
 
-function Workspace() {
+function History() {
   const [t] = useTranslation();
-  const { state, pendingDrafts } = useDiscovery();
-  const [query, navigate] = useState(null);
-  const editable = state.item.isMember && state.item.status !== 'archived';
-  const [editing, setEditing] = useState(() =>
-    editable ? (pendingDrafts.get('report')?.type ?? null) : null,
+  const { state, download } = useDiscovery();
+  const { perform, disabled, failed } = useOperation();
+  const renderRecord = ({ kind, record: value }) => {
+    if (!value) return <p>{t('discovery.reportRemoved')}</p>;
+    switch (kind) {
+      case 'document':
+        return <Reader data={state} document={value} />;
+      case 'source':
+        return (
+          <Button
+            disabled={disabled}
+            onClick={() =>
+              perform(() =>
+                download(
+                  `${root(state.item.id)}/files/${encodeURIComponent(value.id)}`,
+                  value.name,
+                ),
+              )
+            }
+          >
+            {value.name}
+          </Button>
+        );
+      case 'member':
+        return <p>{author(t, state, value.userId)}</p>;
+      case 'link':
+        return (
+          <p>
+            {state.links.find((card) => card.id === value.cardId)?.name ||
+              t('discovery.reportMissing')}
+          </p>
+        );
+      default:
+        return <ChangeRecord value={value} />;
+    }
+  };
+  return (
+    <section>
+      <h3>{t('discovery.reportWorkspaceHistory')}</h3>
+      <Pages
+        query={{
+          view: 'changes',
+          afterRevision: 0,
+          throughRevision: state.item.revision,
+        }}
+      >
+        {({ items }) =>
+          items.length ? (
+            items.map((entry) => {
+              const { kind, record: value, revision, ordinal } = entry;
+              const label = kind === 'document' && value ? value.type : kind;
+              return (
+                <HistoryDetails
+                  key={`${revision}-${ordinal}`}
+                  summary={`${t('discovery.reportRevision', { revision })} · ${labelFor(t, label)} · ${attribution(t, state, entry)}`}
+                >
+                  {entry.reason && <p>{entry.reason}</p>}
+                  {renderRecord(entry)}
+                </HistoryDetails>
+              );
+            })
+          ) : (
+            <p>{t('discovery.reportNoHistory')}</p>
+          )
+        }
+      </Pages>
+      {failed && <Failure />}
+    </section>
   );
+}
+
+function Snapshots({ editable, back }) {
+  const [t] = useTranslation();
+  const { state } = useDiscovery();
+  const [query, navigate] = useState(null);
   const snapshot = state.snapshots.find((item) => item.id === query?.snapshotId);
   const target = state.snapshots.find((item) => item.id === query?.toSnapshotId);
   if (snapshot)
     return (
       <div className={styles.wrapper}>
-        <Button onClick={() => navigate(null)}>{t('discovery.reportBack')}</Button>
+        <div className={styles.row}>
+          <Button onClick={() => navigate(null)}>{t('discovery.reportBack')}</Button>
+          <Button onClick={back}>{t('discovery.reportLive')}</Button>
+        </div>
         <h3>
           {t(query.view === 'snapshot' ? 'discovery.reportReadOnly' : 'discovery.reportCompare')} ·{' '}
           {snapshot.title} ·{' '}
-          {t('discovery.reportRevision', { revision: snapshot.capturedRevision })}{' '}
-          {query.view === 'compare' && `→ ${target?.title || t('discovery.reportLive')}`}
+          {t('discovery.reportRevision', {
+            revision: snapshot.capturedRevision,
+          })}{' '}
+          {query.view === 'compare' &&
+            `→ ${target?.title || t('discovery.reportLive')} · ${t('discovery.reportRevision', { revision: target?.capturedRevision ?? state.item.revision })}`}
         </h3>
-        <small>{attribution(state, snapshot)}</small>
+        <small>{attribution(t, state, snapshot)}</small>
         <p>
           {t('discovery.reportReason')}: {snapshot.reason}
         </p>
         <p>
           {t('discovery.reportSummary')}: {snapshot.summary}
         </p>
-        <Pages key={state.readGeneration ?? state.item.revision} query={query}>
+        <Pages query={query}>
           {(data) =>
             query.view === 'snapshot' ? (
               <Snapshot data={data} snapshotId={snapshot.id} />
@@ -802,32 +1074,59 @@ function Workspace() {
         </Pages>
       </div>
     );
+  return <Timeline navigate={navigate} editable={editable} />;
+}
+Snapshots.propTypes = {
+  editable: PropTypes.bool.isRequired,
+  back: PropTypes.func.isRequired,
+};
+
+function Knowledge({ workspace: { panel, navigate } }) {
+  const { state, pendingDrafts } = useDiscovery();
+  const { item } = state;
+  const writable = item.isMember && item.status !== 'archived';
+  const preparing = writable && item.status !== 'completed';
+  useEffect(() => {
+    if (!writable || (!preparing && pendingDrafts.get('report')?.type === 'notes'))
+      pendingDrafts.delete('report');
+  }, [writable, preparing, pendingDrafts]);
+  let content;
+  switch (panel) {
+    case 'history':
+      content = <History />;
+      break;
+    case 'sources':
+      content = <Sources data={state} editable={preparing} />;
+      break;
+    case 'snapshots':
+      content = <Snapshots editable={writable} back={() => navigate('knowledge')} />;
+      break;
+    default: {
+      const notes = panel === 'notes';
+      const editable = notes ? preparing : writable;
+      content = (
+        <Report
+          key={String(editable)}
+          data={state}
+          type={notes ? 'notes' : 'findings'}
+          editable={editable}
+          navigate={navigate}
+        />
+      );
+    }
+  }
   return (
-    <div className={styles.wrapper}>
-      <Reports
-        data={state}
-        snapshotId=""
-        editable={editable}
-        editing={editing}
-        setEditing={setEditing}
-      />
-      {(!editing || !editable) && (
-        <>
-          <Sources data={state} editable={editable && state.item.status !== 'completed'} />
-          <Timeline navigate={navigate} editable={editable} />
-        </>
-      )}
+    <div key={`${item.id}-${item.isMember}-${panel}`} className={styles.wrapper}>
+      {content}
     </div>
   );
 }
 
-function Knowledge() {
-  const { state } = useDiscovery();
-  return state?.item ? (
-    <Workspace
-      key={`${state.item.id}-${state.item.isMember}-${state.item.status === 'archived'}`}
-    />
-  ) : null;
-}
+Knowledge.propTypes = {
+  workspace: PropTypes.shape({
+    panel: PropTypes.string.isRequired,
+    navigate: PropTypes.func.isRequired,
+  }).isRequired,
+};
 
 export default Knowledge;

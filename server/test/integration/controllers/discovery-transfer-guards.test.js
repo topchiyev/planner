@@ -74,6 +74,44 @@ describe('Discovery transfer guards', function suite() {
     });
   });
 
+  it('only detaches shared references with a current grant and editable membership', async () => {
+    const { prepare, call, authorize, read, run, member } = await setup();
+    const { id: topicId } = await run('saveTopic', { title: 'Topic' });
+    const { id: questionId } = await run('saveQuestion', { topicId, prompt: 'Why?', type: 'text' });
+    await run('publish', { questionIds: [questionId] });
+    const stage = await prepare(questionId);
+    const { id: fileId } = await stage();
+    const write = async (data) => ({
+      data,
+      expectedRevision: (await read()).item.revision,
+      idempotencyKey: randomUUID(),
+    });
+    const detach = async (sourceId) => call('detach_discovery_source', await write({ sourceId }));
+    await assert.rejects(detach(fileId), /not found/);
+    await call(
+      'answer_discovery_question',
+      await write({ questionId, promptVersion: 1, text: 'See file', fileIds: [fileId] }),
+    );
+    await assert.rejects(detach(fileId), /not found/);
+
+    const upload = await prepare();
+    const { id: sourceId } = await upload();
+    authorize(false);
+    await assert.rejects(detach(sourceId), /authorization required/);
+    authorize(true);
+    await run('settings', { status: 'completed' });
+    await assert.rejects(detach(sourceId), /conflict/);
+    await run('settings', { status: 'active' });
+    const args = await write({ sourceId });
+    const result = await call('detach_discovery_source', args);
+    assert.deepEqual(result.recordIds, [sourceId]);
+    assert.deepEqual((await read()).answers[0].fileIds, [fileId]);
+    await run('removeMember', { userId: member.id });
+    await assert.rejects(call('detach_discovery_source', args));
+    await assert.rejects(detach(sourceId), /insufficient access/);
+    await run('delete', { confirm: true });
+  });
+
   it('checks grant and membership on retries and before returning file bytes', async () => {
     const { prepare, authorize, call, run, member, read } = await setup();
     const finish = await prepare();

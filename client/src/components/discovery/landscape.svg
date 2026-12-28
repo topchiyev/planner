@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 132" fill="none" stroke="black">
+  <defs>
+    <path id="ridge" d="M-5 33Q40 9 85 55T185 53T305 28"/>
+    <path id="hill" d="M-5 101Q76 59 176 98T305 73"/>
+    <clipPath id="sky"><path d="M0 74Q91 47 166 81T310 72V0H0Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#sky)" opacity=".68">
+    <use href="#ridge"/><use href="#ridge" y="5"/><use href="#ridge" y="10"/>
+    <use href="#ridge" y="15"/><use href="#ridge" y="20"/><use href="#ridge" y="25"/>
+    <use href="#ridge" y="30"/><use href="#ridge" y="35"/><use href="#ridge" y="40"/>
+    <use href="#ridge" y="45"/><use href="#ridge" y="50"/><use href="#ridge" y="55"/>
+  </g>
+  <path d="M0 74Q91 47 166 81T310 72M68 74V43l21 6-21 7"/>
+  <path d="M69 44l19 5-19 6" fill="black"/>
+  <use href="#hill"/><use href="#hill" y="7"/><use href="#hill" y="14"/><use href="#hill" y="21"/><use href="#hill" y="28"/>
+</svg>

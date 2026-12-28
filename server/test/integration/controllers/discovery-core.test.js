@@ -117,6 +117,79 @@ describe('Discovery permissions and transaction boundaries', function suite() {
     assert.equal(items[0].record, null);
   });
 
+  it('pages only saved question IDs in the current member and Discovery scope', async () => {
+    const { manager, member, discoveryId, run } = await fixture();
+    const api = request(sails.hooks.http.app);
+    const url = `/api/discoveries/${discoveryId}/drafts`;
+    const headers = await auth(member);
+    const page = (query) => api.get(url).set(headers).query(query);
+    const ids = Array.from({ length: 101 }, (_, i) => `q${String(i).padStart(3, '0')}`);
+    const scope = { discoveryId, userId: member.id };
+    const saved = {
+      ...scope,
+      version: 7,
+      baseAnswerRevision: 3,
+      content: { promptVersion: 1, text: 'Private', fileIds: ['staged'] },
+    };
+    await collection('discovery_draft').insertMany([
+      ...ids.map((questionId) => ({ ...saved, questionId })).reverse(),
+      { ...scope, questionId: 'consumed', version: 9 },
+      { ...saved, userId: manager.id, questionId: 'another-member' },
+      { ...saved, discoveryId: 'another', questionId: 'another-discovery' },
+    ]);
+
+    await page({}).expect(200, { items: ids.slice(0, 50), next: ids[49] });
+    const first = await page({ limit: 100 })
+      .expect('Cache-Control', 'private, no-store')
+      .expect(200, { items: ids.slice(0, 100), next: ids[99] });
+    const after = first.body.next;
+    await page({ after, limit: 1 }).expect(200, { items: [ids[100]] });
+    await page({ after: ids[100] }).expect(200, { items: [] });
+    await run('removeMember', { userId: member.id });
+    await page({ after }).expect(404);
+    await run('removeMember', { userId: manager.id });
+    await api
+      .get(url)
+      .set(await auth(manager))
+      .query({ after })
+      .expect(403);
+  });
+
+  it('requires a browser session, strict page parameters and Active status for draft IDs', async () => {
+    const { manager, project, discoveryId, run } = await fixture();
+    const api = request(sails.hooks.http.app);
+    const url = `/api/discoveries/${discoveryId}`;
+    const headers = await auth(manager);
+    const page = () => api.get(`${url}/drafts`).set(headers);
+    const apiKey = 'same-account-key';
+    await User.qm.updateOne(manager.id, { apiKeyHash: sails.helpers.utils.hash(apiKey) });
+    await api.get(`${url}/drafts`).expect(401);
+    await api.get(url).set('X-Api-Key', apiKey).expect(200);
+    await api.get(`${url}/drafts`).set('X-Api-Key', apiKey).expect(404);
+    await page().expect(200, { items: [] });
+    await Promise.all(
+      [
+        'userId=me',
+        'after=',
+        'after=a.b',
+        'limit=0',
+        'limit=101',
+        'limit=1.5',
+        'limit=1&limit=2',
+      ].map((query) => page().query(query).expect(400)),
+    );
+
+    const { id } = await execute(manager, null, 'create', {
+      projectId: project.id,
+      title: 'Draft',
+    });
+    await api.get(`/api/discoveries/${id}/drafts`).set(headers).expect(409);
+    await run('settings', { status: 'completed' });
+    await page().expect(409);
+    await run('settings', { status: 'archived' });
+    await page().expect(409);
+  });
+
   it('serves authenticated workspace actions, isolates browser drafts and requires deletion confirmation', async () => {
     const { manager, member, other, project } = await fixture();
     const api = request(sails.hooks.http.app);
@@ -151,6 +224,11 @@ describe('Discovery permissions and transaction boundaries', function suite() {
       .set(invitee)
       .send({ version: 0, content: { promptVersion: 1, text: 'Private draft' } })
       .expect(200);
+    await api
+      .get(`${url}/drafts`)
+      .set(invitee)
+      .expect(200, { items: [questionId] });
+    await api.get(`${url}/drafts`).set(owner).expect(200, { items: [] });
     assert.equal((await api.get(draftUrl).set(owner).expect(200)).body.item, null);
     assert.equal(
       (await api.get(draftUrl).set(invitee).expect(200)).body.item.content.text,

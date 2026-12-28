@@ -7,7 +7,7 @@ const { execute, read: readDiscovery } = require('../../../discovery');
 const { exportFindings } = require('../../../discovery/knowledge');
 const inbox = require('../../../discovery/inbox');
 const { fixture } = require('../../helpers/discovery');
-const { getDraft, saveDraft } = require('../../../discovery/interviews');
+const { getDraft, saveDraft, listDrafts } = require('../../../discovery/interviews');
 const { discoveryTools } = require('../../../mcp/discovery-tools');
 const { createSpool } = require('../../../mcp/attachment-spool');
 const { withCommandKey } = require('../../../mcp/write-command');
@@ -258,10 +258,35 @@ describe('Discovery MCP tools', function suite() {
       type: 'text',
     });
     await run('publish', { questionIds: [questionId] });
+    const records = (section, snapshotId) =>
+      call('list_discovery_records', { discoveryId, section, snapshotId });
+    const shared = async () => ({
+      workspace: await read(member),
+      notifications: await inbox.list(member),
+      questions: await records('questions'),
+      answers: await records('answers'),
+      history: await call('get_discovery_history', {
+        discoveryId,
+        kind: 'question',
+        entityId: questionId,
+      }),
+    });
+    const before = await shared();
     const draft = await saveDraft(member, discoveryId, questionId, {
       version: 0,
       content: { promptVersion, text: 'browser only' },
     });
+    const resume = () => listDrafts(member, discoveryId, {});
+    assert.deepEqual(await resume(), { items: [questionId] });
+    assert.deepEqual(await shared(), before);
+    await assert.rejects(records('drafts'));
+    const snapshot = await run('snapshot', {
+      title: 'Accounts',
+      reason: 'Baseline',
+      summary: 'Before answers',
+    });
+    assert.deepEqual(await records('questions', snapshot.id), before.questions);
+    assert.deepEqual(await records('answers', snapshot.id), before.answers);
     const answer = { questionId, promptVersion, text: 'Customers' };
     await assert.rejects(
       call('answer_discovery_question', await edit({ ...answer, draftVersion: 1 })),
@@ -270,6 +295,7 @@ describe('Discovery MCP tools', function suite() {
       recordIds: [answerId],
     } = await call('answer_discovery_question', await edit(answer));
     assert.deepEqual(await getDraft(member, discoveryId, questionId), draft);
+    assert.deepEqual(await resume(), { items: [questionId] });
     const history = await call('get_discovery_history', {
       discoveryId,
       kind: 'answer',

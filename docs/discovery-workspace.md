@@ -1,4 +1,33 @@
-# Discovery workspace: server rules
+# Discovery workspace
+
+## Find your work
+
+Open a Discovery from a project (no board required), My Discoveries, a linked card or a notification. Use the workspace switcher to search accessible Discoveries by project or title. Select the project name to return to the project.
+
+- **Answer** opens for participants in an Active Discovery. Resume private work or start the next unanswered question. Use Questions to browse. Moving between questions does not share an answer.
+- **Review** opens for Draft preparation and for Active readers who are not participants. Members can prepare topics and shared question drafts, then publish in Active. Review responses and decisions here.
+- **Findings** opens for Completed and Archived investigations. Read or download the report. Members can still edit Findings and capture snapshots in Completed.
+
+A direct link takes priority over these defaults. Existing `tab=interview`, `tab=questions` and `tab=knowledge` links still open Answer, Review and Findings. An explicit `questionId` addresses the question, not its position.
+
+## More
+
+Open **More options** (⋯) for secondary views. Use **Back to workspace** to return to your work. Save before switching views or confirm that you want to discard your edits.
+
+| View | What you can do |
+| --- | --- |
+| Investigation brief | Read progress, description, objective and scope. Old `tab=overview` links open here. |
+| Members | See who belongs to the investigation. Leave your own membership. Managers can join, remove participants or, with invitation privileges, search for active users to invite. |
+| Sources | Consult evidence files. Members can manage them in Draft and Active. |
+| Linked cards | Open visible cards. In Draft and Active, members can paste a same-project card URL or ID, or unlink a card without deleting it. Card access is checked separately. |
+| History | Inspect authorized changes. Losing card access also hides historical card details. |
+| Settings | Managers can choose Edit brief to change the title and brief, activate, complete, reopen or archive where applicable, or separately confirm permanent deletion. Archived settings are frozen except for deletion. |
+
+Managers do not have to join to administer a Discovery or moderate comments in Active. They do have to join to contribute. Leaving may remove access entirely; it does not erase shared work. Shared text and files remain visible to readers even if they cannot open a referenced card.
+
+For direct links use `tab=overview&panel=brief`, `people`, `links` or `settings` as the panel value. Sources and History use `tab=knowledge` with `panel=sources` or `panel=history`. A URL never grants permissions.
+
+To permanently delete a Discovery, open **Settings → Delete Discovery** and type the displayed title (or the displayed ID for a long title). This removes its files, snapshots and history, not linked cards. Archiving is not deletion: even an archived Discovery prevents project deletion.
 
 ## Read and event boundaries
 
@@ -14,10 +43,10 @@ Use the authenticated, active Planner account. Full readers are project managers
 
 | Action | Data and result | Permission |
 | --- | --- | --- |
-| `settings` | Partial `title`, `description`, `objective`, `scope`, `status`; returns changed fields. Title is trimmed, nonempty and at most 256 characters; other text at most 65,536. | Manager, even if not a member. |
+| `settings` | Partial `title`, `description`, `objective`, `scope`, `status`; returns changed fields. Title is trimmed, nonempty and at most 256 characters; other text at most 65,536. | Manager, even if not a member; not Archived. |
 | `addMember` | `{userId}` → membership record. Existing active account only. | Manager self-join; inviting someone else additionally requires `admin` or `projectOwner`. |
 | `removeMember` | `{userId}` → `{userId}`. | Manager removal or member leaving personally. |
-| `linkCard`, `unlinkCard` | `{cardId}` → link record or `{cardId}` respectively. | Explicit member with current read access to that card in the same project. |
+| `linkCard`, `unlinkCard` | `{cardId}` → link record or `{cardId}` respectively. | Draft or Active only. Explicit member with current read access to that card in the same project. |
 
 Draft permits preparation, not publication. Activate to interview. Only Active can become Completed. Completion records `outstandingQuestionIds` for open, answered and clarification questions, without resolving them. Findings and snapshots can continue. Reopen Completed to Active to resume interviews. Archive from Draft, Active or Completed for read-only reference. Shared content changes require membership regardless of manager status. Actor, invitation and linked-card checks participate in the command transaction; no board membership, ticket number or card event is created.
 

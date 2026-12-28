@@ -60,6 +60,35 @@ module.exports = async (http, stdio, projectId, manager) => {
     idempotencyKey: randomUUID(),
     data: { title: 'Round one', reason: 'Freeze evidence', summary: 'Before review' },
   });
+  const detach = {
+    discoveryId,
+    expectedRevision: captured.revision,
+    idempotencyKey: randomUUID(),
+    data: { sourceId: fileId },
+  };
+  await deny(stdio, 'detach_discovery_source', { ...detach, expectedRevision: report.revision });
+  const detached = await call(http, 'detach_discovery_source', detach);
+  assert.equal(detached.revision, captured.revision + 1);
+  assert.deepEqual(detached.recordIds, [fileId]);
+  assert.deepEqual(await call(http, 'detach_discovery_source', detach), {
+    ...detached,
+    replayed: true,
+  });
+  const sources = { discoveryId, section: 'sources' };
+  assert.deepEqual((await call(stdio, 'list_discovery_records', sources)).items, []);
+  const historical = await call(stdio, 'list_discovery_records', {
+    ...sources,
+    snapshotId: captured.recordIds[0],
+  });
+  assert.equal(historical.items[0].id, fileId);
+  const retained = await call(stdio, 'download_discovery_file', { discoveryId, fileId });
+  const bytes = await call(stdio, 'read_discovery_chunk', {
+    discoveryId,
+    downloadId: retained.downloadId,
+    offset: 0,
+  });
+  assert.equal(bytes.dataBase64, 'YWJjZGU=');
+
   const exportPart = async (client, format) => {
     const result = await call(client, 'export_discovery_findings', {
       discoveryId,
@@ -88,7 +117,7 @@ module.exports = async (http, stdio, projectId, manager) => {
   const httpDenied = await pin(http);
   const stdioDenied = await pin(stdio);
   // Only a confirmed manager action outside MCP can destroy this fixture.
-  await destroy(manager, discoveryId, { expectedRevision: captured.revision, confirm: true });
+  await destroy(manager, discoveryId, { expectedRevision: detached.revision, confirm: true });
   await httpDenied();
   await stdioDenied();
 };

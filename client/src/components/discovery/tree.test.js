@@ -3,7 +3,10 @@ import {
   currentAnswers,
   decision,
   destinations,
+  liveQueue,
   publication,
+  questionSteps,
+  unansweredIds,
   questionData,
   reorder,
   replacements,
@@ -31,6 +34,7 @@ test('ordered preorder is iterative even for deeply nested follow-ups', () => {
   const {
     sections: [{ rows }],
   } = buildTree([topic], questions.reverse());
+  expect(liveQueue({ sections: [{ rows }] })[11999].id).toBe('11999');
   expect(rows[0].end).toBe(12000);
   expect(rows[11999].depth).toBe(11999);
   expect(destinations(rows, questions[11999])).toHaveLength(0);
@@ -52,6 +56,63 @@ test('collapsed retirement keeps live children in progress and review and leaves
   expect(visible[1].q.conclusion.text).toBe('Keep');
   expect(ids(visibleRows(section.rows, ['a'], ''))).toEqual(['a', 'child', 'b', 'draft']);
   expect(ids(visibleRows(section.rows, [], 'review'))).toEqual(['child']);
+});
+
+test('live preorder uses topic order, stable sibling ties and retired ancestry beyond 100', () => {
+  const followUps = Array.from({ length: 112 }, (_, i) => ({
+    ...question(String(i), 'old', i === 111 ? 'resolved' : 'open'),
+    position: i,
+  }));
+  const tree = buildTree(
+    [topic, { id: 'first', position: 1 }],
+    [
+      ...followUps.reverse(),
+      question('old', null, 'obsolete'),
+      question('draft', null, 'draft'),
+      question('b'),
+      question('a'),
+      { ...question('z'), topicId: 'first' },
+    ],
+  );
+  const queue = liveQueue(tree);
+  expect(queue.slice(0, 4).map(({ id }) => id)).toEqual(['z', 'a', 'b', '0']);
+  expect(queue[114].id).toBe('111');
+  const section = tree.sections[1];
+  expect(ids(visibleRows(section.rows, [], 'resolved'))).toEqual(['111']);
+  expect(section).toMatchObject({ resolved: 1, total: 114 });
+});
+
+test('personal work ignores other contributors, earlier wording and resolved questions', () => {
+  const queue = ['a', 'b', 'c', 'd'].map((id) => ({
+    ...question(id, null, id === 'c' ? 'resolved' : 'answered'),
+    promptVersion: 2,
+  }));
+  const unanswered = unansweredIds(
+    queue,
+    [
+      { questionId: 'a', userId: 'me', promptVersion: 1 },
+      { questionId: 'a', userId: 'other', promptVersion: 2 },
+      { questionId: 'b', userId: 'me', promptVersion: 2 },
+    ],
+    'me',
+  );
+  expect([...unanswered]).toEqual(['a', 'd']);
+  expect(questionSteps(queue, queue[0], unanswered)).toEqual({
+    previous: null,
+    next: 'b',
+    skip: 'd',
+  });
+  expect(questionSteps(queue, queue[3], unanswered)).toEqual({
+    previous: 'c',
+    next: null,
+    skip: 'a',
+  });
+  expect(questionSteps(queue, queue[0], new Set(['a'])).skip).toBeNull();
+  expect(questionSteps(queue, null, unanswered)).toEqual({
+    previous: null,
+    next: null,
+    skip: null,
+  });
 });
 
 test('move targets exclude self, descendants and draft parents for live questions', () => {

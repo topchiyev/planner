@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { fixture } = require('../../helpers/discovery');
 const {
   commands,
+  listDrafts,
   getDraft,
   saveDraft,
   progress,
@@ -245,10 +246,12 @@ describe('Discovery interviews', function suite() {
       channel: 'browser',
     });
     assert.deepEqual(await resume(), { item: null });
+    assert.deepEqual(await listDrafts(member, discoveryId, {}), { items: [] });
     const saved = await save(0);
     await create({ id: q.id, prompt: 'Different question?', reopen: true });
     await assert.rejects(save(saved.item.version));
     assert.deepEqual(await resume(), saved);
+    assert.deepEqual(await listDrafts(member, discoveryId, {}), { items: [q.id] });
     await run('removeMember', { userId: member.id });
     await assert.rejects(resume());
     await assert.rejects(save(saved.item.version));

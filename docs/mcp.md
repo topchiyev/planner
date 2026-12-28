@@ -157,6 +157,7 @@ Other tools use that same write envelope with these `data` fields:
 | `answer_discovery_question` | questionId, current promptVersion, text or choices (yes/no for yesNo) or alternative, optional explanation and fileIds. Submits or revises only your independent answer. Never reads or consumes personal browser drafts or their staged files. |
 | `save_discovery_comment`, `remove_discovery_comment` | Save: answerId, text, optional mentionUserIds and existing id. Remove: commentId. History is retained. |
 | `transition_discovery_question` | questionId, state (open, clarification, resolved or obsolete), reason, optional mentionUserIds, conclusion, branch or replacementId. A conclusion cites evidence, e.g. `{"text":"Customers only","evidence":[{"answerId":"72","revision":12}]}`. |
+| `detach_discovery_source` | `sourceId` from a current shared reference (`section:"sources"`, `questionId:null`). Members in Draft or Active can detach it without deleting historical bytes or changing snapshots. Not for answer attachments or staged files. |
 | `save_discovery_document` | type (notes or findings), text (complete replacement, up to 256 KiB UTF-8). |
 | `create_discovery_snapshot` | title, reason, summary. Captures the expected shared revision before recording the snapshot event. No restore. |
 
@@ -169,6 +170,12 @@ When replies disagree, record the conflict in notes, mention a current member on
 - `get_discovery_history` takes discoveryId, kind (singular, e.g. answer) and entityId. For link history use the listed card ID, including across unlink/relink cycles; current card access is always required. `compare_discovery_snapshots` takes discoveryId, snapshotId and optional toSnapshotId; omit the latter to compare with the current head pinned on the first page.
 - On a later manual or externally scheduled invocation, call `get_discovery_changes {"discoveryId":"20","checkpoint":"<saved>","limit":10}`. Follow every page through the fixed upper revision. Only replace the saved checkpoint when the final page returns its successor. Later commits belong to the next poll. Polling does not mark human notifications read. No embedded AI, scheduler or webhook is needed.
 - Paged lists, history, comparisons and changes accept limit 1–50 (default 20). For all metadata tools repeat the **same arguments** plus `cursor:nextCursor` until null. A large page instead returns `jsonPart` fragments (up to 16,384 UTF-16 units each); concatenate in order through `partComplete:true`, then JSON-parse that page once. Keep the final response's checkpoint and nextCursor separately. Never mix versions: discard incomplete fragments on a stale cursor and restart; for an invalid checkpoint request a fresh summary and reconcile shared state. A different account starts from its own summary, not another person's cursor or credentials.
+
+To replace a shared reference, upload and verify the replacement first. Refresh the summary, then detach the old source by its own ID, not its filename. For example:
+
+```text
+detach_discovery_source {"discoveryId":"20","expectedRevision":12,"idempotencyKey":"registration-detach-01","data":{"sourceId":"81"}}
+```
 
 ### Explicit Discovery bytes
 

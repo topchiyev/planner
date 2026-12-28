@@ -1,5 +1,11 @@
 # Discovery files
 
+## Working with files
+
+Open **More → Sources** to download reference files by name. Members in Draft or Active can choose **Share a reference file**. Choosing the file starts the upload immediately; wait for it to finish before leaving. To replace a reference, upload and verify the new file first, then choose **Detach** beside the old file and confirm. Use distinct filenames to tell the two apart. Completed, Archived and nonmember views allow reading, not uploading or detaching.
+
+For an earlier file, open **More → History**, expand the original **Source** revision and select its filename. A removal entry does not contain the bytes. Alternatively, open **More → Snapshots → Read snapshot** and use **Sources** there. Answer attachments appear with the relevant answer in the discussion, not in the reference list. Neither route restores an old file to live Sources.
+
 ## Visibility and retention
 
 A reference upload is shared immediately with everyone who can read the investigation. Linking a card never imports its attachments. Uploading for a question instead creates a private stage: only the current member who uploaded it, in the same channel and (for MCP) with the same grant, can retrieve it. Browser stages work across signed-in devices. Staging does not advance the shared revision. A stage expires 24 hours after reservation, even when a draft mentions it. Re-upload expired files before submitting.

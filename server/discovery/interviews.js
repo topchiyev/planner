@@ -3,7 +3,13 @@ const { isDeepStrictEqual } = require('node:util');
 
 const { check } = require('./errors');
 const { parse, inputs } = require('./interview-input');
-const { getDraft, saveDraft, consumeDraft, currentPrompt } = require('./interview-drafts');
+const {
+  listDrafts,
+  getDraft,
+  saveDraft,
+  consumeDraft,
+  currentPrompt,
+} = require('./interview-drafts');
 const { live, progress, questionPage } = require('./interview-page');
 
 const target = async (ctx, kind, id) => {
@@ -324,4 +330,4 @@ const commands = Object.fromEntries(
   ]),
 );
 
-module.exports = { commands, progress, questionPage, getDraft, saveDraft };
+module.exports = { commands, progress, questionPage, listDrafts, getDraft, saveDraft };

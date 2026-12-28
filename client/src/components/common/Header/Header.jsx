@@ -19,6 +19,7 @@ import Paths from '../../../constants/Paths';
 import { BoardMembershipRoles, BoardViews, UserRoles } from '../../../constants/Enums';
 import UserAvatar from '../../users/UserAvatar';
 import UserActionsStep from '../../users/UserActionsStep';
+import DiscoverySwitcher from '../../discovery/DiscoverySwitcher';
 import useDiscoveryInbox from '../../discovery/useDiscoveryInbox';
 import NotificationsStep from '../../notifications/NotificationsStep';
 
@@ -31,6 +32,7 @@ const POPUP_PROPS = {
 const Header = React.memo(() => {
   const user = useSelector(selectors.selectCurrentUser);
   const project = useSelector(selectors.selectCurrentProject);
+  const { discoveryId } = useSelector(selectors.selectPath);
   const board = useSelector(selectors.selectCurrentBoard);
   const notificationIds = useSelector(selectors.selectNotificationIdsForCurrentUser);
   const discoveryInbox = useDiscoveryInbox();
@@ -105,6 +107,7 @@ const Header = React.memo(() => {
         <Brand compactHeader />
       </Link>
       <Menu size="large" className={styles.menu}>
+        {discoveryId && <DiscoverySwitcher key={discoveryId} />}
         {project && (
           <Menu.Menu position="left">
             <Tooltip content={t('action.returnToProjects')}>

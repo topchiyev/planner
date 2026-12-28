@@ -1,5 +1,7 @@
 import { groupDiscoveries, interviewPath, markRead } from './inbox';
 
+jest.mock('../../constants/Config', () => ({ BASE_PATH: '' }));
+
 test('groups by Discovery, not title, and only reads through the displayed revision', async () => {
   const invite = { discoveryId: '1', title: 'Planning', revision: 1, type: 'invite' };
   const publish = { ...invite, revision: 3, type: 'publish', count: 12 };

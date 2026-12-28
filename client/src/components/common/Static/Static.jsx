@@ -59,6 +59,11 @@ const Static = React.memo(() => {
   ) {
     wrapperClassNames = [isFavoritesActive && styles.wrapperWithFavorites, styles.wrapperVertical];
     if (discoveryId !== undefined) {
+      wrapperClassNames = [
+        styles.wrapperDiscovery,
+        isFavoritesActive && styles.wrapperDiscoveryWithFavorites,
+        styles.wrapperVertical,
+      ];
       contentNode = <DiscoveryPage />;
     } else {
       contentNode = (

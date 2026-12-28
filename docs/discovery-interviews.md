@@ -24,6 +24,14 @@ When replacing a pricing model, first publish its replacement. Move reusable fol
 
 `questionPage({discovery}, query)` is an internal helper for the scoped read transaction. Filter by `topicId`, `parentId` (`null` for roots) and `filter` (`all`, `interview`, `outstanding`, `unanswered`, `review` or a state). Interview returns live questions only; outstanding includes unresolved and flagged decisions. Order is position then ID. Pass `next` back as `after` with unchanged filters; refresh after a tree edit. Limit defaults to 50, maximum 100. Use authoring/history reads for retired context.
 
+## Resume a private answer
+
+Only a signed-in browser session can use `GET /api/discoveries/:id/drafts`. Each page checks current membership and Active status. The only query parameters are optional `limit` (1–100, default 50) and `after` (the previous page's last question ID). For example, a page with `limit=2` might return `{"items":["101","107"],"next":"107"}`. Continue with `after=107` until `next` is absent.
+
+These are the caller's saved question IDs in ascending ID order, not outline order. Consumed counters are excluded. Intersect all pages with the live outline, then use `GET /api/discoveries/:id/drafts/:questionId` for the first match in outline order. An explicit question link takes priority. A draft can change between reads or refer to older wording; check the current prompt and submitted answer before sharing.
+
+The lookup is not cached and returns no answer text, file references or versions. API keys and MCP cannot access it, even for the same account. Private saves and lookups do not change shared progress, history, notifications, snapshots or exports.
+
 ## Contributions
 
 - Submit `questionId`, `promptVersion` and either free `text`, valid `choices`, or a written `alternative`. Single and Yes/No accept one value (`yes` or `no` for the latter); multiple accepts distinct values. Explanations and up to 20 files are optional. A member revises their own response for this prompt version; another member's answer is a separate record.

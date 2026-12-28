@@ -120,5 +120,17 @@ evidence; the Coordinator ran the integrated checks.
   above. After refreshing the native preview with the final code and production assets,
   rechecked authenticated question-tree rendering and retrieval of the historical file.
 
+## Follow-up — MCP shared source detachment
+
+On the working tree based on 70d0ab7, `detach_discovery_source` uses the browser's
+`detachSource` command and existing MCP write checks. The OAuth SDK case rejected a
+stale stdio write, detached through HTTP, replayed the receipt without a second
+revision and verified via stdio that the live list was empty while the snapshot
+still listed the source and its original bytes were downloadable. Transfer guard
+tests covered Active member success, grant loss, membership loss, Completed status
+and rejection of staged and submitted answer files. `npm run server:test` passed
+269 tests on an isolated replica set; targeted server ESLint and whitespace checks
+passed. This follow-up was self-checked locally, not deployed to production.
+
 Owner acceptance and any release, archive, version bump or deployment are separate.
 Live S3, macOS, multi-node failover and external desktop connectors have not been tested.

@@ -106,6 +106,12 @@ const commands = [
     'Remove your comment or moderate as manager. History is retained.',
   ],
   [
+    'detach_discovery_source',
+    'detachSource',
+    z.strictObject({ sourceId: id }),
+    'Detach a shared reference from a Draft or Active Discovery. Keeps historical evidence; not for answer files.',
+  ],
+  [
     'save_discovery_document',
     'saveDocument',
     document,

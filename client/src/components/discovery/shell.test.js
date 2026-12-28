@@ -1,10 +1,18 @@
 import { runSaga, stdChannel } from 'redux-saga';
 
+import { interviewPath } from './inbox';
+import { workspaceRoute, workspaceSearch } from './selection';
 import Paths from '../../constants/Paths';
 import ActionTypes from '../../constants/ActionTypes';
 import { setLoginRedirect, takeLoginRedirect } from '../../utils/login-redirect-storage';
 import socket from '../../api/socket';
-import { changeCardLink, createDiscovery, deleteDiscovery } from '../../api/discoveries';
+import discoveryQuery from '../../api/discovery-query';
+import {
+  changeCardLink,
+  createDiscovery,
+  deleteDiscovery,
+  listDiscoveries,
+} from '../../api/discoveries';
 import reducer from '../../reducers/discoveries';
 import { selectProjectDiscoveries } from '../../selectors/discoveries';
 import { handleLocationChange } from '../../sagas/core/services/router';
@@ -39,6 +47,50 @@ const discovery = { id: 'a', projectId: 'p', revision: 3, isMember: true };
 const headers = { Authorization: 'Bearer test' };
 
 describe('Discovery shell', () => {
+  test.each(['interview', 'questions', 'overview', 'knowledge'])(
+    'legacy %s links override lifecycle',
+    (tab) => {
+      expect(workspaceRoute(`?tab=${tab}`, { status: 'archived' })).toEqual({
+        tab,
+        panel: '',
+        questionId: null,
+      });
+    },
+  );
+
+  test.each([
+    ['draft', true, 'questions'],
+    ['active', true, 'interview'],
+    ['active', false, 'questions'],
+    ['completed', true, 'knowledge'],
+    ['archived', false, 'knowledge'],
+  ])('bare card and boardless entry: %s membership %s', (status, isMember, tab) => {
+    const link = Paths.DISCOVERY.replace(':id', 'a');
+    const url = new URL(link, 'https://planner.invalid');
+    expect(url.pathname).toBe('/planner/discoveries/a');
+    expect(workspaceRoute(url.search, { status, isMember }).tab).toBe(tab);
+  });
+
+  test('invitations enter Answer, notifications retain their exact target across panels', () => {
+    const alert = { discoveryId: 'a', type: 'invite' };
+    const item = { status: 'draft' };
+    expect(interviewPath(alert)).toBe('/planner/discoveries/a?tab=interview');
+    const search = (data) => new URL(interviewPath(data), 'https://planner.invalid').search;
+    expect(workspaceRoute(search(alert), item)).toMatchObject({
+      tab: 'interview',
+      questionId: null,
+    });
+    const target = search({ ...alert, questionId: 'q&1' });
+    expect(workspaceRoute(target, item).questionId).toBe('q&1');
+    const panel = workspaceSearch(target, 'knowledge', 'q&1', 'notes');
+    expect(workspaceRoute(panel, item)).toEqual({
+      tab: 'knowledge',
+      panel: 'notes',
+      questionId: 'q&1',
+    });
+    expect(workspaceSearch(panel, 'interview', null)).toBe('?tab=interview');
+  });
+
   test('restores personal and interview links exactly once, respecting base path', () => {
     const storage = new Map();
     global.window = {
@@ -127,6 +179,15 @@ describe('Discovery shell', () => {
     await Promise.resolve();
     expect(state.items).toEqual([]);
     watcher.cancel();
+  });
+
+  test('GET filters and cursors reach the Sails query string, not its virtual body', () => {
+    listDiscoveries({ cardId: '23' }, headers);
+    expect(socket.get).toHaveBeenCalledWith('/discoveries?cardId=23', {}, headers);
+    expect(discoveryQuery('/d/drafts', { after: 'a+b=' })).toBe('/d/drafts?after=a%2Bb%3D');
+    expect(discoveryQuery('/d', { view: 'history', throughRevision: 7 })).toBe(
+      '/d?view=history&throughRevision=7',
+    );
   });
 
   test('creation, both card commands and confirmed deletion use the socket contract', () => {

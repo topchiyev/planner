@@ -29,6 +29,8 @@ const handlers = {
     });
   },
   delete: ({ currentUser, params, body }) => service.destroy(currentUser, params.id, body),
+  'list-drafts': ({ currentUser, params, query }) =>
+    interviews.listDrafts(currentUser, params.id, query),
   'get-draft': ({ currentUser, params }) =>
     interviews.getDraft(currentUser, params.id, params.questionId),
   'save-draft': ({ currentUser, params, body }) =>

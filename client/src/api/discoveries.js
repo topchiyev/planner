@@ -1,6 +1,8 @@
 import socket from './socket';
+import discoveryQuery from './discovery-query';
 
-export const listDiscoveries = (query, headers) => socket.get('/discoveries', query, headers);
+export const listDiscoveries = (query, headers) =>
+  socket.get(discoveryQuery('/discoveries', query), {}, headers);
 
 export const createDiscovery = (data, headers) => socket.post('/discoveries', data, headers);
 

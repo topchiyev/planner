@@ -1,50 +1,69 @@
 :global(#app) {
   .tree {
     color: var(--text);
-    font-size: 14px;
-    line-height: 1.45;
+    font-size: 15px;
+    line-height: 1.5;
     min-width: 0;
     overflow-wrap: anywhere;
 
-    h3, ul {
+    h3 {
+      font-size: 18px;
       margin: 0;
     }
 
-    ul {
-      list-style: none;
-      padding: 0;
-    }
-
-    button, select, input, textarea {
+    button,
+    select,
+    input,
+    textarea {
       background: var(--field-surface);
-      border: 1px solid var(--field-border);
-      border-radius: 4px;
+      border: 1px solid var(--discovery-border, var(--field-border));
+      border-radius: 8px;
       box-sizing: border-box;
       color: var(--text);
       font: inherit;
       max-width: 100%;
-      padding: 6px 8px;
+      min-height: 44px;
+      padding: 8px 12px;
     }
 
-    select, button, input[type='checkbox'] {
+    select,
+    button,
+    summary,
+    input[type='checkbox'] {
       cursor: pointer;
     }
 
     button {
-      background: var(--column);
+      align-items: center;
+      background: transparent;
       border-color: transparent;
-      min-height: 32px;
+      display: inline-flex;
+      font-weight: 600;
+      gap: 8px;
+      justify-content: center;
+      min-width: 44px;
+      overflow-wrap: anywhere;
       white-space: normal;
 
-      &:disabled, &[aria-disabled='true'] {
+      svg {
+        flex-shrink: 0;
+      }
+
+      &:disabled,
+      &[aria-disabled='true'] {
         cursor: default;
         opacity: 0.55;
       }
 
-      &:enabled:not([aria-disabled='true']):hover {
+      &:enabled:not([aria-disabled='true']):hover,
+      &[aria-pressed='true'] {
         background: var(--selection);
         color: var(--selection-text);
       }
+    }
+
+    .filter {
+      border-color: var(--discovery-border, var(--field-border));
     }
 
     .primary {
@@ -52,10 +71,16 @@
       color: var(--primary-action-text);
     }
 
-    a {
+    .reply,
+    summary {
       color: var(--selection-text);
-      padding: 6px 0;
-      text-decoration: underline;
+      padding-inline: 4px;
+    }
+
+    summary {
+      box-sizing: border-box;
+      min-height: 44px;
+      padding-block: 10px;
     }
 
     :focus-visible {
@@ -66,145 +91,196 @@
     dialog {
       background: var(--surface);
       border: 1px solid var(--divider);
-      border-radius: 8px;
+      border-radius: 12px;
       box-shadow: var(--card-shadow);
       box-sizing: border-box;
       color: var(--text);
       max-height: 90vh;
+      max-height: 90dvh;
       max-width: calc(100% - 24px);
-      overflow: auto;
-      padding: 16px;
-      width: 560px;
+      overflow: hidden;
+      padding: 0;
+      width: 520px;
+
+      &[open] {
+        display: flex;
+        flex-direction: column;
+      }
 
       &::backdrop {
         background: rgba(0, 0, 0, 0.45);
       }
+    }
 
-      label, fieldset {
-        display: block;
-        margin: 12px 0;
-      }
+    .dialogHeader {
+      align-items: center;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      flex-shrink: 0;
+      gap: 12px;
+      justify-content: space-between;
+      padding: 8px 12px 8px 20px;
 
-      fieldset {
-        border: 1px solid var(--divider);
+      h3 {
         min-width: 0;
       }
 
-      input:not([type='checkbox']), textarea, select {
-        display: block;
-        margin-top: 4px;
-        width: 100%;
-      }
-
-      textarea {
-        min-height: 90px;
-        resize: vertical;
-      }
-
-      > button {
-        margin-top: 12px;
+      button {
+        color: var(--text-muted);
+        flex: 0 0 44px;
+        padding: 0;
       }
     }
 
+    .dialogBody {
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 12px 20px 20px;
+    }
+
+    label:not([hidden]),
+    fieldset {
+      display: block;
+      margin: 12px 0;
+    }
+
+    fieldset {
+      border: 1px solid var(--divider);
+      min-width: 0;
+    }
+
+    fieldset.fields {
+      border: 0;
+      margin: 0;
+      padding: 0;
+    }
+
+    input:not([type='checkbox']),
+    textarea,
+    select {
+      display: block;
+      font-size: 16px;
+      margin-top: 4px;
+      width: 100%;
+    }
+
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+    }
+
     label.check {
-      align-items: baseline;
+      align-items: center;
       display: flex;
-      gap: 6px;
+      gap: 10px;
+      margin: 0;
+      min-height: 44px;
 
       input {
         accent-color: var(--primary-action);
         flex-shrink: 0;
+        height: 22px;
+        margin: 0;
+        min-height: 0;
+        padding: 0;
+        width: 22px;
       }
     }
 
-    [role='alert'] {
+    [role='alert'],
+    .danger {
       color: var(--danger-text);
     }
   }
 
-  .topic {
-    background: var(--surface);
-    border: 1px solid var(--divider);
-    border-radius: 6px;
-    margin: 12px 0;
-    padding: 8px 12px;
+  .menu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+
+    > button {
+      justify-content: flex-start;
+      text-align: start;
+    }
   }
 
-  .row {
-    border-left: 2px solid var(--divider);
-    border-top: 1px solid var(--divider);
-    margin-left: min(calc(var(--level) * 16px), 20%);
-    padding: 4px 0 4px 10px;
-  }
-
-  .bar {
+  .bar,
+  .tools {
     align-items: center;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin: 6px 0;
+  }
+
+  .bar {
+    gap: 8px;
+    justify-content: space-between;
+    margin: 10px 0;
 
     > * {
       max-width: 100%;
       min-width: 0;
     }
+  }
 
-    select {
-      margin-inline-start: 4px;
+  // Keep the action beside long evidence lists, but let it flow when writing a decision.
+  .decisions:not(:empty) {
+    background: var(--canvas);
+    border-top: 1px solid var(--divider);
+    padding-block: 8px;
+    @media (min-height: 540px) {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
     }
+  }
+
+  .reorder {
+    display: flex;
+    flex-shrink: 0;
+    gap: 4px;
+    margin-inline-start: auto;
+  }
+
+  .tools {
+    margin-inline-start: auto;
+  }
+
+  .avatar {
+    align-items: center;
+    background: var(--selection);
+    border-radius: 50%;
+    color: var(--selection-text);
+    display: flex;
+    flex: 0 0 32px;
+    font-weight: bold;
+    height: 32px;
+    justify-content: center;
   }
 
   .copy {
-    display: block;
+    font-size: 16px;
     white-space: pre-wrap;
-
-    > span {
-      display: block;
-    }
-  }
-
-  .badge, .review {
-    background: var(--selection);
-    border-radius: 4px;
-    color: var(--selection-text);
-    font-size: 13px;
-    padding: 2px 6px;
   }
 
   .review {
     background: var(--warning-surface);
+    border-radius: 4px;
     color: var(--warning-text);
+    padding: 2px 6px;
   }
 
   .meta {
     color: var(--text-muted);
-    font-size: 13px;
+    display: block;
+    font-size: 14px;
   }
 
-  .conclusion {
-    background: var(--canvas);
-    border-radius: 4px;
-    margin-top: 6px;
-    padding: 8px;
-  }
-
+  .conclusion,
   .versions {
-    margin-top: 6px;
+    margin-top: 12px;
   }
 
   .entry {
     border-top: 1px solid var(--divider);
-    padding: 8px 0;
-  }
-
-  @media (max-width: 540px) {
-    .tree button {
-      min-height: 40px;
-    }
-
-    .row {
-      margin-left: calc(var(--level) * 5px);
-      padding-left: 6px;
-    }
+    padding: 10px 0;
   }
 }

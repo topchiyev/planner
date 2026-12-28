@@ -1,30 +1,41 @@
 # Discovery questions and review
 
+## Find the next question
+
+Open **Review**. The outline (the **Questions** sheet on phones) selects one question. Switching between Review and Answer keeps a live question selected. Use the filter below the prompt to choose a queue, then **Next in queue** to work through it in outline order. The outline remains available for jumps outside the filter.
+
+- **Needs review** counts flagged live questions, not disagreements or the number of people answering. A new or revised response after resolution flags the question without replacing its conclusion.
+- **Outstanding** includes unresolved live questions and flagged live questions, counting each once.
+- **All** includes shared unpublished and obsolete questions. Individual state filters are also available. A live child of a retired parent still counts toward progress.
+
+A refresh can leave the selected question outside a queue. Check the message below the filter; choosing another queue does not change any question's status.
+
 ## Prepare and publish
 
-In **All questions**, add a topic with an optional introduction. Add a question at the topic level or use **Add follow-up** on a question. Choose free text, Yes/No, single choice or multiple choice. For choices, enter one distinct option per line. Question drafts are shared with Discovery readers, not private notes. They are not interview questions until published.
+Members can prepare questions in Draft and Active Discoveries. Use **+ (Add or publish questions)** → **Add topic** for a title and optional introduction. Choose a topic and **Add question**, or select a parent and use **+ → Add follow-up**. Choose free text, Yes/No, single choice or multiple choice. Enter one distinct choice per line.
 
-Only members can author questions. Draft workspaces allow preparation; in an Active workspace, select one or more drafts and choose **Publish selected**. Include unpublished parents in the same selection. The tree sends one publication command, parents first. Check the selection again after a shared revision changes. Completed and archived interviews are read-only.
+A **Shared, unpublished** question is visible to Discovery readers. It isn't a private answer draft and doesn't appear in Answer. Activate the Discovery before publishing. In Review, use **+ → Publish shared questions** or **Publish questions** on an unpublished question. Select up to 100 drafts, including any unpublished ancestors. **Publish selected** sends one group, parents first, with one publication notification group. If the Discovery changes while the editor is open, close it and check the new version before retrying. Completed and Archived interviews are read-only.
 
-Use Tab to reach a topic or question's up/down arrow and Enter or Space to reorder it among its siblings. **Move subtree** puts a question and all its descendants at the end of another sibling list. Select the destination topic and either **Top level** or a parent question, then adjust the order with the arrows. No dragging is required. Deep rows show the parent and level even when indentation is limited.
+## Decide from evidence
+
+1. Compare the current answers under **Evidence**. To ask for clarification instead of resolving, open **… (Question and topic actions)** → **Request clarification**, give a reason and optionally notify members.
+2. Select the answers to cite. Choose **Resolve**, enter a conclusion and reason, then **Save decision**. A selection refers to the exact revision shown. If an answer changes before saving, the selection becomes invalid. Read the updated answer, then reselect it or remove the changed citations. The written decision stays in place. If the question itself changed, check the latest wording and decision before acknowledging the change.
+3. Open a citation beneath a conclusion to inspect the person, excerpt, revision and complete original response. Older evidence loads from authorized history, not from today's answer. A missing contributor name or unavailable revision is labeled rather than replaced by an identifier or a newer quote.
+4. To reaffirm or supersede the decision, select current evidence, choose **Reaffirm or revise conclusion**, retain or change the text and provide a fresh reason. Alternatively, **… → Reopen unchanged question** keeps the current responses. Finish or cancel pending decision edits before requesting another status change.
+5. **… → Question history** shows prompt versions, options, placement, status, reasons, decisions and citations with actor, channel and time. Use **Load more** for later events and **Inspect cited answer** for older evidence.
 
 ## Change direction without losing evidence
 
-1. Before changing direction, consider capturing a named snapshot. For example, suppose pricing changes from per-event to subscription, but a resolved exemptions question still applies.
-2. Create and publish the subscription question. On the exemptions question, use **Move subtree** to put it under the new parent. Verify that its follow-ups and conclusion are still present. A move does not rewrite a prompt or reopen a decision.
-3. On the old pricing question, choose **Review status → Mark obsolete**. Record the reason and optionally select the published replacement. Leave **Also retire all descendants** unchecked to retire only the parent. Check it only if the entire remaining branch is obsolete.
-4. Use **Show branch** to inspect the retired context, reason and replacement. Live children of a retired parent still count toward progress and appear in their respective status filters. Other conclusions remain in place. Use **Open in interview** on any live question to answer that question directly.
+Try this entirely in Review with an Active Discovery. Before a major change, consider capturing a named snapshot.
 
-## Resolve and revisit
-
-Filter **Show** by status to find outstanding work. **Needs review** is separate from status: an edited or late response can flag a resolved question without changing its conclusion. Use **Review status** to request clarification with a reason and optional member notifications, or to resolve with a written conclusion, reason and selected answer revisions. Each question counts once, regardless of the number of contributors.
-
-Open an answer reference beneath a conclusion to inspect the cited revision, not the latest text. Use **Load more** if the cited revision is on a later page. **Question history** shows prompt versions, options, placement, status, reasons, decisions and their evidence with actor, channel and time. Compare those references with current answers before reaffirming or revising a conclusion. A revised answer is not automatically selected as evidence for the next decision.
-
-**Reopen unchanged question** retains current responses. Editing a published prompt, type or options instead requires explicit confirmation to reopen with new wording; only submissions for the new prompt version count. If the Discovery changes during editing, copy any unsaved text, close the editor and review the latest state before retrying.
+1. Suppose pricing changes from per-event to subscription, but a resolved exemptions question still applies. Create and publish the subscription question.
+2. Select exemptions and use **… → Move subtree**. Choose the destination topic and the new parent (or **Top level**). Save to append the branch. Verify the follow-ups and conclusion remain. A move preserves identity, wording and answers.
+3. Use Tab and Enter or Space on the up/down arrows in **…** to adjust the question among its siblings. The topic selector in that menu provides **Edit topic** and separate topic arrows. No dragging is required.
+4. On the old pricing question, choose **… → Mark obsolete**. Record a reason and select the subscription question as the replacement. Leave **Also retire all published descendants** unchecked to retire only the parent. Open the **Obsolete** filter and follow the replacement back to the new question in Review.
+5. On a published question, choose **… → Edit question** to change wording, type or options. Confirm reopening with new wording. Verify the earlier decision remains in **Question history**, while only answers for the new prompt version count as current evidence.
 
 ## Integration checks
 
-`Questions.jsx` reads the provider's `topics`, `questions`, `answers` and `members` projections. The provider handles expected revisions and refreshes. The tree uses `saveTopic`, `saveQuestion`, `moveQuestion`, `publish` and `transition`. Reopening unchanged wording requests `state: 'open'`; the server determines the resulting status from current submissions. History uses `GET /api/discoveries/:id` with `view=history`, `kind=question` or `kind=answer`, `entityId` and optional `after`. Evidence matches both answer ID and revision.
+`Questions.jsx` uses the shell's `workspace.selected`, `tree` and `navigate`, the Discovery provider's authorized projections and commands, and `useLeaveGuard` for pending decisions and editor changes. `review.js` validates selected answer IDs and revisions before `transition`. The provider also supplies the expected Discovery revision. `ReviewHistory.jsx` reads `GET /api/discoveries/:id` with `view=history`, `kind=question` or `kind=answer`, `entityId`, `throughRevision` and an optional `after` cursor. A new authorized read invalidates loaded history.
 
-From `client/`, run `npm test -- --runInBand src/components/discovery/tree.test.js`. For an integrated check, repeat the pricing example at 375px and desktop width with keyboard controls. Revise a cited answer as a second member, inspect both versions, then verify the review flag clears after an explicit decision. Confirm a nonmember reader can inspect history without seeing authoring controls.
+From `client/`, run `npm test -- --runInBand src/components/discovery/{tree,review}.test.js` and `node --test src/components/discovery/Review.browser.mjs`. The isolated Chromium fixture records commands; it does not deliver notifications. In the integrated workspace, repeat the pricing example at phone and desktop widths. Revise a cited answer as another member, inspect both versions, and verify the review flag clears after an explicit decision. Check that a retained nonmember reader can inspect history without contribution controls.

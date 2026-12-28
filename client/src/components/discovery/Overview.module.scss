@@ -1,0 +1,111 @@
+:global(#app) {
+  .panel,
+  .form {
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    font-size: 16px;
+    gap: 24px;
+    line-height: 1.5;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    h2,
+    p {
+      margin: 0;
+    }
+
+    h3 {
+      font-size: 18px;
+      margin: 0 0 8px;
+    }
+
+    :global(.ui.button) {
+      font-size: 15px;
+      margin: 0;
+      max-width: 100%;
+      min-height: 44px;
+      white-space: normal;
+    }
+
+    [role="alert"] {
+      color: var(--danger-text);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+  }
+
+  .form {
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .field {
+    display: grid;
+    gap: 6px;
+    width: 100%;
+
+    input,
+    textarea {
+      background: var(--field-surface);
+      border: 1px solid var(--discovery-border, var(--field-border));
+      border-radius: 6px;
+      box-sizing: border-box;
+      color: var(--text);
+      font: inherit;
+      min-height: 44px;
+      min-width: 0;
+      padding: 10px 12px;
+      width: 100%;
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+  }
+
+  .text {
+    white-space: pre-wrap;
+  }
+
+  .row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: 100%;
+  }
+
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    .row {
+      border-top: 1px solid var(--divider);
+      padding: 12px 0;
+    }
+  }
+
+  .name {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  a.name {
+    align-content: center;
+    color: var(--focus-ring);
+    min-height: 44px;
+    text-decoration: underline;
+  }
+
+  .danger {
+    border-top: 1px solid var(--divider);
+    margin-top: 16px;
+    padding-top: 24px;
+  }
+}
