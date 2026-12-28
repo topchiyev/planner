@@ -13,6 +13,8 @@ import { usePopup } from '../../../lib/popup';
 
 import selectors from '../../../selectors';
 import { BoardViews } from '../../../constants/Enums';
+import DiscoveryPage from '../../discovery/DiscoveryPage';
+import DiscoveryList from '../../discovery/DiscoveryList';
 import Home from '../Home';
 import GhostError from '../GhostError';
 import Board from '../../boards/Board';
@@ -21,7 +23,10 @@ import AddBoardStep from '../../boards/AddBoardStep';
 import styles from './Static.module.scss';
 
 const Static = React.memo(() => {
-  const { cardId, projectId } = useSelector(selectors.selectPath);
+  const { cardId, projectId, discoveryId } = useSelector(selectors.selectPath);
+  const discoveryProjectId = useSelector(selectors.selectDiscoveryProjectId);
+  const discoveries = useSelector(selectors.selectProjectDiscoveries);
+  const discoveryIndex = useSelector(selectors.selectDiscoveryIndex);
   const board = useSelector(selectors.selectCurrentBoard);
   const isFetching = useSelector(selectors.selectIsContentFetching);
   const isFavoritesActive = useSelector(selectors.selectIsFavoritesActiveForCurrentUser);
@@ -46,6 +51,29 @@ const Static = React.memo(() => {
   if (isFetching) {
     wrapperClassNames = [styles.wrapperLoader];
     contentNode = <Loader active size="huge" />;
+  } else if (
+    discoveryId !== undefined ||
+    (discoveryProjectId &&
+      board === undefined &&
+      (canAddBoard || discoveries.length > 0 || !discoveryIndex.items))
+  ) {
+    wrapperClassNames = [isFavoritesActive && styles.wrapperWithFavorites, styles.wrapperVertical];
+    if (discoveryId !== undefined) {
+      contentNode = <DiscoveryPage />;
+    } else {
+      contentNode = (
+        <DiscoveryList key={discoveryProjectId} projectId={discoveryProjectId}>
+          {canAddBoard && (
+            <AddBoardPopup>
+              <Button basic positive>
+                <Icon name="plus" />
+                {t('action.createBoard')}
+              </Button>
+            </AddBoardPopup>
+          )}
+        </DiscoveryList>
+      );
+    }
   } else if (projectId === undefined) {
     wrapperClassNames = [isFavoritesActive && styles.wrapperWithFavorites, styles.wrapperVertical];
     contentNode = <Home />;

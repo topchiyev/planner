@@ -1,5 +1,7 @@
 const { createHash, randomBytes } = require('node:crypto');
 
+const { sessionOptions } = require('../db/mongo');
+
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const randomToken = () => randomBytes(32).toString('base64url');
 
@@ -17,6 +19,19 @@ const createOAuthStore = (db) => {
     entries,
     grants,
     clients,
+
+    async lockDiscoveryGrant({ _id, clientId, resource }, userId) {
+      const { session } = sessionOptions();
+      if (!session?.inTransaction()) throw new Error('Discovery grant lock requires a transaction');
+      // Both token revocation and account disconnect update this same document.
+      // A snapshot read alone would let either commit before publication.
+      const result = await grants.updateOne(
+        { _id, clientId, resource, userId, revokedAt: null },
+        { $inc: { discoveryWriteGuard: 1 } },
+        { session },
+      );
+      return result.matchedCount === 1;
+    },
 
     async initialize() {
       await entries.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });

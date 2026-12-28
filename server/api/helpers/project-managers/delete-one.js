@@ -49,6 +49,7 @@ module.exports = {
     const projectManager = await ProjectManager.qm.deleteOne(inputs.record.id);
 
     if (projectManager) {
+      sails.sockets.broadcast(`user:${projectManager.userId}`, 'discoveryUpdate', {});
       if (inputs.user.role !== User.Roles.ADMIN || inputs.project.ownerProjectManagerId) {
         const boardIds = await sails.helpers.projects.getBoardIdsById(projectManager.projectId);
         const boardMemberships = await scoper.getBoardMembershipsForWholeProject();

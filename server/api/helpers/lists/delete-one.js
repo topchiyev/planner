@@ -5,6 +5,8 @@
 
 const { transaction } = require('../../../db/mongo');
 
+const { invalidate } = require('../../../discovery/placement');
+
 module.exports = {
   inputs: {
     record: {
@@ -42,6 +44,7 @@ module.exports = {
     });
 
     if (list) {
+      await invalidate(sails.helpers.utils.mapRecords(cards), inputs.board);
       sails.sockets.broadcast(
         `board:${list.boardId}`,
         'listDelete',

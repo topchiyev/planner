@@ -54,6 +54,8 @@ export function* handleLocationChange() {
 
   switch (pathsMatch.pattern.path) {
     case Paths.ROOT:
+    case Paths.DISCOVERIES:
+    case Paths.DISCOVERY:
     case Paths.PROJECTS:
     case Paths.BOARDS:
     case Paths.CARDS:

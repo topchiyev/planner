@@ -105,6 +105,9 @@ module.exports = {
     }
 
     if (user) {
+      if (user.role !== inputs.record.role || isDeactivatedChangeToTrue) {
+        sails.sockets.broadcast(`user:${user.id}`, 'discoveryUpdate', {});
+      }
       if (uploadedFile) {
         sails.helpers.utils.removeUnreferencedUploadedFiles(uploadedFile);
       }

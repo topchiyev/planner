@@ -41,6 +41,7 @@ import LabelChip from '../../labels/LabelChip';
 import LabelsStep from '../../labels/LabelsStep';
 import ListsStep from '../../lists/ListsStep';
 import AddTaskListStep from '../../task-lists/AddTaskListStep';
+import DiscoveryCards from '../../discovery/DiscoveryCards';
 import Attachments from '../../attachments/Attachments';
 import AddAttachmentStep from '../../attachments/AddAttachmentStep';
 import AddCustomFieldGroupStep from '../../custom-field-groups/AddCustomFieldGroupStep';
@@ -603,6 +604,7 @@ const ProjectContent = React.memo(() => {
             </div>
           )}
           <CustomFieldGroups />
+          <DiscoveryCards key={card.id} cardId={card.id} />
           <TaskLists />
           {attachmentIds.length > 0 && (
             <div className={styles.contentModule}>

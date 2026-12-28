@@ -19,6 +19,7 @@ import Paths from '../../../constants/Paths';
 import { BoardMembershipRoles, BoardViews, UserRoles } from '../../../constants/Enums';
 import UserAvatar from '../../users/UserAvatar';
 import UserActionsStep from '../../users/UserActionsStep';
+import useDiscoveryInbox from '../../discovery/useDiscoveryInbox';
 import NotificationsStep from '../../notifications/NotificationsStep';
 
 import styles from './Header.module.scss';
@@ -32,6 +33,8 @@ const Header = React.memo(() => {
   const project = useSelector(selectors.selectCurrentProject);
   const board = useSelector(selectors.selectCurrentBoard);
   const notificationIds = useSelector(selectors.selectNotificationIdsForCurrentUser);
+  const discoveryInbox = useDiscoveryInbox();
+  const unreadCount = notificationIds.length + discoveryInbox.items.length;
   const isFavoritesEnabled = useSelector(selectors.selectIsFavoritesEnabled);
   const isEditModeEnabled = useSelector(selectors.selectIsEditModeEnabled);
 
@@ -126,6 +129,16 @@ const Header = React.memo(() => {
           </Menu.Menu>
         )}
         <Menu.Menu position="right">
+          <Tooltip content={t('discovery.myDiscoveries')}>
+            <Menu.Item
+              as={Link}
+              to={Paths.DISCOVERIES}
+              aria-label={t('discovery.myDiscoveries')}
+              className={classNames(styles.item, styles.itemHoverable)}
+            >
+              <Icon fitted name="compass outline" />
+            </Menu.Item>
+          </Tooltip>
           {withFavoritesToggler && (
             <Tooltip
               content={t(isFavoritesEnabled ? 'action.hideProjectList' : 'action.showProjectList')}
@@ -158,13 +171,11 @@ const Header = React.memo(() => {
               </Menu.Item>
             </Tooltip>
           )}
-          <NotificationsPopup>
+          <NotificationsPopup discoveryInbox={discoveryInbox}>
             <Tooltip content={t('common.openNotifications')}>
               <Menu.Item className={classNames(styles.item, styles.itemHoverable)}>
                 <Icon fitted name="bell" />
-                {notificationIds.length > 0 && (
-                  <span className={styles.notification}>{notificationIds.length}</span>
-                )}
+                {unreadCount > 0 && <span className={styles.notification}>{unreadCount}</span>}
               </Menu.Item>
             </Tooltip>
           </NotificationsPopup>

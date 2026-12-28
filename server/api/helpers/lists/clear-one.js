@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { invalidate } = require('../../../discovery/placement');
+
 module.exports = {
   inputs: {
     record: {
@@ -27,7 +29,8 @@ module.exports = {
   },
 
   async fn(inputs) {
-    await sails.helpers.lists.deleteRelated(inputs.record);
+    const cardIds = await sails.helpers.lists.deleteRelated(inputs.record);
+    await invalidate(cardIds, inputs.board);
 
     sails.sockets.broadcast(
       `board:${inputs.board.id}`,

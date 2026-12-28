@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { invalidate } = require('../../../discovery/placement');
+
 module.exports = {
   inputs: {
     record: {
@@ -67,6 +69,10 @@ module.exports = {
         listChangedAt: new Date().toISOString(),
       },
     );
+
+    if ([inputs.record.type, values.list.type].includes(List.Types.TRASH)) {
+      await invalidate(sails.helpers.utils.mapRecords(cards), inputs.board);
+    }
 
     const actions = await Action.qm.create(
       cards.map((card) => ({

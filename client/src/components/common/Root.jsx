@@ -39,6 +39,8 @@ function Root({ store, history }) {
             <Routes>
               <Route path={Paths.LOGIN} element={<Login />} />
               <Route path={Paths.ROOT} element={<Core />} />
+              <Route path={Paths.DISCOVERIES} element={<Core />} />
+              <Route path={Paths.DISCOVERY} element={<Core />} />
               <Route path={Paths.PROJECTS} element={<Core />} />
               <Route path={Paths.BOARDS} element={<Core />} />
               <Route path={Paths.CARDS} element={<Core />} />

@@ -36,6 +36,7 @@ import BoardMembershipsStep from '../../board-memberships/BoardMembershipsStep';
 import LabelChip from '../../labels/LabelChip';
 import LabelsStep from '../../labels/LabelsStep';
 import ListsStep from '../../lists/ListsStep';
+import DiscoveryCards from '../../discovery/DiscoveryCards';
 import Attachments from '../../attachments/Attachments';
 import AddAttachmentStep from '../../attachments/AddAttachmentStep';
 import AddCustomFieldGroupStep from '../../custom-field-groups/AddCustomFieldGroupStep';
@@ -522,6 +523,7 @@ const StoryContent = React.memo(() => {
               </div>
             )}
           </Gallery>
+          <DiscoveryCards key={card.id} cardId={card.id} />
           <CustomFieldGroups />
           {attachmentIds.length > 0 && (
             <div className={styles.contentModule}>

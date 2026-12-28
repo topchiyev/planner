@@ -3,6 +3,8 @@ import timeAgo from 'javascript-time-ago/locale/fr';
 
 import markdownEditor from './markdown-editor.json';
 
+import discovery from './discovery';
+
 export default {
   dateFns,
   timeAgo,
@@ -19,6 +21,7 @@ export default {
   },
 
   translation: {
+    discovery,
     ticketing: {
       title: 'Tickets du tableau',
       enable: 'Activer les tickets',

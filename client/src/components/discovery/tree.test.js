@@ -1,0 +1,180 @@
+import {
+  buildTree,
+  currentAnswers,
+  decision,
+  destinations,
+  publication,
+  questionData,
+  reorder,
+  replacements,
+  visibleRows,
+} from './tree';
+
+jest.mock('../../constants/Config', () => ({ POSITION_GAP: 65536 }));
+
+const topic = { id: 't', title: 'Pricing', introduction: 'Context', position: 100 };
+const question = (id, parentId = null, state = 'open') => ({
+  id,
+  parentId,
+  state,
+  topicId: topic.id,
+  prompt: id,
+  position: 100,
+});
+
+const ids = (rows) => rows.map(({ q }) => q.id);
+
+test('ordered preorder is iterative even for deeply nested follow-ups', () => {
+  const questions = Array.from({ length: 12000 }, (_, i) =>
+    question(String(i), i ? String(i - 1) : null),
+  );
+  const {
+    sections: [{ rows }],
+  } = buildTree([topic], questions.reverse());
+  expect(rows[0].end).toBe(12000);
+  expect(rows[11999].depth).toBe(11999);
+  expect(destinations(rows, questions[11999])).toHaveLength(0);
+});
+
+test('collapsed retirement keeps live children in progress and review and leaves siblings intact', () => {
+  const old = question('a', null, 'obsolete');
+  const review = { ...question('child', 'a', 'resolved'), needsReview: true };
+  const sibling = {
+    ...question('b', null, 'resolved'),
+    conclusion: { text: 'Keep', evidence: [] },
+  };
+  const {
+    sections: [section],
+  } = buildTree([topic], [sibling, review, old, question('draft', null, 'draft')]);
+  expect(section).toMatchObject({ total: 2, resolved: 2 });
+  const visible = visibleRows(section.rows, [], '');
+  expect(ids(visible)).toEqual(['a', 'b', 'draft']);
+  expect(visible[1].q.conclusion.text).toBe('Keep');
+  expect(ids(visibleRows(section.rows, ['a'], ''))).toEqual(['a', 'child', 'b', 'draft']);
+  expect(ids(visibleRows(section.rows, [], 'review'))).toEqual(['child']);
+});
+
+test('move targets exclude self, descendants and draft parents for live questions', () => {
+  const root = question('a');
+  const draft = question('d', null, 'draft');
+  const {
+    sections: [{ rows }],
+  } = buildTree([topic], [root, question('b', 'a'), question('c', 'b'), draft, question('e')]);
+  expect(ids(destinations(rows, root))).toEqual(['e']);
+  expect(ids(destinations(rows, question('elsewhere')))).toEqual(['a', 'b', 'c', 'e']);
+  expect(ids(destinations(rows, question('other', null, 'draft')))).toContain('d');
+});
+
+test('a descendant cannot replace an entire retiring branch', () => {
+  const parent = question('a');
+  const child = question('b', 'a');
+  const other = question('c');
+  const { sections } = buildTree([topic], [parent, child, other]);
+  expect(replacements(sections, parent, true)).toEqual([other]);
+  expect(replacements(sections, parent, false)).toEqual([child, other]);
+});
+
+test('only current wording for this question is offered for resolution', () => {
+  const current = { questionId: 'a', promptVersion: 2 };
+  expect(
+    currentAnswers([current, { ...current, questionId: 'b' }, { ...current, promptVersion: 1 }], {
+      id: 'a',
+      promptVersion: 2,
+    }),
+  ).toEqual([current]);
+});
+
+test('arrows only change the position within siblings; topics retain introductions', () => {
+  const items = [
+    question('a', 'p'),
+    { ...question('b', 'p'), position: 200 },
+    { ...question('c', 'p'), position: 300 },
+  ];
+  expect(reorder(items, 0, 1)).toEqual([
+    'moveQuestion',
+    { questionId: 'a', topicId: 't', parentId: 'p', position: 250 },
+  ]);
+  expect(reorder(items, 1, -1)[1].position).toBe(50);
+  expect(reorder([topic, { ...topic, id: 'other', position: 200 }], 0, 1)).toEqual([
+    'saveTopic',
+    { ...topic, position: 65736 },
+  ]);
+});
+
+test('publication only sends drafts, parents first, and detects missing ancestors', () => {
+  const { sections } = buildTree(
+    [topic],
+    [
+      question('a', null, 'draft'),
+      question('b', 'a', 'draft'),
+      question('c', 'b', 'draft'),
+      question('live'),
+    ],
+  );
+  expect(publication(sections, ['b', 'c']).missing).toBe(true);
+  expect(publication(sections, ['c', 'live', 'b', 'a'])).toEqual({
+    missing: false,
+    questionIds: ['a', 'b', 'c'],
+  });
+});
+
+test('only published edits explicitly reopen, with choice options normalized', () => {
+  const form = new URLSearchParams({ prompt: ' Why? ', type: 'multiple', options: ' A \nB\n' });
+  expect(questionData(form, question('a'))).toEqual({
+    id: 'a',
+    topicId: 't',
+    parentId: null,
+    position: 100,
+    prompt: 'Why?',
+    type: 'multiple',
+    options: ['A', 'B'],
+    reopen: true,
+  });
+  form.set('options', 'A\nA');
+  expect(questionData(form, question('a'))).toBeNull();
+  form.set('type', 'yesNo');
+  const data = questionData(form, question('a', null, 'draft'));
+  expect(data.options).toEqual([]);
+  expect(data).not.toHaveProperty('reopen');
+});
+
+test('resolution requires a cited answer and pins only selected revisions', () => {
+  const form = new URLSearchParams({ state: 'resolved', reason: 'Confirmed', conclusion: 'Keep' });
+  const answers = [
+    { id: 'first', revision: 4 },
+    { id: 'second', revision: 7 },
+  ];
+  expect(decision(form, 'q', answers)).toBeNull();
+  form.append('evidence', 'second');
+  expect(decision(form, 'q', answers)).toEqual({
+    questionId: 'q',
+    state: 'resolved',
+    reason: 'Confirmed',
+    conclusion: {
+      text: 'Keep',
+      reason: 'Confirmed',
+      evidence: [{ answerId: 'second', revision: 7 }],
+    },
+  });
+});
+
+test('single retirement is the default, with explicit branch and replacement fields', () => {
+  const form = new URLSearchParams({ state: 'obsolete', reason: 'Changed' });
+  expect(decision(form, 'q', [])).toEqual({
+    questionId: 'q',
+    state: 'obsolete',
+    reason: 'Changed',
+    branch: false,
+  });
+  form.set('branch', 'on');
+  form.set('replacementId', 'other');
+  expect(decision(form, 'q', [])).toMatchObject({ branch: true, replacementId: 'other' });
+  form.set('state', 'clarification');
+  form.append('mention', 'member');
+  expect(decision(form, 'q', [])).toEqual({
+    questionId: 'q',
+    state: 'clarification',
+    reason: 'Changed',
+    mentionUserIds: ['member'],
+  });
+});

@@ -20,6 +20,7 @@ module.exports = {
 
   exits: {
     mustNotHaveBoards: {},
+    mustNotHaveDiscoveries: {},
   },
 
   async fn(inputs) {
@@ -29,10 +30,16 @@ module.exports = {
       throw 'mustNotHaveBoards';
     }
 
-    const { projectManagers } = await sails.helpers.projects.deleteRelated(inputs.record);
-    const project = await Project.qm.deleteOne(inputs.record.id);
+    let project;
+    try {
+      project = await Project.qm.deleteOne(inputs.record.id);
+    } catch (error) {
+      if (error.message === 'mustNotHaveDiscoveries') throw 'mustNotHaveDiscoveries';
+      throw error;
+    }
 
     if (project) {
+      const { projectManagers } = await sails.helpers.projects.deleteRelated(project);
       const scoper = sails.helpers.projects.makeScoper.with({
         record: project,
       });

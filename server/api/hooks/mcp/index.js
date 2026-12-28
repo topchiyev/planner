@@ -2,6 +2,7 @@ const { createMcpHandler, isTrustedRequest } = require('../../../mcp/transport')
 const { createOAuth } = require('../../../mcp/oauth-http');
 const { registerPlannerTools } = require('../../../mcp/tool-registry');
 const { workspaceTools } = require('../../../mcp/workspace-tools');
+const { discoveryTools } = require('../../../mcp/discovery-tools');
 const { cardTools } = require('../../../mcp/card-tools');
 const { createAttachmentTransfers, streamDownload } = require('../../../mcp/attachment-tools');
 const { bulkCardCommands } = require('../../../mcp/bulk-card-commands');
@@ -52,6 +53,7 @@ module.exports = function defineMcpHook(sails) {
         ...cardTools,
         ...cardDetailTools,
         ...attachments.tools,
+        ...discoveryTools(oauth.getGrant, attachments.spool),
         bulkCardCommands(oauth.getGrant),
         oauth.deleteTool,
       ];

@@ -43,7 +43,7 @@ const initializeCommandKeys = () => keys().createIndex({ expiresAt: 1 }, { expir
 
 const commandKey = (grant, tool, idempotencyKey) =>
   hash(JSON.stringify([grant.id, tool, idempotencyKey]));
-// All keyed commands have flat, schema-normalized arguments.
+// Nested Discovery inputs are normalized by strict object schemas before hashing.
 const fingerprintOf = (inputs) =>
   hash(JSON.stringify(Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b))));
 
@@ -67,7 +67,7 @@ const findMoveReceipt = async (grant, { idempotencyKey, ...args }) => {
   return entry && ((user) => replay(entry, fingerprintOf(args), user, 'card'));
 };
 
-const withCommandKey = async (grant, tool, type, idempotencyKey, inputs, execute) => {
+const withCommandKey = async (grant, tool, type, idempotencyKey, inputs, execute, receipt) => {
   const key = commandKey(grant, tool, idempotencyKey);
   const fingerprint = fingerprintOf(inputs);
   const commands = keys();
@@ -80,6 +80,10 @@ const withCommandKey = async (grant, tool, type, idempotencyKey, inputs, execute
   } catch (error) {
     if (error.code !== 11000) throw error;
     const entry = await commands.findOne({ _id: key });
+    if (receipt && entry?.recordId && entry.fingerprint === fingerprint) {
+      await receipt.authorize(entry.result);
+      return { ...entry.result, replayed: true };
+    }
     return replay(entry, fingerprint, grant.user, type);
   }
 
@@ -89,15 +93,16 @@ const withCommandKey = async (grant, tool, type, idempotencyKey, inputs, execute
   try {
     result = await execute(key);
   } catch (error) {
-    if (error.commandRejected) {
-      await commands.updateOne(
-        { _id: key, fingerprint },
-        { $set: { rejection: error.toolMessage } },
-      );
+    const message = error.commandRejected ? error.toolMessage : receipt?.rejection?.(error);
+    if (message) {
+      await commands.updateOne({ _id: key, fingerprint }, { $set: { rejection: message } });
     }
     throw error;
   }
-  await commands.updateOne({ _id: key, fingerprint }, { $set: { recordId: result.id } });
+  await commands.updateOne(
+    { _id: key, fingerprint },
+    { $set: { recordId: result.id, ...(receipt && { result }) } },
+  );
   return result;
 };
 

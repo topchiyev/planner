@@ -22,7 +22,7 @@ const StepTypes = {
   SELECT_PERMISSIONS: 'SELECT_PERMISSIONS',
 };
 
-const AddStep = React.memo(({ onClose }) => {
+const AddStep = React.memo(({ onClose, memberIds, onInvite }) => {
   const users = useSelector((state) => {
     const user = selectors.selectCurrentUser(state);
 
@@ -33,7 +33,8 @@ const AddStep = React.memo(({ onClose }) => {
     return selectors.selectActiveUsers(state);
   });
 
-  const currentUserIds = useSelector(selectors.selectMemberUserIdsForCurrentBoard);
+  const boardUserIds = useSelector(selectors.selectMemberUserIdsForCurrentBoard);
+  const currentUserIds = memberIds ?? boardUserIds;
 
   const dispatch = useDispatch();
   const [t] = useTranslation();
@@ -69,11 +70,14 @@ const AddStep = React.memo(({ onClose }) => {
 
   const handleUserSelect = useCallback(
     (userId) => {
-      openStep(StepTypes.SELECT_PERMISSIONS, {
-        userId,
-      });
+      if (onInvite) {
+        onInvite(userId);
+        onClose();
+      } else {
+        openStep(StepTypes.SELECT_PERMISSIONS, { userId });
+      }
     },
-    [openStep],
+    [openStep, onInvite, onClose],
   );
 
   useEffect(() => {
@@ -135,6 +139,13 @@ const AddStep = React.memo(({ onClose }) => {
 
 AddStep.propTypes = {
   onClose: PropTypes.func.isRequired,
+  memberIds: PropTypes.arrayOf(PropTypes.string),
+  onInvite: PropTypes.func,
+};
+
+AddStep.defaultProps = {
+  memberIds: undefined,
+  onInvite: undefined,
 };
 
 export default AddStep;

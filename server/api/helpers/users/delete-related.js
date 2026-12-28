@@ -3,12 +3,18 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../db/mongo');
+
 module.exports = {
   inputs: {
     recordOrRecords: {
       type: 'ref',
       required: true,
     },
+  },
+
+  exits: {
+    mustNotHaveDiscoveries: {},
   },
 
   async fn(inputs) {
@@ -21,22 +27,29 @@ module.exports = {
       userIdOrIds = sails.helpers.utils.mapRecords(inputs.recordOrRecords);
     }
 
+    // A private owner's deletion also destroys their projects. Roll back
+    // manager removal on refusal, before session or file cleanup.
+    let projectManagers;
+    let projects;
+    try {
+      ({ projectManagers, projects } = await transaction(async () => {
+        const managers = await ProjectManager.qm.delete({ userId: userIdOrIds });
+        const owned = await Project.qm.delete({
+          ownerProjectManagerId: sails.helpers.utils.mapRecords(managers),
+        });
+        return { projectManagers: managers, projects: owned };
+      }));
+    } catch (error) {
+      if (error.message === 'mustNotHaveDiscoveries') throw 'mustNotHaveDiscoveries';
+      throw error;
+    }
+
     await Session.qm.delete({
       userId: userIdOrIds,
     });
 
     await ProjectFavorite.qm.delete({
       userId: userIdOrIds,
-    });
-
-    const projectManagers = await ProjectManager.qm.delete({
-      userId: userIdOrIds,
-    });
-
-    const projectManagerIds = sails.helpers.utils.mapRecords(projectManagers);
-
-    const projects = await Project.qm.delete({
-      ownerProjectManagerId: projectManagerIds,
     });
 
     await sails.helpers.projects.deleteRelated(projects);

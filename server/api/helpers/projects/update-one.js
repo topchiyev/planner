@@ -113,6 +113,15 @@ module.exports = {
 
       const projectRelatedUserIds = await scoper.getProjectRelatedUserIds();
 
+      const visibilityChanged =
+        project.ownerProjectManagerId !== inputs.record.ownerProjectManagerId;
+      if (project.name !== inputs.record.name || visibilityChanged) {
+        const recipients = await scoper.getDiscoveryRelatedUserIds(visibilityChanged);
+        recipients.forEach((userId) => {
+          sails.sockets.broadcast(`user:${userId}`, 'discoveryUpdate', {});
+        });
+      }
+
       if (values.ownerProjectManager) {
         const boardIds = await sails.helpers.projects.getBoardIdsById(project.id);
 

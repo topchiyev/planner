@@ -1,0 +1,32 @@
+# Discovery interviews
+
+The shared command service checks membership, lifecycle and the expected Discovery revision. It runs each command (including a whole batch or branch) in one transaction. Prepare topics and question drafts before activation; publish and conduct interviews only while Active. A shared question draft is visible to collaborators in authoring mode. An **answer draft** is private to one signed-in member and is never part of a shared record.
+
+## State changes
+
+| From | Command | Result |
+| --- | --- | --- |
+| New | `saveQuestion` | Draft, `promptVersion: 1`. Editing a draft does not publish it. |
+| Draft | `publish {questionIds}` | Open. Every draft ancestor must also be selected. No implicit publication of parents, children or siblings. |
+| Open | `answer` | Answered. Additional answers do not resolve a question. |
+| Any live state | `transition` to `clarification` | Requires a reason. Subsequent answers leave the request open for explicit review. |
+| Any live state | `transition` to `resolved` | Requires written `conclusion.text` and nonempty `conclusion.evidence`, each `{answerId, revision}` citing a distinct current answer to this prompt. Reaffirming or replacing a resolution also requires a reason. Clears review. |
+| Resolved | New or revised answer | Still Resolved, `needsReview: true`. The conclusion and original citations remain unchanged. Review the cited versions in answer history before deciding again. |
+| Answered, Clarification or Resolved | `transition` to `open` with reason | Reopens unchanged wording. Returns Answered when current responses exist, otherwise Open. Clears the current conclusion and review flag, not history. |
+| Any live state | `saveQuestion` changing prompt, type or ordered options | Requires `reopen: true`. Increments `promptVersion`, starts Open with no current conclusion. Earlier answers, wording and decisions remain historical evidence. |
+| Any live state | `transition` to `obsolete` with reason | Terminal. Keeps the conclusion. Optional `replacementId` must point to a live question outside the retiring set. `branch: true` also retires live descendants, never publishes drafts or rewrites earlier retirements. |
+
+Live means Open, Answered, Clarification or Resolved. Draft and Obsolete are excluded from progress. Review is a flag within Resolved, not an additional question. Run `progress(questions)` on all questions in scope, or on those for a single topic, not on just one page or once per respondent.
+
+## Changing direction
+
+When replacing a pricing model, first publish its replacement. Move reusable follow-ups to the new parent using `moveQuestion {questionId, topicId, parentId, position}`. Omit `parentId` on a move to make it a root. Descendants travel with the question, preserving IDs, prompt versions, answers and decisions. A move cannot create a cycle, cross investigations or put a published item under a draft. Retire the old question with a reason and replacement link; set `branch: true` only if all remaining live descendants should leave progress. Otherwise live children stay reachable by their original parent IDs. Resolve or revisit dependent questions separately.
+
+`questionPage({discovery}, query)` is an internal helper for the scoped read transaction. Filter by `topicId`, `parentId` (`null` for roots) and `filter` (`all`, `interview`, `outstanding`, `unanswered`, `review` or a state). Interview returns live questions only; outstanding includes unresolved and flagged decisions. Order is position then ID. Pass `next` back as `after` with unchanged filters; refresh after a tree edit. Limit defaults to 50, maximum 100. Use authoring/history reads for retired context.
+
+## Contributions
+
+- Submit `questionId`, `promptVersion` and either free `text`, valid `choices`, or a written `alternative`. Single and Yes/No accept one value (`yes` or `no` for the latter); multiple accepts distinct values. Explanations and up to 20 files are optional. A member revises their own response for this prompt version; another member's answer is a separate record.
+- Browser draft PUT uses `{version: 0, content, baseAnswerRevision}` initially, then the returned version. Use the submitted answer revision you actually saw (zero for no answer). An independent submission does not rebase your private draft: compare the changes before explicitly updating the baseline. A consumed draft leaves only a private counter so an old tab cannot overwrite a later draft. Include `promptVersion` in content. Drafts may be incomplete. On conflict, fetch the draft and current question before reconciling; an earlier draft can still be read after a wording change. Submit explicit answer fields, not a pointer to a draft. Only a browser submission with a matching `draftVersion` and prompt version consumes it in the same transaction. MCP cannot consume a browser draft.
+- Comments belong to answers, not the question tree. Only the author edits; the author or a project manager can remove. Removal leaves the attributable version history intact. Mention only current members.
+- `publish` accepts 1–100 distinct IDs and returns the published records. `batch` accepts 1–20 question operations, counting each published ID, and returns results in input order. Use a single publication group for mutually dependent drafts. Publication alerts are grouped; reopening targets previous respondents. Ordinary answers do not notify the whole workspace.

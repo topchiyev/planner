@@ -18,14 +18,19 @@ module.exports = {
     },
   },
 
+  exits: {
+    mustNotHaveDiscoveries: {},
+  },
+
   async fn(inputs) {
-    const { projectManagers, boardMemberships } = await sails.helpers.users.deleteRelated(
-      inputs.record,
-    );
+    const { projectManagers, boardMemberships } = await sails.helpers.users.deleteRelated
+      .with({ recordOrRecords: inputs.record })
+      .intercept('mustNotHaveDiscoveries', () => 'mustNotHaveDiscoveries');
 
     const { user, uploadedFile } = await User.qm.deleteOne(inputs.record.id);
 
     if (user) {
+      sails.sockets.broadcast(`user:${user.id}`, 'discoveryUpdate', {});
       if (uploadedFile) {
         sails.helpers.utils.removeUnreferencedUploadedFiles(uploadedFile);
       }

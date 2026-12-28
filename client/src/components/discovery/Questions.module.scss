@@ -1,0 +1,210 @@
+:global(#app) {
+  .tree {
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    h3, ul {
+      margin: 0;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    button, select, input, textarea {
+      background: var(--field-surface);
+      border: 1px solid var(--field-border);
+      border-radius: 4px;
+      box-sizing: border-box;
+      color: var(--text);
+      font: inherit;
+      max-width: 100%;
+      padding: 6px 8px;
+    }
+
+    select, button, input[type='checkbox'] {
+      cursor: pointer;
+    }
+
+    button {
+      background: var(--column);
+      border-color: transparent;
+      min-height: 32px;
+      white-space: normal;
+
+      &:disabled, &[aria-disabled='true'] {
+        cursor: default;
+        opacity: 0.55;
+      }
+
+      &:enabled:not([aria-disabled='true']):hover {
+        background: var(--selection);
+        color: var(--selection-text);
+      }
+    }
+
+    .primary {
+      background: var(--primary-action);
+      color: var(--primary-action-text);
+    }
+
+    a {
+      color: var(--selection-text);
+      padding: 6px 0;
+      text-decoration: underline;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    dialog {
+      background: var(--surface);
+      border: 1px solid var(--divider);
+      border-radius: 8px;
+      box-shadow: var(--card-shadow);
+      box-sizing: border-box;
+      color: var(--text);
+      max-height: 90vh;
+      max-width: calc(100% - 24px);
+      overflow: auto;
+      padding: 16px;
+      width: 560px;
+
+      &::backdrop {
+        background: rgba(0, 0, 0, 0.45);
+      }
+
+      label, fieldset {
+        display: block;
+        margin: 12px 0;
+      }
+
+      fieldset {
+        border: 1px solid var(--divider);
+        min-width: 0;
+      }
+
+      input:not([type='checkbox']), textarea, select {
+        display: block;
+        margin-top: 4px;
+        width: 100%;
+      }
+
+      textarea {
+        min-height: 90px;
+        resize: vertical;
+      }
+
+      > button {
+        margin-top: 12px;
+      }
+    }
+
+    label.check {
+      align-items: baseline;
+      display: flex;
+      gap: 6px;
+
+      input {
+        accent-color: var(--primary-action);
+        flex-shrink: 0;
+      }
+    }
+
+    [role='alert'] {
+      color: var(--danger-text);
+    }
+  }
+
+  .topic {
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: 6px;
+    margin: 12px 0;
+    padding: 8px 12px;
+  }
+
+  .row {
+    border-left: 2px solid var(--divider);
+    border-top: 1px solid var(--divider);
+    margin-left: min(calc(var(--level) * 16px), 20%);
+    padding: 4px 0 4px 10px;
+  }
+
+  .bar {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0;
+
+    > * {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    select {
+      margin-inline-start: 4px;
+    }
+  }
+
+  .copy {
+    display: block;
+    white-space: pre-wrap;
+
+    > span {
+      display: block;
+    }
+  }
+
+  .badge, .review {
+    background: var(--selection);
+    border-radius: 4px;
+    color: var(--selection-text);
+    font-size: 13px;
+    padding: 2px 6px;
+  }
+
+  .review {
+    background: var(--warning-surface);
+    color: var(--warning-text);
+  }
+
+  .meta {
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .conclusion {
+    background: var(--canvas);
+    border-radius: 4px;
+    margin-top: 6px;
+    padding: 8px;
+  }
+
+  .versions {
+    margin-top: 6px;
+  }
+
+  .entry {
+    border-top: 1px solid var(--divider);
+    padding: 8px 0;
+  }
+
+  @media (max-width: 540px) {
+    .tree button {
+      min-height: 40px;
+    }
+
+    .row {
+      margin-left: calc(var(--level) * 5px);
+      padding-left: 6px;
+    }
+  }
+}

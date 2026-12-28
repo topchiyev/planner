@@ -141,5 +141,7 @@ const reportRefusedSocketOrigins = () => {
 
 module.exports.bootstrap = async () => {
   checkSecretKey();
+  // eslint-disable-next-line global-require
+  require('../discovery/files').startCleanup();
   reportRefusedSocketOrigins();
 };

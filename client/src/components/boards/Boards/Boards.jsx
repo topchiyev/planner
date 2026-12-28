@@ -11,6 +11,7 @@ import { Button } from 'semantic-ui-react';
 import { Tooltip } from '../../../lib/custom-ui';
 import { closePopup, usePopup } from '../../../lib/popup';
 
+import DiscoveryTab from '../../discovery/DiscoveryTab';
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import DroppableTypes from '../../../constants/DroppableTypes';
@@ -67,6 +68,7 @@ const Boards = React.memo(() => {
   return (
     <div className={styles.wrapper} onWheel={handleWheel}>
       <div ref={tabsWrapperRef} className={styles.tabsWrapper}>
+        <DiscoveryTab />
         <DragDropContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
           <Droppable droppableId="boards" type={DroppableTypes.BOARD} direction="horizontal">
             {({ innerRef, droppableProps, placeholder }) => (

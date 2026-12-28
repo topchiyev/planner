@@ -37,7 +37,9 @@ const authorizeRead = async (type, row, user) => {
   switch (type) {
     case 'project': {
       const result = await getProjectReadScope(user, row);
-      return result.allowed ? { url: link('projects', row.id), ...result } : null;
+      return result.allowed || result.discoveryMember
+        ? { url: link('projects', row.id), ...result }
+        : null;
     }
     case 'board': {
       const project = await findRecord('project', row.projectId);
@@ -64,13 +66,16 @@ const authorizeRead = async (type, row, user) => {
       if (!parent) return null;
       const [parentType, field] = parent;
       const scope = await authorizeRead(parentType, await findRecord(parentType, row[field]), user);
-      if (!scope) return null;
+      if (!scope || (parentType === 'project' && !scope.allowed)) return null;
       return records[type].route ? { url: link(records[type].route, row.id) } : scope;
     }
   }
 };
 
+const shellOnly = (type, scope) => type === 'project' && !scope.full && !scope.memberships.length;
+
 const present = async (type, row, scope, textLimit = 16384) => {
+  if (shellOnly(type, scope)) return { id: row.id, name: row.name, url: scope.url };
   const values = baseFields(row, records[type].fields);
   const truncated = [];
   textFields.forEach((field) => {
@@ -113,15 +118,18 @@ const get = async (user, type, recordId) =>
 
 const listCriteria = async (user, type, parent) => {
   if (type === 'project') {
-    const { fullProjectIds, memberOrManagedProjectIds } = await getWorkspaceReadScope(user);
-    return { id: [...new Set([...fullProjectIds, ...memberOrManagedProjectIds])] };
+    const { fullProjectIds, memberOrManagedProjectIds, discoveryProjectIds } =
+      await getWorkspaceReadScope(user);
+    return {
+      id: [...new Set([...fullProjectIds, ...memberOrManagedProjectIds, ...discoveryProjectIds])],
+    };
   }
   if (type === 'notification') return { userId: user.id };
 
   const field = parent && records[type].parents[parent.type];
   if (!field) throw fail('A compatible parent record is required.');
   const scope = await authorizeRead(parent.type, await findRecord(parent.type, parent.id), user);
-  if (!scope) throw fail('Record not found.');
+  if (!scope || shellOnly(parent.type, scope)) throw fail('Record not found.');
   if (type === 'board' && !scope.full) {
     return { [field]: parent.id, id: scope.memberships.map(({ boardId }) => boardId) };
   }
@@ -157,9 +165,11 @@ const searchScopes = async (user, boardId) => {
     await get(user, 'board', boardId);
     return { card: { board_id: boardId } };
   }
-  const { fullProjectIds, memberOrManagedProjectIds, partialBoards } =
+  const { fullProjectIds, memberOrManagedProjectIds, partialBoards, discoveryProjectIds } =
     await getWorkspaceReadScope(user);
-  const ids = [...new Set([...fullProjectIds, ...memberOrManagedProjectIds])];
+  const ids = [
+    ...new Set([...fullProjectIds, ...memberOrManagedProjectIds, ...discoveryProjectIds]),
+  ];
   const boardCriteria = {
     or: [{ projectId: fullProjectIds }, { id: partialBoards.map(({ id: v }) => v) }],
   };
@@ -212,9 +222,10 @@ const search = async ({ user, id: grantId }, { query, boardId, includeContent, c
             ...common,
             title: row.name,
             ...(type === 'card' && baseFields(row, ['boardId', 'listId', 'ticketCode'])),
-            text: row.description
-              ? excerpt(row.description, includeContent && type === 'card' && pattern)
-              : row.name,
+            text:
+              !shellOnly(type, scope) && row.description
+                ? excerpt(row.description, includeContent && type === 'card' && pattern)
+                : row.name,
           };
         }),
       );
@@ -228,7 +239,8 @@ const search = async ({ user, id: grantId }, { query, boardId, includeContent, c
 const readText = async ({ user, id: grantId }, { type, id: recordId, field, cursor }) => {
   if (!records[type].fields.includes(field)) throw fail('Unsupported text field.');
   const row = await findRecord(type, recordId);
-  if (!(await authorizeRead(type, row, user))) throw fail('Record not found.');
+  const scope = await authorizeRead(type, row, user);
+  if (!scope || shellOnly(type, scope)) throw fail('Record not found.');
   const value = row[field] ?? '';
   const continuation = readCursor(['text', grantId, type, recordId, field, hash(value)]);
   const start = cursor ? continuation.decode(cursor) : 0;

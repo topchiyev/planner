@@ -18,6 +18,19 @@ const isTrustedRequest = (req, { host, origin, protocol }) =>
   (protocol !== 'https:' || req.secure || req.socket.encrypted) &&
   (!req.headers.origin || req.headers.origin === origin);
 
+const toolCost = (name, args) => {
+  const size = (items) => (Array.isArray(items) && items.length ? items.length : 1);
+  if (name === 'bulk_card_commands') return size(args?.items);
+  if (name === 'publish_discovery_questions') return size(args?.data?.questionIds);
+  if (name === 'batch_discovery_questions' && Array.isArray(args?.data?.items)) {
+    return Math.max(
+      1,
+      args.data.items.reduce((cost, item) => cost + size(item?.data?.questionIds), 0),
+    );
+  }
+  return 1;
+};
+
 const createMcpHandler = ({
   baseUrl,
   authorize,
@@ -43,9 +56,7 @@ const createMcpHandler = ({
       return reject(res, 401, 'MCP authorization required');
     }
     const { method, params } = req.body || {};
-    const items = params?.arguments?.items;
-    const bulk = method === 'tools/call' && params?.name === 'bulk_card_commands';
-    const cost = bulk && Array.isArray(items) && items.length ? items.length : 1;
+    const cost = method === 'tools/call' ? toolCost(params?.name, params?.arguments) : 1;
     const { isExceeded, retryAfterSeconds } = checkLimit(grant, cost);
     if (isExceeded) {
       res.setHeader('Retry-After', String(retryAfterSeconds));
@@ -73,4 +84,4 @@ const createMcpHandler = ({
   };
 };
 
-module.exports = { createMcpHandler, isTrustedRequest };
+module.exports = { createMcpHandler, isTrustedRequest, toolCost };

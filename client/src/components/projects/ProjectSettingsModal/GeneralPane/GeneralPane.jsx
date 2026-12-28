@@ -23,6 +23,8 @@ const GeneralPane = React.memo(() => {
     (state) => selectors.selectBoardIdsForCurrentProject(state).length > 0,
   );
 
+  const hasDiscoveries = useSelector(selectors.selectProjectDiscoveries).length > 0;
+  const discoveryIndex = useSelector(selectors.selectDiscoveryIndex);
   const canEdit = useSelector(selectors.selectIsCurrentUserManagerForCurrentProject);
 
   const dispatch = useDispatch();
@@ -83,12 +85,15 @@ const GeneralPane = React.memo(() => {
               buttonContent="action.deleteProject"
               onConfirm={handleDeleteConfirm}
             >
-              <Button disabled={hasBoards} className={styles.actionButton}>
-                {hasBoards
-                  ? t('common.deleteAllBoardsToBeAbleToDeleteThisProject')
-                  : t('action.deleteProject', {
-                      context: 'title',
-                    })}
+              <Button
+                disabled={
+                  hasBoards || hasDiscoveries || !discoveryIndex.items || discoveryIndex.failed
+                }
+                className={styles.actionButton}
+              >
+                {hasBoards && t('common.deleteAllBoardsToBeAbleToDeleteThisProject')}
+                {!hasBoards && hasDiscoveries && t('discovery.deleteBeforeProject')}
+                {!hasBoards && !hasDiscoveries && t('action.deleteProject', { context: 'title' })}
               </Button>
             </ConfirmationPopup>
           </div>

@@ -1,0 +1,170 @@
+.interview {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  color: var(--text);
+  margin: 0 auto;
+  max-width: 46rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: clamp(12px, 3vw, 24px);
+
+  &,
+  * {
+    box-sizing: border-box;
+  }
+
+  :focus-visible,
+  h2:focus {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  h2,
+  h3,
+  p {
+    margin: 12px 0;
+    white-space: pre-wrap;
+  }
+
+  small,
+  [role='status'] {
+    color: var(--text-muted);
+    display: block;
+    font-size: 0.94em;
+    margin: 6px 0;
+  }
+
+  [role='alert'] {
+    background: var(--warning-surface);
+    border-radius: 6px;
+    color: var(--warning-text);
+    margin: 8px 0;
+    padding: 10px;
+  }
+
+  fieldset {
+    border: 0;
+    margin: 12px 0 0;
+    min-width: 0;
+    padding: 0;
+  }
+
+  legend {
+    font-weight: bold;
+    padding: 0;
+  }
+
+  label,
+  summary {
+    cursor: pointer;
+    padding: 7px 0;
+  }
+
+  label {
+    display: block;
+  }
+
+  input {
+    accent-color: var(--focus-ring);
+    margin-right: 8px;
+    max-width: 100%;
+  }
+
+  input[type='file'] {
+    display: block;
+    margin-top: 6px;
+  }
+
+  textarea,
+  select {
+    background: var(--field-surface);
+    border: 1px solid var(--field-border);
+    border-radius: 5px;
+    color: var(--text);
+    font: inherit;
+    padding: 9px;
+  }
+
+  textarea {
+    display: block;
+    margin-top: 6px;
+    resize: vertical;
+    width: 100%;
+  }
+
+  select {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  button {
+    background: var(--canvas);
+    border: 1px solid var(--divider);
+    border-radius: 5px;
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    max-width: 100%;
+    min-height: 36px;
+    overflow-wrap: anywhere;
+    padding: 7px 12px;
+    white-space: normal;
+
+    &:enabled:hover {
+      background: var(--selection);
+      color: var(--selection-text);
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.55;
+    }
+  }
+
+  .primary {
+    background: var(--primary-action);
+    color: var(--primary-action-text);
+  }
+}
+
+.row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.answer {
+  border-top: 1px solid var(--divider);
+  padding: 12px 0;
+}
+
+.comment {
+  background: var(--canvas);
+  border-radius: 8px;
+  margin: 10px 0 10px clamp(4px, 2vw, 24px);
+  padding: 8px 12px;
+}
+
+@media (max-width: 540px) {
+  .interview {
+    button,
+    label,
+    summary {
+      min-height: 44px;
+    }
+
+    textarea,
+    select {
+      font-size: 16px;
+    }
+
+    select {
+      flex-basis: 100%;
+      order: -1;
+    }
+  }
+}

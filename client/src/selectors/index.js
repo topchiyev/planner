@@ -3,6 +3,7 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+import discoveries from './discoveries';
 import router from './router';
 import common from './common';
 import core from './core';
@@ -30,6 +31,7 @@ import activities from './activities';
 import notifications from './notifications';
 
 export default {
+  ...discoveries,
   ...router,
   ...common,
   ...core,

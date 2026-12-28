@@ -258,12 +258,8 @@ export function* handleProjectUpdate(project) {
 export function* deleteProject(id) {
   const { projectId } = yield select(selectors.selectPath);
 
-  yield put(actions.deleteProject(id));
-
-  if (id === projectId) {
-    yield call(goToRoot);
-  }
-
+  // Deletion can be refused by a concurrent board or Discovery creation.
+  // Keep the project and its related state until the server confirms.
   let project;
   try {
     ({ item: project } = yield call(request, api.deleteProject, id));
@@ -272,6 +268,10 @@ export function* deleteProject(id) {
     return;
   }
 
+  yield put(actions.deleteProject(id));
+  if (id === projectId) {
+    yield call(goToRoot);
+  }
   yield put(actions.deleteProject.success(project));
 }
 

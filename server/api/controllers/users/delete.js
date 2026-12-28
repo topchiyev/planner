@@ -45,6 +45,9 @@
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
+  MUST_NOT_HAVE_DISCOVERIES: {
+    mustNotHaveDiscoveries: 'Must not have discoveries',
+  },
   NOT_ENOUGH_RIGHTS: {
     notEnoughRights: 'Not enough rights',
   },
@@ -62,6 +65,9 @@ module.exports = {
   },
 
   exits: {
+    mustNotHaveDiscoveries: {
+      responseType: 'unprocessableEntity',
+    },
     notEnoughRights: {
       responseType: 'forbidden',
     },
@@ -83,11 +89,13 @@ module.exports = {
       throw Errors.NOT_ENOUGH_RIGHTS;
     }
 
-    user = await sails.helpers.users.deleteOne.with({
-      record: user,
-      actorUser: currentUser,
-      request: this.req,
-    });
+    user = await sails.helpers.users.deleteOne
+      .with({
+        record: user,
+        actorUser: currentUser,
+        request: this.req,
+      })
+      .intercept('mustNotHaveDiscoveries', () => Errors.MUST_NOT_HAVE_DISCOVERIES);
 
     if (!user) {
       throw Errors.USER_NOT_FOUND;

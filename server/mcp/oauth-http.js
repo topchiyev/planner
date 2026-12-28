@@ -118,7 +118,7 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     return page(
       res,
       'Connect Planner to an MCP client',
-      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data, including visible attachment files, and send results to the client.</li><li>Create, edit and trash cards, upload files, and remove attachments, comments, checklists and tasks wherever your Planner permissions allow.</li><li>Only permanent card deletion requires your further approval in Planner.</li></ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
+      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data, including visible attachment files, and send results to the client.</li><li>Create, edit and trash cards, upload files, and remove attachments, comments, checklists and tasks wherever your Planner permissions allow.</li><li>Read and manage shared Discoveries, including members, answers as you, files and exports, within your permissions. Private answer drafts and permanent Discovery deletion are excluded.</li><li>Only permanent card deletion requires your further approval in Planner.</li></ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
       user.themeMode,
     );
   });
@@ -192,7 +192,7 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
       res,
       'Planner MCP connections',
       links.length
-        ? `<p>Each client can read workspace data, manage cards and transfer files within your current Planner permissions. Only permanent card deletion requires your further approval in Planner.</p><ul>${links.join('')}</ul>`
+        ? `<p>Each client can read workspace data, manage cards and shared Discoveries, and transfer files within your current Planner permissions. Only permanent card deletion requires your further approval in Planner.</p><ul>${links.join('')}</ul>`
         : '<p>No active connections.</p>',
       user.themeMode,
     );
@@ -244,7 +244,11 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     deleteTool: deleteApproval.tool,
     middleware,
     authorize,
-    getGrant,
+    async getGrant(id, clientId, { discoveryUserId } = {}) {
+      const grant = await getGrant(id, clientId);
+      if (!grant || discoveryUserId === undefined) return grant;
+      return (await store.lockDiscoveryGrant(grant, discoveryUserId)) ? grant : null;
+    },
     challenge: `Bearer resource_metadata="${issuer.origin}${resourceMetadata}", scope="${READ_SCOPE}"`,
   };
 };

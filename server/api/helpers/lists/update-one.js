@@ -6,6 +6,8 @@
 const { transaction } = require('../../../db/mongo');
 const { lockPlacement } = require('../../../utils/ticketing');
 
+const { invalidate } = require('../../../discovery/placement');
+
 module.exports = {
   inputs: {
     record: {
@@ -64,6 +66,7 @@ module.exports = {
     const applyPlacement = async () => {
       const changes = { ...values };
       const changedPositions = [];
+      let movedCardIds;
       let cardIdsByLabelId;
       let prevLabels;
       if (values.board) {
@@ -107,6 +110,7 @@ module.exports = {
       if (values.board) {
         const cards = await Card.qm.getByListId(inputs.record.id);
         const cardIds = sails.helpers.utils.mapRecords(cards);
+        movedCardIds = cardIds;
 
         const cardLabels = await CardLabel.qm.getByCardIds(cardIds);
 
@@ -159,17 +163,17 @@ module.exports = {
       }
 
       const result = await List.qm.updateOne(inputs.record.id, changes);
-      return { ...result, changedPositions, cardIdsByLabelId, prevLabels };
+      return { ...result, changedPositions, cardIdsByLabelId, prevLabels, movedCardIds };
     };
-    const { list, tasks, cardIdsByLabelId, prevLabels, changedPositions } = values.board
-      ? await transaction(applyPlacement)
-      : await applyPlacement();
+    const { list, tasks, cardIdsByLabelId, prevLabels, changedPositions, movedCardIds } =
+      values.board ? await transaction(applyPlacement) : await applyPlacement();
     changedPositions.forEach((item) => {
       sails.sockets.broadcast(`board:${board.id}`, 'listUpdate', { item });
     });
 
     if (list) {
       if (values.board) {
+        await invalidate(movedCardIds, inputs.board, board);
         if (prevLabels.length > 0) {
           const labels = await Label.qm.getByBoardId(list.boardId);
           const labelByName = _.keyBy(labels, 'name');

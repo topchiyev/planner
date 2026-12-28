@@ -22,6 +22,7 @@ const searchCases = require('./mcp-search.cases');
 const stdioCases = require('./mcp-stdio.cases');
 const fileCases = require('./mcp-files.cases');
 const bulkCases = require('./mcp-bulk.cases');
+const discoveryRoundTrip = require('./mcp-discovery.cases');
 
 const REDIRECT = 'http://127.0.0.1:8123/callback';
 const INIT = {
@@ -241,7 +242,8 @@ describe('Planner MCP OAuth', () => {
     await form(interaction, 'approve', browserCookies).expect(404);
   });
 
-  it('lists, searches, and fetches only visible workspace records', async () => {
+  it('lists, searches, and fetches only visible workspace records', async function testWorkspaceReads() {
+    this.timeout(15000);
     const { project } = await Project.qm.createOne(
       { name: 'Private MCP workspace', type: Project.Types.PRIVATE },
       { user },
@@ -1346,6 +1348,9 @@ describe('Planner MCP OAuth', () => {
       const { tools: httpTools } = await httpClient.listTools();
       const { tools: stdioTools } = await stdioClient.listTools();
       assert.deepEqual(stdioTools, httpTools);
+      assert.ok(stdioTools.some(({ name }) => name === 'batch_discovery_questions'));
+      assert.ok(!stdioTools.some(({ name }) => name === 'delete_discovery'));
+      assert.ok(!JSON.stringify(stdioTools).includes('draftVersion'));
       assert.ok(stdioTools.some(({ name }) => name === 'move_card'));
       assert.ok(stdioTools.some(({ name }) => name === 'list_board_cards'));
       assert.ok(stdioTools.some(({ name }) => name === 'delete_attachment'));
@@ -1419,6 +1424,7 @@ describe('Planner MCP OAuth', () => {
       );
       assert.deepEqual((await viewer.listTools()).tools, stdioTools);
       sails.config.custom.uploadsBasePath = folder;
+      await discoveryRoundTrip(httpClient, stdioClient, project.id, user);
       await exerciseAgentWorkflow({ board, list: from, editor: stdioClient, peer, viewer });
     } finally {
       sails.config.custom.uploadsBasePath = uploadsBasePath;

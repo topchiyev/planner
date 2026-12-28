@@ -33,7 +33,7 @@ module.exports = {
       boardId: boardIdOrIds,
     });
 
-    await sails.helpers.lists.deleteRelated(lists);
+    const cardIds = await sails.helpers.lists.deleteRelated(lists);
 
     await Action.qm.update(
       {
@@ -44,6 +44,6 @@ module.exports = {
       },
     );
 
-    return { boardMemberships };
+    return { boardMemberships, cardIds };
   },
 };

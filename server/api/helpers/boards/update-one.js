@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { invalidate } = require('../../../discovery/placement');
+
 module.exports = {
   inputs: {
     record: {
@@ -88,6 +90,10 @@ module.exports = {
 
       if (!board) {
         return board;
+      }
+
+      if (board.projectId !== inputs.record.projectId) {
+        await invalidate(null, inputs.record, board);
       }
 
       scoper.board = board;

@@ -3,12 +3,28 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { collection } = require('../../../db/mongo');
 const { Types } = require('../../models/UploadedFile');
 
 const PATH_SEGMENT_BY_TYPE = {
   [Types.USER_AVATAR]: sails.config.custom.userAvatarsPathSegment,
   [Types.BACKGROUND_IMAGE]: sails.config.custom.backgroundImagesPathSegment,
   [Types.ATTACHMENT]: sails.config.custom.attachmentsPathSegment,
+};
+
+const remove = async ({ id, type }) => {
+  // Check committed state, not just a caller's copy. Null is terminal in
+  // db/file-references; zero is still eligible for a new reference.
+  const pending = await collection('uploaded_file').findOne({
+    _id: id,
+    type,
+    references_total: { $type: 'null' },
+  });
+  if (!pending) return;
+
+  const fileManager = sails.hooks['file-manager'].getInstance();
+  await fileManager.deleteDir(`${PATH_SEGMENT_BY_TYPE[type]}/${id}`);
+  await UploadedFile.qm.deleteOne({ id, referencesTotal: null });
 };
 
 module.exports = {
@@ -26,16 +42,16 @@ module.exports = {
       ? [inputs.uploadedFileOrUploadedFiles]
       : inputs.uploadedFileOrUploadedFiles;
 
-    const fileManager = sails.hooks['file-manager'].getInstance();
-
-    // TODO: optimize?
-    uploadedFiles.forEach(async (uploadedFile) => {
+    // Callers dispatch synchronously after commit. Observe each rejection
+    // independently and leave the terminal row (and quota) for retry.
+    uploadedFiles.forEach((uploadedFile) => {
       if (uploadedFile.referencesTotal !== null) {
         return;
       }
 
-      await fileManager.deleteDir(`${PATH_SEGMENT_BY_TYPE[uploadedFile.type]}/${uploadedFile.id}`);
-      await UploadedFile.qm.deleteOne(uploadedFile.id);
+      remove(uploadedFile).catch((error) => {
+        sails.log.error('Uploaded file cleanup failed', uploadedFile.id, error);
+      });
     });
   },
 };

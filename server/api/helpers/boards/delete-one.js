@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { invalidate } = require('../../../discovery/placement');
+
 module.exports = {
   inputs: {
     record: {
@@ -23,11 +25,12 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const { boardMemberships } = await sails.helpers.boards.deleteRelated(inputs.record);
+    const { boardMemberships, cardIds } = await sails.helpers.boards.deleteRelated(inputs.record);
 
     const board = await Board.qm.deleteOne(inputs.record.id);
 
     if (board) {
+      await invalidate(cardIds, board, null, boardMemberships);
       const scoper = sails.helpers.projects.makeScoper.with({
         board,
         record: inputs.project,

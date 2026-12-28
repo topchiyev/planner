@@ -3,6 +3,8 @@ import timeAgo from 'javascript-time-ago/locale/uk';
 
 import markdownEditor from './markdown-editor.json';
 
+import discovery from './discovery';
+
 export default {
   dateFns,
   timeAgo,
@@ -19,6 +21,7 @@ export default {
   },
 
   translation: {
+    discovery,
     ticketing: {
       title: 'Заявки на дошці',
       enable: 'Увімкнути заявки',

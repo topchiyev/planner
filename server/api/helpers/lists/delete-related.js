@@ -26,5 +26,6 @@ module.exports = {
     });
 
     await sails.helpers.cards.deleteRelated(cards);
+    return sails.helpers.utils.mapRecords(cards);
   },
 };

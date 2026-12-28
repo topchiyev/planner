@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { invalidate } = require('../../../discovery/placement');
+
 module.exports = {
   inputs: {
     expectedBoardId: {
@@ -254,6 +256,12 @@ module.exports = {
 
       if (!card) {
         return card;
+      }
+      if (
+        values.board ||
+        (values.list && [inputs.list.type, list.type].includes(List.Types.TRASH))
+      ) {
+        await invalidate([card.id], inputs.board, board);
       }
       repositions.forEach(({ record, position }) => {
         sails.sockets.broadcast(`board:${board.id}`, 'cardUpdate', {

@@ -131,7 +131,22 @@ module.exports = {
       full,
       memberships: boardMemberships,
       allowed,
+      discoveryMember,
     } = await getProjectReadScope(currentUser, project);
+    if (!allowed && discoveryMember) {
+      return {
+        item: { id: project.id, name: project.name },
+        included: {
+          projectManagers: [],
+          baseCustomFieldGroups: [],
+          boards: [],
+          boardMemberships: [],
+          customFields: [],
+          users: [],
+          backgroundImages: [],
+        },
+      };
+    }
     if (!allowed) {
       throw Errors.PROJECT_NOT_FOUND; // Forbidden
     }

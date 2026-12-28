@@ -192,16 +192,13 @@ class S3FileManager {
     const listObjectsCommand = new ListObjectsV2Command({
       ContinuationToken,
       Bucket: sails.config.custom.s3Bucket,
-      Prefix: dirPathSegment,
+      // IDs can be prefixes of other, still referenced uploads.
+      Prefix: `${dirPathSegment.replace(/\/+$/, '')}/`,
     });
 
     const result = await this.client.send(listObjectsCommand);
 
-    if (!result.Contents) {
-      return;
-    }
-
-    if (result.Contents.length > 0) {
+    if (result.Contents?.length) {
       const deleteObjectsCommand = new DeleteObjectsCommand({
         Bucket: sails.config.custom.s3Bucket,
         Delete: {
@@ -209,10 +206,17 @@ class S3FileManager {
         },
       });
 
-      await this.client.send(deleteObjectsCommand);
+      // S3 reports individual failures even on HTTP 200.
+      const { Errors } = await this.client.send(deleteObjectsCommand);
+      if (Errors?.length) {
+        throw new Error(`S3 failed to delete ${Errors.length} object(s): ${Errors[0].Code}`);
+      }
     }
 
     if (result.IsTruncated) {
+      if (!result.NextContinuationToken || result.NextContinuationToken === ContinuationToken) {
+        throw new Error('S3 returned an invalid deletion continuation token');
+      }
       await this.deleteDir(dirPathSegment, {
         ContinuationToken: result.NextContinuationToken,
       });

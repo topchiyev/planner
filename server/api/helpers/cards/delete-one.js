@@ -5,6 +5,8 @@
 
 const { transaction } = require('../../../db/mongo');
 
+const { invalidate } = require('../../../discovery/placement');
+
 module.exports = {
   inputs: {
     record: {
@@ -57,6 +59,7 @@ module.exports = {
     }
 
     if (card) {
+      await invalidate([card.id], inputs.board);
       sails.sockets.broadcast(
         `board:${card.boardId}`,
         'cardDelete',

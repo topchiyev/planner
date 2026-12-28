@@ -98,6 +98,8 @@ export function* handleLocationChange() {
   let notificationsToDelete;
 
   switch (pathsMatch.pattern.path) {
+    case Paths.DISCOVERIES:
+    case Paths.DISCOVERY:
     case Paths.ROOT:
       isEditModeEnabled = false;
 
@@ -106,7 +108,7 @@ export function* handleLocationChange() {
       const boardIds = yield select(selectors.selectBoardIdsForCurrentProject);
 
       if (boardIds && boardIds.length === 0) {
-        isEditModeEnabled = true;
+        isEditModeEnabled = false;
       }
 
       break;

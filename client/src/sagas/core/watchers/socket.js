@@ -9,10 +9,13 @@ import { all, call, cancelled, put, take, takeEvery } from 'redux-saga/effects';
 import services from '../services';
 import entryActions from '../../../entry-actions';
 import api, { socket } from '../../../api';
+import ActionTypes from '../../../constants/ActionTypes';
 import EntryActionTypes from '../../../constants/EntryActionTypes';
 
 const createSocketEventsChannel = () =>
   eventChannel((emit) => {
+    const handleDiscoveryUpdate = () => emit({ type: ActionTypes.DISCOVERIES_REFRESH });
+
     const handleDisconnect = () => {
       emit(entryActions.handleSocketDisconnect());
     };
@@ -281,6 +284,7 @@ const createSocketEventsChannel = () =>
       emit(entryActions.handleNotificationDelete(item));
     });
 
+    socket.on('discoveryUpdate', handleDiscoveryUpdate);
     socket.on('disconnect', handleDisconnect);
     socket.on('reconnect', handleReconnect);
 
@@ -374,6 +378,7 @@ const createSocketEventsChannel = () =>
     socket.on('notificationUpdate', handleNotificationUpdate);
 
     return () => {
+      socket.off('discoveryUpdate', handleDiscoveryUpdate);
       socket.off('disconnect', handleDisconnect);
       socket.off('reconnect', handleReconnect);
 

@@ -10,7 +10,7 @@ const {
 } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 /* eslint-enable import/no-unresolved, import/extensions */
 
-const { createMcpHandler } = require('../../mcp/transport');
+const { createMcpHandler, toolCost } = require('../../mcp/transport');
 const { registerPlannerTools } = require('../../mcp/tool-registry');
 
 describe('MCP Streamable HTTP', () => {
@@ -161,6 +161,19 @@ describe('MCP Streamable HTTP', () => {
       limited.close();
       limited.closeAllConnections();
     }
+  });
+
+  it('prices Discovery publishes and atomic batches by total question count', () => {
+    const data = { questionIds: ['1', '2', '3'] };
+    assert.equal(toolCost('publish_discovery_questions', { data }), 3);
+    const items = [
+      { action: 'publish', data },
+      { action: 'saveQuestion', data: {} },
+    ];
+    assert.equal(toolCost('batch_discovery_questions', { data: { items } }), 4);
+    assert.equal(toolCost('batch_discovery_questions', { data: { items: [] } }), 1);
+    assert.equal(toolCost('bulk_card_commands', { items }), 2);
+    assert.equal(toolCost('save_discovery_topic', { data }), 1);
   });
 
   it('requires HTTPS away from loopback', () => {

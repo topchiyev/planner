@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { collection, sessionOptions } = require('../../../db/mongo');
+
 class Scoper {
   constructor(project, board) {
     this.project = project;
@@ -139,6 +141,21 @@ class Scoper {
     }
 
     return this.boardMemberUserIds;
+  }
+
+  // Separate audience: project-related broadcasts also carry board and roster data.
+  async getDiscoveryRelatedUserIds(includePreviousAdmins = false) {
+    const members = await collection('discovery_member').distinct(
+      'userId',
+      { projectId: this.project.id },
+      sessionOptions(),
+    );
+    const full = await this.getUserIdsWithFullProjectVisibility();
+    const previous = includePreviousAdmins ? await this.getAdminUserIds() : [];
+    const ids = _.union(members, full, previous);
+    if (!ids.length) return [];
+    const active = await User.find({ id: ids, isDeactivated: false }).select(['id']);
+    return active.map(({ id }) => id);
   }
 
   async getProjectRelatedUserIds() {

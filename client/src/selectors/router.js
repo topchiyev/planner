@@ -39,6 +39,10 @@ export const selectPath = createReduxOrmSelector(
       const currentUserModel = User.withId(currentUserId);
 
       switch (pathsMatch.pattern.path) {
+        case Paths.DISCOVERIES:
+          return { discoveryId: null };
+        case Paths.DISCOVERY:
+          return { discoveryId: pathsMatch.params.id };
         case Paths.PROJECTS: {
           const projectModel = Project.withId(pathsMatch.params.id);
 

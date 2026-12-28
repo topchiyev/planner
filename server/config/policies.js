@@ -46,6 +46,10 @@ module.exports.policies = {
   'users/delete-trusted-device': 'is-authenticated',
   'users/delete': ['is-authenticated', 'is-admin'],
 
+  'discoveries/get-draft': ['is-authenticated', 'is-external', 'is-session'],
+  'discoveries/save-draft': ['is-authenticated', 'is-external', 'is-session'],
+  'discoveries/delete': ['is-authenticated', 'is-external', 'is-session'],
+
   'projects/create': ['is-authenticated', 'is-external', 'is-admin-or-project-owner'],
 
   '_internal/update-config': ['is-authenticated', 'is-internal'],

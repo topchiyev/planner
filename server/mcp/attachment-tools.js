@@ -314,7 +314,9 @@ const createAttachmentTransfers = async (getGrant) => {
         const current = await requireGrant(grant, getGrant);
         const item = await spool.current(current.user.id);
         const owned =
-          item?.grantId === grant.id && (!args.uploadId || args.uploadId === item.uploadId);
+          item?.grantId === grant.id &&
+          item.cardId &&
+          (!args.uploadId || args.uploadId === item.uploadId);
         return run(current, args, owned ? item : null);
       }),
   });
@@ -399,9 +401,16 @@ const createAttachmentTransfers = async (getGrant) => {
     },
   );
   return {
+    spool,
     tools: [upload, download, begin, write, cancel, finish, readChunk],
     streamUpload: (req, grant, cardId) => streamUpload(req, grant, cardId, getGrant, spool),
   };
 };
 
-module.exports = { createAttachmentTransfers, streamDownload };
+module.exports = {
+  createAttachmentTransfers,
+  streamDownload,
+  filenameSchema,
+  CHUNK_BYTES,
+  requireGrant,
+};

@@ -4,7 +4,7 @@ Enable `MCP_ENABLED=true` on a test instance and restart Planner. See [server se
 
 ## Local clients
 
-A local HTTP client that supports MCP OAuth can connect directly to `http://127.0.0.1:1337/mcp` (use your configured `BASE_URL`). Use HTTPS when Planner is not on loopback. Let the client start OAuth and sign into Planner in a browser. All authenticated connections can use read and card-write tools, subject to the user's Planner permissions. Both `workspace:read` alone and `workspace:read cards:write` are accepted for compatibility. Neither creates a read-only connection: the account’s current Planner permissions govern every operation. Only permanent card deletion requires separate approval. Disconnect a client at `/mcp/oauth/connections` under `BASE_URL` to revoke its grant.
+A local HTTP client that supports MCP OAuth can connect directly to `http://127.0.0.1:1337/mcp` (use your configured `BASE_URL`). Use HTTPS when Planner is not on loopback. Let the client start OAuth and sign into Planner in a browser. All authenticated connections can use read, card-write and Discovery tools, subject to the user's Planner permissions. Both `workspace:read` alone and `workspace:read cards:write` are accepted for compatibility. Neither creates a read-only connection: the account’s current Planner permissions govern every operation. Only permanent card deletion requires separate approval. Disconnect a client at `/mcp/oauth/connections` under `BASE_URL` to revoke its grant.
 
 For stdio-only clients on Linux or macOS, authorize once on the same machine as the client:
 
@@ -125,6 +125,60 @@ Use `get_record` with `type: "board"` to check the board’s ticket settings. Fo
 If only a code is known, use `search` with `{"query":"WS-BG-005"}`. A name may contain this text and different boards can issue the same code. Check the returned `ticketCode` and `boardId`; do not assume the first match is correct. Once the board is known, use `get_card_by_ticket` with `{"boardId":"1000000000000000001","ticketCode":"WS-BG-005"}`. Pass the returned numeric-string card ID, **not** the ticket code, to mutations such as `add_card_comment`.
 
 Individual card reads include the connected user’s `isSubscribed`, the `coverAttachmentId`, and the `stopwatch` (null or a recorded `total` in seconds plus `startedAt` while running). Attachment metadata includes `canBeCover`. Reading a card does not subscribe the user.
+
+## Discovery investigations
+
+Refresh the tool list on an existing authorized HTTP or stdio connection. There is no new scope or approval. A project manager can create and configure a Discovery and joins on creation. Managers can join themselves; inviting others also requires the admin or projectOwner account role. Full project readers and current members can read shared evidence. **Join before collaborating**: even managers must be members to author questions, answers, notes or Findings. A Discovery invitation does not grant board access. A card link requires independent access to both sides. A member can leave; managers can moderate comments but cannot rewrite someone else's answer. Permanent Discovery deletion is not an MCP tool.
+
+### Start and lead a round
+
+Use string IDs, integer revisions and fresh retry keys (16–128 ASCII letters, digits, underscores or hyphens). The examples show individual calls in order, not an RPC batch. Substitute the returned IDs and revisions; do not assume the head increments without other writers.
+
+```text
+create_discovery {"idempotencyKey":"registration-001","data":{"projectId":"10","title":"Registration","objective":"Decide who may register"}}
+add_discovery_member {"discoveryId":"20","expectedRevision":1,"idempotencyKey":"registration-002","data":{"userId":"31"}}
+link_discovery_card {"discoveryId":"20","expectedRevision":2,"idempotencyKey":"registration-003","data":{"cardId":"40"}}
+update_discovery {"discoveryId":"20","expectedRevision":3,"idempotencyKey":"registration-004","data":{"status":"active"}}
+save_discovery_topic {"discoveryId":"20","expectedRevision":4,"idempotencyKey":"registration-005","data":{"title":"Eligibility","position":1}}
+batch_discovery_questions {"discoveryId":"20","expectedRevision":5,"idempotencyKey":"registration-006","data":{"items":[{"action":"saveQuestion","data":{"topicId":"51","type":"text","prompt":"Who may register?"}}]}}
+publish_discovery_questions {"discoveryId":"20","expectedRevision":6,"idempotencyKey":"registration-007","data":{"questionIds":["61"]}}
+```
+
+Shared writes return `{id,revision,recordIds}`: the Discovery ID, committed head and any returned record IDs in order. All except creation require `discoveryId` and the current `expectedRevision`. Retry a lost response **on the same grant with the same tool, key and arguments** within 24 hours. An authorized replay includes `replayed:true`; a conflicting key fails. If pending or unknown, check Planner before any new attempt. After a stale write, re-read, reconcile and use a new key. One atomic question batch accepts 1–20 saves or publications in one workspace; a publish item is `{"action":"publish","data":{"questionIds":["61"]}}`. Each published ID counts toward 20. The account budget is charged per question for batches/publications, otherwise per request. On HTTP 429 wait the indicated seconds; split batches larger than your allowance. A rejected batch publishes nothing. This is separate from mixed card batches.
+
+Other tools use that same write envelope with these `data` fields:
+
+| Tool | Fields and behavior |
+| --- | --- |
+| `update_discovery` | `title`, `objective`, `description`, `scope` or `status` (draft, active, completed, archived). Prepare in Draft; activate for interviews. Reopen to resume. Archived content is read-only. |
+| `remove_discovery_member`, `unlink_discovery_card` | `userId` or `cardId` respectively. Unlinking never modifies the ticket. |
+| `save_discovery_topic`, `save_discovery_question` | Add or edit by optional `id`. Topic: title, introduction and position. Question: topicId, optional parentId and position, prompt, type (text, single, multiple or yesNo), options for choices. Changing a published prompt requires explicit `reopen:true`. |
+| `move_discovery_question` | questionId, topicId, parentId (null for root), position. |
+| `answer_discovery_question` | questionId, current promptVersion, text or choices (yes/no for yesNo) or alternative, optional explanation and fileIds. Submits or revises only your independent answer. Never reads or consumes personal browser drafts or their staged files. |
+| `save_discovery_comment`, `remove_discovery_comment` | Save: answerId, text, optional mentionUserIds and existing id. Remove: commentId. History is retained. |
+| `transition_discovery_question` | questionId, state (open, clarification, resolved or obsolete), reason, optional mentionUserIds, conclusion, branch or replacementId. A conclusion cites evidence, e.g. `{"text":"Customers only","evidence":[{"answerId":"72","revision":12}]}`. |
+| `save_discovery_document` | type (notes or findings), text (complete replacement, up to 256 KiB UTF-8). |
+| `create_discovery_snapshot` | title, reason, summary. Captures the expected shared revision before recording the snapshot event. No restore. |
+
+When replies disagree, record the conflict in notes, mention a current member on the answer and request a decision. For example, send `{"questionId":"61","state":"clarification","reason":"Do guests qualify?","mentionUserIds":["31"]}` as transition data. Add a targeted child with `parentId:"61"`. Do not infer approval or impersonate a respondent. Cite the resulting human evidence before resolving. Capture a snapshot before changing direction, compare after edits, review flagged conclusions and update Findings.
+
+### Read and resume on demand
+
+- `list_discoveries` accepts optional projectId or cardId. `get_discovery {"discoveryId":"20"}` returns the brief, progress and an actor-bound checkpoint. Save it before starting a round.
+- `list_discovery_records {"discoveryId":"20","section":"questions","filter":"outstanding","limit":10}` reads members, links, topics, questions, answers, comments, sources, documents or snapshots by section. Filter questions by state, unanswered, outstanding or review, topicId and/or parentId; filter answers by questionId and comments by answerId. For captured records or a captured summary, add snapshotId.
+- `get_discovery_history` takes discoveryId, kind (singular, e.g. answer) and entityId. For link history use the listed card ID, including across unlink/relink cycles; current card access is always required. `compare_discovery_snapshots` takes discoveryId, snapshotId and optional toSnapshotId; omit the latter to compare with the current head pinned on the first page.
+- On a later manual or externally scheduled invocation, call `get_discovery_changes {"discoveryId":"20","checkpoint":"<saved>","limit":10}`. Follow every page through the fixed upper revision. Only replace the saved checkpoint when the final page returns its successor. Later commits belong to the next poll. Polling does not mark human notifications read. No embedded AI, scheduler or webhook is needed.
+- Paged lists, history, comparisons and changes accept limit 1–50 (default 20). For all metadata tools repeat the **same arguments** plus `cursor:nextCursor` until null. A large page instead returns `jsonPart` fragments (up to 16,384 UTF-16 units each); concatenate in order through `partComplete:true`, then JSON-parse that page once. Keep the final response's checkpoint and nextCursor separately. Never mix versions: discard incomplete fragments on a stale cursor and restart; for an invalid checkpoint request a fresh summary and reconcile shared state. A different account starts from its own summary, not another person's cursor or credentials.
+
+### Explicit Discovery bytes
+
+Metadata contains no bytes. These tools run entirely over MCP, with a 16 MiB per-file transfer ceiling, server storage limits and up to 49,152 bytes per chunk. Keep each transfer on the same connection and server process.
+
+1. `begin_discovery_upload {"discoveryId":"20","expectedRevision":9,"filename":"evidence.txt","size":5,"idempotencyKey":"registration-file-01"}` reserves a shared source. Include questionId to stage for an MCP answer instead. Repeat identical inputs to resume a live upload. Card and Discovery uploads share one slot per account and four per server process; idle uploads expire after 30 minutes.
+2. `write_discovery_chunk {"discoveryId":"20","uploadId":"<returned>","offset":0,"dataBase64":"YWJj"}`, then send `"ZGU="` at nextOffset 3. Retry identical parts safely. To abandon, use `cancel_discovery_upload` with discoveryId and uploadId.
+3. `finish_discovery_upload` takes discoveryId, uploadId and the original idempotencyKey. Retry a lost finish with those exact arguments, not a new upload. Use the returned id as fileId. Refresh the summary after publishing a shared source.
+4. `download_discovery_file` takes discoveryId and fileId. Alternatively `export_discovery_findings` takes discoveryId, format (`md` or `pdf`) and optional snapshotId. Both return a downloadId, filename, MIME type and size. One download per grant (four per process) expires after five minutes of inactivity or when replaced. Each successful authorized chunk read resets the idle timer.
+5. `read_discovery_chunk` takes discoveryId, downloadId, offset (start at 0) and optional byte limit. Decode each dataBase64 separately and append in order until nextOffset is null. Access is checked for each part. After expiry or restart, start over; do not splice different exports together.
 
 ## Card write tools
 

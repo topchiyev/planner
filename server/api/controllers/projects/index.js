@@ -8,7 +8,7 @@
  * /projects:
  *   get:
  *     summary: Get all accessible projects
- *     description: Retrieves all projects the current user has access to, including managed projects, membership projects, and shared projects (for admins).
+ *     description: Retrieves all projects the current user has access to, including managed projects, membership projects, shared projects (for admins), and identity-only shells for Discovery members.
  *     tags:
  *       - Projects
  *     operationId: getProjects
@@ -96,11 +96,17 @@ module.exports = {
       fullProjectIds,
       memberOrManagedProjectIds,
       sharedProjects,
+      discoveryProjectIds = [],
       partialBoards,
       memberships: boardMemberships,
     } = await getWorkspaceReadScope(currentUser);
     const projects = [...(await Project.qm.getByIds(memberOrManagedProjectIds)), ...sharedProjects];
     const existingProjectIds = sails.helpers.utils.mapRecords(projects);
+    // Discovery-only projects have no project-level includes or board subscriptions.
+    const shellIds = _.difference(discoveryProjectIds, existingProjectIds);
+    const shells = shellIds.length
+      ? await Project.find({ id: shellIds }).select(['id', 'name'])
+      : [];
     const fullyVisibleBoards = await Board.qm.getByProjectIds(fullProjectIds);
     const boards = [...fullyVisibleBoards, ...partialBoards];
 
@@ -142,7 +148,7 @@ module.exports = {
     });
 
     return {
-      items: projects,
+      items: [...projects, ...shells.map(({ id, name }) => ({ id, name }))],
       included: {
         projectManagers,
         baseCustomFieldGroups,

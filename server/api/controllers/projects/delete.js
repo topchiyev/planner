@@ -8,7 +8,7 @@
  * /projects/{id}:
  *   delete:
  *     summary: Delete project
- *     description: Deletes a project. The project must not have any boards. Requires project manager permissions.
+ *     description: Deletes a project. The project must not have any boards or discoveries. Requires project manager permissions.
  *     tags:
  *       - Projects
  *     operationId: deleteProject
@@ -45,6 +45,9 @@
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
+  MUST_NOT_HAVE_DISCOVERIES: {
+    mustNotHaveDiscoveries: 'Must not have discoveries',
+  },
   PROJECT_NOT_FOUND: {
     projectNotFound: 'Project not found',
   },
@@ -62,6 +65,9 @@ module.exports = {
   },
 
   exits: {
+    mustNotHaveDiscoveries: {
+      responseType: 'unprocessableEntity',
+    },
     projectNotFound: {
       responseType: 'notFound',
     },
@@ -91,6 +97,7 @@ module.exports = {
         actorUser: currentUser,
         request: this.req,
       })
+      .intercept('mustNotHaveDiscoveries', () => Errors.MUST_NOT_HAVE_DISCOVERIES)
       .intercept('mustNotHaveBoards', () => Errors.MUST_NOT_HAVE_BOARDS);
 
     if (!project) {

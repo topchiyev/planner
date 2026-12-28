@@ -1,0 +1,115 @@
+:global(#app) .wrapper {
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  section,
+  article,
+  details {
+    border-top: 1px solid var(--divider);
+    margin-block: 12px;
+    padding-block: 12px 0;
+  }
+
+  summary {
+    cursor: pointer;
+    padding: 6px;
+  }
+
+  summary:hover,
+  .evidence:target {
+    background: var(--selection);
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  small,
+  .muted {
+    color: var(--text-muted);
+  }
+
+  small {
+    font-size: 0.9em;
+  }
+
+  button,
+  select,
+  input {
+    max-width: 100%;
+  }
+
+  select {
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: 4px;
+    color: var(--text);
+    padding: 8px;
+  }
+
+  input[type='file'] {
+    display: block;
+    margin-block: 8px;
+  }
+
+  .row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block: 10px;
+
+    h3 {
+      margin: 0;
+    }
+  }
+
+  .editor {
+    --g-md-editor-padding: 6px 12px;
+    --g-md-toolbar-padding: 6px 12px;
+
+    :global(.g-md-markup-editor) {
+      border: 1px solid var(--divider);
+      border-radius: 4px;
+    }
+
+    :global(.g-md-markup-editor__editor) {
+      background: var(--surface);
+      min-height: 200px;
+    }
+  }
+
+  .reader {
+    overflow-x: auto;
+    padding: 4px;
+
+    th,
+    td {
+      border: 1px solid var(--divider);
+      padding: 6px 10px;
+    }
+  }
+
+  .evidence,
+  blockquote {
+    border-inline-start: 3px solid var(--divider);
+    margin: 8px 0;
+    padding: 8px;
+  }
+
+  .diff {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+
+    pre {
+      background: var(--surface);
+      max-height: 28rem;
+      overflow: auto;
+      padding: 8px;
+      white-space: pre-wrap;
+    }
+  }
+}

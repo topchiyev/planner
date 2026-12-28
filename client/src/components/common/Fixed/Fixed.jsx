@@ -16,14 +16,14 @@ import BoardActions from '../../boards/BoardActions';
 import styles from './Fixed.module.scss';
 
 const Fixed = React.memo(() => {
-  const { projectId } = useSelector(selectors.selectPath);
+  const { projectId, discoveryId } = useSelector(selectors.selectPath);
   const board = useSelector(selectors.selectCurrentBoard);
 
   return (
     <div className={styles.wrapper}>
       <Header />
       <Favorites />
-      {projectId === undefined && <HomeActions />}
+      {projectId === undefined && discoveryId === undefined && <HomeActions />}
       {projectId && <Project />}
       {board && !board.isFetching && <BoardActions />}
     </div>

@@ -1,0 +1,29 @@
+:global(#app) {
+  .group {
+    border-bottom: 1px solid var(--divider);
+    color: var(--text);
+    overflow-wrap: anywhere;
+    padding: 8px 12px;
+
+    :focus-visible {
+      outline: 2px solid currentColor;
+    }
+  }
+
+  .link {
+    color: var(--text);
+    display: block;
+    margin: 4px 0;
+    padding: 6px 0;
+    text-decoration: underline;
+
+    &:hover {
+      background: var(--selection);
+    }
+  }
+
+  .topics {
+    color: var(--text-muted);
+    margin-inline-start: 8px;
+  }
+}
