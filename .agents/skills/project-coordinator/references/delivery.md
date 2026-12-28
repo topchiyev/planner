@@ -6,6 +6,12 @@ Start with a specific action or trigger and the result its caller can observe. R
 
 Follow the path from input to outcome. Depending on the project, that might be a screen interaction, command invocation, API call, or scheduled job. Locate the source of the data, who decides eligibility and ordering, where values are transformed or persisted, and who consumes them. Look for indirect consumers such as routing, deduplication, and saved configuration. For a UI, trace navigation, selection, scrolling, and responsive behavior in the closest peer screen before introducing local state or styles.
 
+## Design and evaluate the user journey
+
+For a significant UI change, give the UI/UX Expert the user's goal and permissions, the closest existing screen and a representative example. Ask for the shortest workable sequence, the primary action and feedback at each step, and checks for failures and restricted access. The Architect incorporates agreed behavior into the plan; the Developer implements it.
+
+When the screen is ready, compare the same task on narrow and desktop viewports in both themes. Supply the revision, screenshots and interaction evidence, including keyboard focus and recovery from an error. Ask the expert to separate observed obstacles from unverified risks and optional polish. Route findings by user impact and recheck fixes on the original task.
+
 ## Settle the contract
 
 For a disputed behavior, record the current observation, the requirement or code that explains it, and a concrete input with the possible outcomes. Identify the decision owner when the evidence leaves a material product choice open. Continue work that is independent of that choice.

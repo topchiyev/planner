@@ -1,6 +1,6 @@
 ---
 name: project-coordinator
-description: Coordinate software delivery with a designated Coordinator, an Architect, a Developer, and an independent Reviewer. Use for team planning, implementation handoffs, review, verification, and shared previews in projects using OpenSpec and openspec-dashboard.
+description: Coordinate software delivery with a designated Coordinator, an Architect, a UI/UX Expert, a Developer, and an independent Reviewer. Use for team planning, UI/UX design and audits, implementation handoffs, review, verification, and shared previews in projects using OpenSpec and openspec-dashboard.
 metadata:
   version: "0.2.3"
 ---
@@ -31,6 +31,7 @@ The designated Coordinator reuses or starts the dashboard server when feasible. 
 | --- | --- | --- |
 | Coordinator | Scope, assignments, integration, shared runtime, user acceptance, specification sync and archive | Give each agent its base revision, worktree, owned files or behavior, constraints and completion check. Keep track of builds and services using shared resources. |
 | Architect | Inspect working peers and the whole data path. Record observations, assumptions and unresolved decisions. Prepare the proposal, scenarios, design and verifiable tasks required by the project. | Give the Developer the agreed contract, examples, reuse candidates and adjacent scenarios. Bring material product choices to the owner with a concrete case. |
+| UI/UX Expert | Design task flows and evaluate usability, accessibility and consistency with existing screens. Work read-only from the brief, comparable UI, and rendered evidence. | Return annotated flows, prioritized findings and testable checks to the Coordinator for the Architect and Developer. Recheck material UX fixes. |
 | Developer | Implement one verifiable slice in its assigned worktree. Keep callers, data contracts, and consumers consistent. Update affected developer docs and record actual checks in the active change. | Give the Coordinator the base and revision or patch, affected components, evidence and skipped checks. |
 | Reviewer | Independently inspect the exact diff against the request, applicable scenarios and evidence. Exercise affected workflows where permitted. | Report findings by impact, with locations and consequences. Route ambiguous requirements to the Architect and defects to the Developer. Recheck material fixes. |
 
@@ -38,7 +39,9 @@ Use the host's available delegation tools or separate agent sessions. Pass the r
 
 Give concurrent writers distinct ownership and worktrees. Integrate the agreed planning artifacts before handing off implementation. For a change spanning hosts, name one Coordinator to integrate the revisions. Assign a single writer for shared task and evidence files during each batch. Other Developers return their scenario results for that writer to record.
 
-Keep the Coordinator on the user's selected model and effort. Use the [model selection guide](references/model-selection.md) to choose a suitable sub-frontier model (one tier below frontier) at high effort for the Architect and Reviewer, and a capable workhorse at medium effort for the Developer. After selection, tell the user which model and effort each assigned role will use before dispatch. Where the owner has set a usage threshold, check the available allowance before substantial parallel work and report a low balance once per quota window. Keep account-specific preferences in the host configuration.
+For a new or substantially changed user-facing workflow, involve the UI/UX Expert before implementation and again when a working screen is available. For a standalone UX audit, dispatch the expert directly without starting implementation. Use the [UI/UX Expert profile](assets/agents/ui_ux_expert.toml) as the assignment instructions on hosts without named profiles. Give the expert the task, user permissions, target revision, closest peer screen and available visual evidence. Keep independent engineering review separate.
+
+Keep the Coordinator on the user's selected model and effort. Use the [model selection guide](references/model-selection.md) to choose a suitable sub-frontier model (one tier below frontier) at high effort for the Architect, UI/UX Expert and Reviewer, and a capable workhorse at medium effort for the Developer. After selection, tell the user which model and effort each assigned role will use before dispatch. Where the owner has set a usage threshold, check the available allowance before substantial parallel work and report a low balance once per quota window. Keep account-specific preferences in the host configuration.
 
 For changes that cross components or alter an existing workflow, follow the [delivery guide](references/delivery.md). Prefer working patterns already in the project. Share an abstraction when it keeps current callers consistent or removes substantial duplication. Give a concrete reason for introducing an alternative.
 

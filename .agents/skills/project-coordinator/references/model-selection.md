@@ -6,10 +6,11 @@ Resolve model and effort independently. Use the Coordinator session's current se
 | --- | --- | --- |
 | Coordinator | User-selected session model | User-selected session effort |
 | Architect | Suitable sub-frontier model for planning and software reasoning | High |
+| UI/UX Expert | Suitable model for interaction design and usability review with image input for visual assessments | High |
 | Developer | Current balanced coding workhorse one tier below frontier, with the tools and context needed to implement and verify the change | Medium |
 | Reviewer | Suitable sub-frontier model for independent software review | High |
 
-**Planner project override:** Use GPT-6.3 Astra (`openai-codex/gpt-6.3-astra`) for all agents, including the Coordinator. Keep the Coordinator's selected effort, use high effort for Architect and Reviewer, and medium effort for Developers. This explicit project selection takes precedence over the tier defaults above. If Astra is unavailable, ask the owner before substituting another model.
+**Planner project override:** Use GPT-6.3 Astra (`openai-codex/gpt-6.3-astra`) for all agents, including the Coordinator. Keep the Coordinator's selected effort, use high effort for Architect, UI/UX Expert and Reviewer, and medium effort for Developers. This explicit project selection takes precedence over the tier defaults above. If Astra is unavailable, ask the owner before substituting another model.
 
 ## Discover what the host can use
 
@@ -23,7 +24,7 @@ Use the requested `high` or `medium` value when the execution surface exposes it
 
 ## Handle gaps in availability
 
-- If no suitable sub-frontier model is selectable for the Architect or Reviewer, prefer a suitable frontier model at high effort or its documented equivalent. Report the fallback.
+- If no suitable sub-frontier model is selectable for the Architect, UI/UX Expert or Reviewer, prefer a suitable frontier model at high effort or its documented equivalent. Report the fallback.
 - If no suitable workhorse is available, use the frontier model at medium or its documented equivalent for the Developer. If only one suitable model is selectable, reuse it across roles and vary effort where supported.
 - If discovery is incomplete, including when offline, choose from known selectable models using the latest accessible metadata. If the tier cannot be established, use a known suitable host default. When the runtime controls a setting, inherit its default and state the actual model or effort if visible.
 - If a setting is rejected at dispatch, refresh availability once and retry with a supported fallback. If the host can only provide the current session, apply the skill's single-session handoff and review guidance.
