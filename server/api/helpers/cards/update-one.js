@@ -5,6 +5,9 @@
 
 module.exports = {
   inputs: {
+    expectedBoardId: {
+      type: 'string',
+    },
     record: {
       type: 'ref',
       required: true,
@@ -127,7 +130,7 @@ module.exports = {
     } else {
       const { webhooks = await Webhook.qm.getAll() } = inputs;
 
-      if (!_.isNil(values.position)) {
+      if (!inputs.expectedBoardId && !_.isNil(values.position)) {
         const cards = await Card.qm.getByListId(list.id, {
           exceptIdOrIds: inputs.record.id,
         });
@@ -233,17 +236,30 @@ module.exports = {
         values.listChangedAt = new Date().toISOString();
       }
 
-      const updateResult = await Card.qm.updateOne(
-        { id: inputs.record.id, boardId: inputs.record.boardId },
-        values,
-      );
+      const criteria = { id: inputs.record.id, boardId: inputs.record.boardId };
+      if (inputs.expectedBoardId) {
+        // Pin both ends of a preflighted move. Keep listId even for a reorder
+        // so updateOne checks the source and locks the destination in one transaction.
+        if (values.board || list.boardId !== inputs.expectedBoardId) return null;
+        criteria.boardId = inputs.expectedBoardId;
+        criteria.listId = inputs.record.listId;
+        values.listId = list.id;
+      }
+      const updateResult = await Card.qm.updateOne(criteria, values, {
+        positionUnderLock: !!inputs.expectedBoardId,
+      });
 
       ({ card } = updateResult);
-      const { tasks } = updateResult;
+      const { tasks, repositions = [] } = updateResult;
 
       if (!card) {
         return card;
       }
+      repositions.forEach(({ record, position }) => {
+        sails.sockets.broadcast(`board:${board.id}`, 'cardUpdate', {
+          item: { id: record.id, position },
+        });
+      });
 
       if (values.board) {
         const labels = await Label.qm.getByBoardId(card.boardId);

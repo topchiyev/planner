@@ -44,6 +44,12 @@ module.exports = {
       type: 'number',
       required: true,
     },
+    cost: {
+      type: 'number',
+      defaultsTo: 1,
+      min: 1,
+      isInteger: true,
+    },
   },
 
   sync: true,
@@ -55,19 +61,20 @@ module.exports = {
       sweep(now);
     }
 
-    const bucket = buckets.get(inputs.key);
-
+    let bucket = buckets.get(inputs.key);
     if (!bucket || bucket.expiresAt <= now) {
-      buckets.set(inputs.key, {
-        count: 1,
-        expiresAt: now + inputs.windowSeconds * 1000,
-      });
-
-      return { count: 1, isExceeded: inputs.max < 1 };
+      bucket = { count: 0, expiresAt: now + inputs.windowSeconds * 1000 };
+      buckets.set(inputs.key, bucket);
     }
 
-    bucket.count += 1;
-
-    return { count: bucket.count, isExceeded: bucket.count > inputs.max };
+    // Admit the whole operation or leave the remaining capacity for smaller calls.
+    const count = bucket.count + inputs.cost;
+    const isExceeded = count > inputs.max;
+    if (!isExceeded) bucket.count = count;
+    return {
+      count,
+      isExceeded,
+      retryAfterSeconds: isExceeded ? Math.ceil((bucket.expiresAt - now) / 1000) : 0,
+    };
   },
 };

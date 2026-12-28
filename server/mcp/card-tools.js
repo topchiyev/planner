@@ -74,6 +74,7 @@ const cardTools = [
   }),
   writeTool({
     name: 'edit_card',
+    type: 'card',
     description: 'Set card fields without changing the card placement.',
     action: cardUpdate,
     schema: z.strictObject({ id, ...editable }),
@@ -155,6 +156,7 @@ const cardTools = [
   }),
   writeTool({
     name: 'move_card',
+    type: 'card',
     description:
       'Move one card to a list. Supply boardId for cross-board moves (Generic cards only).',
     action: cardUpdate,

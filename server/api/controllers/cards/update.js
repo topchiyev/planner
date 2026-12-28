@@ -226,7 +226,7 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const { currentUser } = this.req;
+    const { currentUser, expectedBoardId } = this.req;
     if (
       ['ticketCode', 'ticketIndex', 'ticketKind'].some(
         (key) =>
@@ -242,6 +242,15 @@ module.exports = {
 
     let { card } = pathToProject;
     const { list, board, project } = pathToProject;
+    // Internal constraint from batch admission, never an HTTP input.
+    if (
+      expectedBoardId &&
+      (board.id !== expectedBoardId ||
+        card.boardId !== expectedBoardId ||
+        (inputs.boardId && inputs.boardId !== expectedBoardId))
+    ) {
+      throw Errors.CARD_NOT_FOUND;
+    }
 
     let boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
       board.id,
@@ -334,6 +343,7 @@ module.exports = {
         board,
         list,
         record: card,
+        expectedBoardId,
         values: {
           ...values,
           project: nextProject,

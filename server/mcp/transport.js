@@ -22,7 +22,7 @@ const createMcpHandler = ({
   baseUrl,
   authorize,
   challenge = 'Bearer',
-  allowRequest = () => true,
+  checkLimit = () => ({ isExceeded: false }),
   registerTools = () => {},
 }) => {
   const { host, origin, protocol, hostname } = new URL(baseUrl);
@@ -42,8 +42,19 @@ const createMcpHandler = ({
       res.setHeader('WWW-Authenticate', challenge);
       return reject(res, 401, 'MCP authorization required');
     }
-    if (!allowRequest(grant)) {
-      return reject(res, 429, 'MCP rate limit exceeded');
+    const { method, params } = req.body || {};
+    const items = params?.arguments?.items;
+    const bulk = method === 'tools/call' && params?.name === 'bulk_card_commands';
+    const cost = bulk && Array.isArray(items) && items.length ? items.length : 1;
+    const { isExceeded, retryAfterSeconds } = checkLimit(grant, cost);
+    if (isExceeded) {
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      const split = cost > 1 ? ' Split the batch if it exceeds the account limit.' : '';
+      return reject(
+        res,
+        429,
+        `MCP rate limit exceeded. Retry after ${retryAfterSeconds} second${retryAfterSeconds === 1 ? '' : 's'}.${split}`,
+      );
     }
     if (Array.isArray(req.body)) {
       return reject(res, 400, 'MCP request batches are not supported');

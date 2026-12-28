@@ -211,7 +211,7 @@ const update = async (criteria, values) => {
   return { cards };
 };
 
-const updateOne = async (criteria, values) => {
+const updateOne = async (criteria, values, { positionUnderLock = false } = {}) => {
   if (values.listId || values.boardId || !_.isUndefined(values.isClosed)) {
     return transaction(async () => {
       if (values.listId || values.boardId) {
@@ -225,7 +225,25 @@ const updateOne = async (criteria, values) => {
           return { card: null };
         }
       }
-      const card = await Card.updateOne(criteria).set({ ...values });
+      // Read neighbors only after locking the destination. On a transaction
+      // retry compute from the original requested position and a fresh snapshot.
+      const changes = { ...values };
+      let repositions = [];
+      if (positionUnderLock && !_.isNil(values.position)) {
+        const neighbors = await getByListId(values.listId, { exceptIdOrIds: criteria.id });
+        const placement = sails.helpers.utils.insertToPositionables(values.position, neighbors);
+        changes.position = placement.position;
+        repositions = placement.repositions;
+      }
+      const card = await Card.updateOne(criteria).set(changes);
+      if (card) {
+        // Guarded moves must not reposition neighbors on a failed placement.
+        // eslint-disable-next-line no-restricted-syntax
+        for (const { record, position } of repositions) {
+          // eslint-disable-next-line no-await-in-loop
+          await Card.updateOne({ id: record.id, listId: record.listId }).set({ position });
+        }
+      }
 
       let tasks;
       if (!_.isUndefined(values.isClosed) && card) {
@@ -238,7 +256,7 @@ const updateOne = async (criteria, values) => {
           .fetch();
       }
 
-      return { card, tasks };
+      return { card, tasks, repositions };
     });
   }
 

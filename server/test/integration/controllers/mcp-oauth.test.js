@@ -18,6 +18,10 @@ const request = require('supertest');
 
 const { AccessTokenSteps } = require('../../../constants');
 const { hash } = require('../../../mcp/oauth-store');
+const searchCases = require('./mcp-search.cases');
+const stdioCases = require('./mcp-stdio.cases');
+const fileCases = require('./mcp-files.cases');
+const bulkCases = require('./mcp-bulk.cases');
 
 const REDIRECT = 'http://127.0.0.1:8123/callback';
 const INIT = {
@@ -54,7 +58,20 @@ describe('Planner MCP OAuth', () => {
     return body.result.tools.map(({ name }) => name);
   };
 
+  let priorLimits;
   before(async () => {
+    // Each run exercises many independent flows through the same fixture accounts.
+    const { custom } = sails.config;
+    priorLimits = _.pick(custom, [
+      'mcpRequestsPerMinute',
+      'authRateLimitMaxPerIp',
+      'authRateLimitMaxPerIdentifier',
+    ]);
+    Object.assign(custom, {
+      mcpRequestsPerMinute: 1000,
+      authRateLimitMaxPerIp: 100,
+      authRateLimitMaxPerIdentifier: 50,
+    });
     api = request(sails.hooks.http.app);
     origin = sails.config.custom.baseUrl;
     host = new URL(origin).host;
@@ -75,6 +92,10 @@ describe('Planner MCP OAuth', () => {
         token_endpoint_auth_method: 'none',
       })
       .expect(201));
+  });
+
+  after(() => {
+    Object.assign(sails.config.custom, priorLimits);
   });
 
   const begin = (scope, overrides = {}) => {
@@ -212,7 +233,7 @@ describe('Planner MCP OAuth', () => {
       .expect('Referrer-Policy', 'same-origin')
       .expect(
         200,
-        /Create and modify cards and upload files where your Planner permissions allow it/,
+        /Create, edit and trash cards.*Only permanent card deletion requires your further approval/,
       );
     await form(interaction, 'approve', browserCookies).set('Origin', 'null').expect(403);
     const decline = await form(interaction, 'decline', browserCookies).expect(303);
@@ -579,6 +600,7 @@ describe('Planner MCP OAuth', () => {
     });
     await succeeded('edit_card_comment', { id: commentId, text: 'Edited comment' });
     await succeeded('remove_card_comment', { id: commentId });
+    assert.equal(await Comment.findOne(commentId), undefined);
     const { id: checklistId } = await succeeded('add_card_checklist', {
       cardId: id,
       name: 'Checklist',
@@ -596,6 +618,9 @@ describe('Planner MCP OAuth', () => {
     await denied('edit_checklist_task', { id: taskId, position: -1 });
     await succeeded('remove_checklist_task', { id: taskId });
     await succeeded('remove_card_checklist', { id: checklistId });
+    assert.equal(await Task.findOne(taskId), undefined);
+    assert.equal(await TaskList.findOne(checklistId), undefined);
+    assert.ok(await Card.findOne(id));
 
     const group = await CustomFieldGroup.create({
       cardId: id,
@@ -780,6 +805,38 @@ describe('Planner MCP OAuth', () => {
       token = body.access_token;
       first = await fixture();
       second = await fixture();
+    });
+
+    it('uses current permissions for both legacy scope forms without further consent', async () => {
+      const session = await signIn(account);
+      const { code, verifier } = await grant(session, 'workspace:read cards:write');
+      const { body } = await exchange(code, verifier).expect(200);
+      const grants = [token, body.access_token];
+      const [readTools, writeTools] = await Promise.all(grants.map(toolNames));
+      assert.deepEqual(readTools, writeTools);
+      const page = await call('get', '/mcp/oauth/connections')
+        .set('Cookie', session.join('; '))
+        .expect(200);
+      assert.match(page.text, /within your current Planner permissions/);
+      assert.doesNotMatch(page.text, /workspace:read/);
+
+      const { card, membership } = await fixture();
+      const edit = async (bearer, name) =>
+        (
+          await rpc(bearer, {
+            jsonrpc: '2.0',
+            id: 3,
+            method: 'tools/call',
+            params: { name: 'edit_card', arguments: { id: card.id, name } },
+          }).expect(200)
+        ).body.result;
+      assert.equal((await edit(token, 'Allowed')).structuredContent.id, card.id);
+      assert.equal((await edit(body.access_token, 'Permitted')).structuredContent.id, card.id);
+      await BoardMembership.updateOne(membership.id).set({ role: BoardMembership.Roles.VIEWER });
+      const denied = await Promise.all(grants.map((bearer) => edit(bearer, 'Denied')));
+      denied.forEach((result) => assert.equal(result.isError, true));
+      assert.equal((await Card.findOne(card.id)).name, 'Permitted');
+      await BoardMembership.destroyOne(membership.id);
     });
 
     it('scopes names, kind filters and continuation pages to the selected board', async () => {
@@ -1014,6 +1071,7 @@ describe('Planner MCP OAuth', () => {
     const approvalPath = async () => {
       const result = await requestDeletion(card.id);
       assert.equal(result.structuredContent.status, 'pending_approval');
+      assert.equal((await Card.findOne(card.id)).listId, trash.id);
       return new URL(result.structuredContent.approvalUrl).pathname;
     };
     const decide = (path, decision) => browser('post', `${path}/${decision}`).set('Origin', origin);
@@ -1062,14 +1120,164 @@ describe('Planner MCP OAuth', () => {
     assert.equal(next.ticketCode, 'WS-BG-002');
   });
 
+  it('reserves the full batch cost across connections before dispatch', async function rateLimit() {
+    this.timeout(10000);
+    const editor = await User.qm.createOne({
+      email: 'mcp-budget@example.test',
+      name: 'Budget',
+      role: User.Roles.BOARD_USER,
+      password: await bcrypt.hash(password, 4),
+      isTotpEnabled: true,
+      totpSecret: otpSecret,
+    });
+    const { project } = await Project.qm.createOne({ name: 'Budget' }, { user });
+    const { board } = await Board.qm.createOne(
+      { projectId: project.id, name: 'Budget', position: 100 },
+      { user },
+    );
+    await BoardMembership.qm.createOne({
+      boardId: board.id,
+      projectId: project.id,
+      userId: editor.id,
+      role: BoardMembership.Roles.EDITOR,
+    });
+    const list = await List.qm.createOne({
+      boardId: board.id,
+      type: List.Types.ACTIVE,
+      position: 1,
+      name: 'Budget',
+    });
+    if (!(await InternalConfig.qm.getOneMain()).isInitialized) await signIn();
+    const session = await signIn(editor);
+    const connect = async () => {
+      const { code, verifier } = await grant(session, 'workspace:read');
+      return (await exchange(code, verifier).expect(200)).body.access_token;
+    };
+    const first = await connect();
+    const second = await connect();
+    const items = [1, 2].map((position) => ({
+      operation: 'create_card',
+      listId: list.id,
+      name: 'Charged',
+      type: 'story',
+      position,
+      idempotencyKey: `budget-fixture-item-${position}`,
+    }));
+    const batch = {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'bulk_card_commands', arguments: { items } },
+    };
+    const { mcpRequestsPerMinute } = sails.config.custom;
+    try {
+      sails.config.custom.mcpRequestsPerMinute = 3;
+      // Prime this account with a short first window, without changing the app clock.
+      sails.helpers.utils.checkRateLimit.with({
+        key: `mcp:user:${editor.id}`,
+        windowSeconds: 1,
+        max: 3,
+      });
+      await rpc(first).expect(200);
+      const denied = await rpc(second, batch).expect(429).expect('Retry-After', '1');
+      assert.match(denied.body.error.message, /Retry after 1 second/);
+      assert.equal(await Card.count({ listId: list.id }), 0);
+      await rpc(second).expect(200);
+      await rpc(first).expect(429);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1050);
+      });
+      const accepted = await rpc(second, batch).expect(200);
+      assert.equal(accepted.body.result.structuredContent.results.length, 2);
+      assert.equal(await Card.count({ listId: list.id }), 2);
+      await rpc(first).expect(200);
+      await rpc(second).expect(429);
+    } finally {
+      sails.config.custom.mcpRequestsPerMinute = mcpRequestsPerMinute;
+    }
+  });
+
+  const exerciseAgentWorkflow = async ({ board, list, editor, peer, viewer }) => {
+    const run = async (agent, name, args) => {
+      const result = await agent.callTool({ name, arguments: args });
+      assert.equal(result.isError, undefined, name);
+      return result.structuredContent;
+    };
+    const description = `${'🗂'.repeat(8192)}end of text`;
+    const items = [
+      {
+        operation: 'create_card',
+        listId: list.id,
+        name: 'Shared work',
+        type: 'project',
+        description,
+        position: 15,
+        idempotencyKey: 'combined-sdk-create',
+      },
+    ];
+    const { results } = await run(editor, 'bulk_card_commands', { items });
+    const [{ id, status }] = results;
+    assert.equal(status, 'success');
+    const replay = await run(peer, 'bulk_card_commands', { items });
+    assert.equal(replay.results[0].status, 'replayed');
+    assert.equal(replay.results[0].id, id);
+
+    const { results: hits } = await run(viewer, 'search', {
+      boardId: board.id,
+      query: 'end of text',
+      includeContent: true,
+    });
+    assert.deepEqual(
+      hits.map((hit) => hit.id),
+      [`card:${id}`],
+    );
+    const field = { type: 'card', id, field: 'description' };
+    const first = await run(editor, 'read_record_text', field);
+    assert.ok(first.nextCursor);
+    const last = await run(peer, 'read_record_text', { ...field, cursor: first.nextCursor });
+    assert.equal(first.text + last.text, description);
+    assert.equal(last.nextCursor, null);
+
+    const bytes = randomBytes(101);
+    const { uploadId } = await run(editor, 'begin_attachment_upload', {
+      cardId: id,
+      size: bytes.length,
+      filename: 'shared.bin',
+      idempotencyKey: 'combined-sdk-attachment',
+    });
+    await run(peer, 'write_attachment_chunk', {
+      uploadId,
+      offset: 0,
+      dataBase64: bytes.toString('base64'),
+    });
+    const file = await run(editor, 'finish_attachment_upload', { uploadId });
+    const read = await run(viewer, 'read_attachment_chunk', { id: file.id, offset: 0 });
+    assert.deepEqual(Buffer.from(read.dataBase64, 'base64'), bytes);
+    const denied = await run(viewer, 'bulk_card_commands', {
+      items: [
+        { operation: 'edit_card', id, name: 'Denied', idempotencyKey: 'combined-sdk-denied' },
+      ],
+    });
+    assert.equal(denied.results[0].status, 'rejected');
+    assert.equal((await Card.findOne(id)).name, 'Shared work');
+    await run(editor, 'delete_attachment', { id: file.id });
+    await run(peer, 'trash_card', { id });
+    const pending = await run(editor, 'request_card_deletion', { id });
+    assert.equal(pending.status, 'pending_approval');
+    assert.ok(await Card.findOne(id));
+  };
+
   it('uses the same tool discovery and card writes through the local SDK HTTP and stdio transports', async function testLocalTransports() {
-    this.timeout(15000);
+    this.timeout(30000);
     const folder = await mkdtemp(join(tmpdir(), 'planner-mcp-test-'));
     const filename = join(folder, 'credentials.json');
     const launcher = join(__dirname, '../../../mcp/stdio.js');
     const env = { PLANNER_MCP_URL: resource, PLANNER_MCP_CREDENTIALS: filename };
     const httpClient = new Client({ name: 'planner-http-test', version: '1' });
     const stdioClient = new Client({ name: 'planner-stdio-test', version: '1' });
+    const peer = new Client({ name: 'planner-stdio-peer', version: '1' });
+    const viewer = new Client({ name: 'planner-viewer', version: '1' });
+    const { uploadsBasePath } = sails.config.custom;
     let setup;
     try {
       const browserCookies = await signIn();
@@ -1080,7 +1288,7 @@ describe('Planner MCP OAuth', () => {
           requestInit: { headers: { authorization: `Bearer ${tokens.access_token}` } },
         }),
       );
-      setup = spawn(process.execPath, [launcher, 'authorize', '--write'], {
+      setup = spawn(process.execPath, [launcher, 'authorize'], {
         env,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
@@ -1119,6 +1327,14 @@ describe('Planner MCP OAuth', () => {
         );
 
       await stdioClient.connect(
+        new StdioClientTransport({
+          command: process.execPath,
+          args: [launcher],
+          env,
+          stderr: 'pipe',
+        }),
+      );
+      await peer.connect(
         new StdioClientTransport({
           command: process.execPath,
           args: [launcher],
@@ -1180,9 +1396,34 @@ describe('Planner MCP OAuth', () => {
           assert.ok(boardPage.structuredContent.items.some((item) => item.id === id));
         }),
       );
+      const account = await User.qm.createOne({
+        email: 'sdk-viewer@example.test',
+        name: 'SDK Viewer',
+        role: User.Roles.BOARD_USER,
+        password: await bcrypt.hash(password, 4),
+        isTotpEnabled: true,
+        totpSecret: otpSecret,
+      });
+      await BoardMembership.qm.createOne({
+        boardId: board.id,
+        projectId: project.id,
+        userId: account.id,
+        role: BoardMembership.Roles.VIEWER,
+      });
+      const auth = await grant(await signIn(account), 'workspace:read');
+      const { body } = await exchange(auth.code, auth.verifier).expect(200);
+      await viewer.connect(
+        new StreamableHTTPClientTransport(new URL(resource), {
+          requestInit: { headers: { authorization: `Bearer ${body.access_token}` } },
+        }),
+      );
+      assert.deepEqual((await viewer.listTools()).tools, stdioTools);
+      sails.config.custom.uploadsBasePath = folder;
+      await exerciseAgentWorkflow({ board, list: from, editor: stdioClient, peer, viewer });
     } finally {
+      sails.config.custom.uploadsBasePath = uploadsBasePath;
       if (setup && setup.exitCode === null) setup.kill();
-      await Promise.all([httpClient.close(), stdioClient.close()]);
+      await Promise.all([httpClient.close(), stdioClient.close(), peer.close(), viewer.close()]);
       await rm(folder, { recursive: true, force: true });
     }
   });
@@ -1235,6 +1476,24 @@ describe('Planner MCP OAuth', () => {
     await rpc(tokens.access_token).expect(401);
     await rpc(refreshed.body.access_token).expect(401);
     await User.updateOne(user.id).set({ isDeactivated: true });
-    await rpc(write.body.access_token).expect(401);
+    try {
+      await rpc(write.body.access_token).expect(401);
+    } finally {
+      await User.updateOne(user.id).set({ isDeactivated: false });
+    }
+  });
+
+  [searchCases, stdioCases, fileCases, bulkCases].forEach((register) => {
+    register({
+      session: () => ({ user, client, resource, otpSecret }),
+      grant,
+      exchange,
+      signIn,
+      password,
+      call,
+      rpc,
+      toolNames,
+      REDIRECT,
+    });
   });
 });

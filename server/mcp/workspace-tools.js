@@ -9,6 +9,12 @@ const { kinds } = require('../utils/ticketing');
 const { isId } = require('../utils/validators');
 const { READ_SCOPE } = require('./oauth-provider');
 const { records } = require('./workspace-records');
+const { hash } = require('./oauth-store');
+const { readCursor } = require('./read-cursor');
+const { searchPage } = require('./search-page');
+
+const cursorInput = z.string().min(1).max(512).optional();
+const textFields = ['description', 'text', 'content'];
 
 const ticketPattern = /^[A-Z][A-Z0-9]{0,15}-(?:FR|CR|BG)-[0-9]{3,16}$/;
 const recordType = z.enum(Object.keys(records));
@@ -49,7 +55,7 @@ const authorizeRead = async (type, row, user) => {
       const list = await findRecord('list', row.listId);
       if (!list || list.boardId !== row.boardId) return null;
       const scope = await authorizeRead('list', list, user);
-      return scope ? { url: link('cards', row.id) } : null;
+      return scope ? { url: link('cards', row.id), boardId: row.boardId } : null;
     }
     default: {
       // Parent pointers are stored by the relevant Planner operation. If a
@@ -67,7 +73,7 @@ const authorizeRead = async (type, row, user) => {
 const present = async (type, row, scope, textLimit = 16384) => {
   const values = baseFields(row, records[type].fields);
   const truncated = [];
-  ['description', 'text', 'content'].forEach((field) => {
+  textFields.forEach((field) => {
     if (typeof values[field] === 'string' && values[field].length > textLimit) {
       values[field] = values[field].slice(0, textLimit);
       truncated.push(field);
@@ -84,6 +90,7 @@ const present = async (type, row, scope, textLimit = 16384) => {
     values.canBeCover = row.type === Attachment.Types.FILE && !!row.data?.image;
   }
   if (type === 'notification' && scope.cardId) values.cardId = scope.cardId;
+  if (type === 'comment') values.boardId = scope.boardId;
   return {
     ...values,
     ...(scope.url && { url: scope.url }),
@@ -148,7 +155,7 @@ const nameOrTicket = (query) => {
 const searchScopes = async (user, boardId) => {
   if (boardId) {
     await get(user, 'board', boardId);
-    return { card: { boardId } };
+    return { card: { board_id: boardId } };
   }
   const { fullProjectIds, memberOrManagedProjectIds, partialBoards } =
     await getWorkspaceReadScope(user);
@@ -157,26 +164,82 @@ const searchScopes = async (user, boardId) => {
     or: [{ projectId: fullProjectIds }, { id: partialBoards.map(({ id: v }) => v) }],
   };
   const fullBoards = await sails.models.board.find(boardCriteria).select(['id']);
-  const cardCriteria = { boardId: fullBoards.map(({ id: v }) => v) };
-  return { project: { id: ids }, board: boardCriteria, card: cardCriteria };
+  const boards = { $in: fullBoards.map(({ id: v }) => v) };
+  return { project: { _id: { $in: ids } }, board: { _id: boards }, card: { board_id: boards } };
 };
 
-const search = async (user, query, boardId) => {
+const excerpt = (value, pattern) => {
+  const offset = pattern ? Math.max(0, value.search(pattern) - 128) : 0;
+  const start = offset && value.codePointAt(offset - 1) > 0xffff ? offset + 1 : offset;
+  const end = start + 512;
+  return value.slice(start, value.codePointAt(end - 1) > 0xffff ? end - 1 : end);
+};
+
+const search = async ({ user, id: grantId }, { query, boardId, includeContent, cursor }) => {
   const scopes = await searchScopes(user, boardId);
+  if (includeContent) scopes.comment = scopes.card;
+  const continuation = readCursor(['search', grantId, query, boardId, includeContent]);
+  const positions = cursor ? continuation.decode(cursor) : {};
+  const pattern = new RegExp(_.escapeRegExp(query), 'iu');
+  const upper = query.toUpperCase();
+  const ticketCode = ticketPattern.test(upper) ? upper : undefined;
   const pages = await Promise.all(
     Object.entries(scopes).map(async ([type, criteria]) => {
-      const match = type === 'card' ? nameOrTicket(query) : { name: { contains: query } };
-      const results = await page(user, type, { and: [criteria, match] }, 15);
-      return results.items.map((row) => ({
-        id: `${type}:${row.id}`,
-        title: row.name,
-        ...(type === 'card' && baseFields(row, ['boardId', 'listId', 'ticketCode'])),
-        url: row.url,
-        text: row.description?.slice(0, 1000) || row.name,
-      }));
+      if (positions[type] === null) return [];
+      const { ids, next } = await searchPage(
+        type,
+        criteria,
+        { pattern, ticketCode, includeContent },
+        positions[type],
+      );
+      positions[type] = next;
+      const rows = await model(type).find({ id: ids }).sort('id ASC');
+      const hits = await Promise.all(
+        rows.map(async (row) => {
+          const scope = await authorizeRead(type, row, user);
+          if (!scope || (boardId && scope.boardId !== boardId)) return null;
+          const common = { id: `${type}:${row.id}`, url: scope.url };
+          if (type === 'comment') {
+            return {
+              ...common,
+              title: `Comment on card ${row.cardId}`,
+              cardId: row.cardId,
+              boardId: scope.boardId,
+              text: excerpt(row.text, pattern),
+            };
+          }
+          return {
+            ...common,
+            title: row.name,
+            ...(type === 'card' && baseFields(row, ['boardId', 'listId', 'ticketCode'])),
+            text: row.description
+              ? excerpt(row.description, includeContent && type === 'card' && pattern)
+              : row.name,
+          };
+        }),
+      );
+      return hits.filter(Boolean);
     }),
   );
-  return { results: pages.flat() };
+  const nextCursor = Object.values(positions).some(Boolean) ? continuation.encode(positions) : null;
+  return { results: pages.flat(), nextCursor };
+};
+
+const readText = async ({ user, id: grantId }, { type, id: recordId, field, cursor }) => {
+  if (!records[type].fields.includes(field)) throw fail('Unsupported text field.');
+  const row = await findRecord(type, recordId);
+  if (!(await authorizeRead(type, row, user))) throw fail('Record not found.');
+  const value = row[field] ?? '';
+  const continuation = readCursor(['text', grantId, type, recordId, field, hash(value)]);
+  const start = cursor ? continuation.decode(cursor) : 0;
+  let end = start;
+  for (let count = 0; count < 8192 && end < value.length; count += 1) {
+    end += value.codePointAt(end) > 0xffff ? 2 : 1;
+  }
+  return {
+    text: value.slice(start, end),
+    nextCursor: end < value.length ? continuation.encode(end) : null,
+  };
 };
 
 const workspaceTools = [
@@ -247,11 +310,27 @@ const workspaceTools = [
     name: 'search',
     scope: READ_SCOPE,
     description:
-      'Search visible names or an exact ticket code. With boardId, return only cards on that board. Check boardId before acting on repeated codes.',
-    schema: { query: z.string().trim().min(1).max(128), boardId: id.optional() },
-    async run({ user }, { query, boardId }) {
-      return search(user, query, boardId);
+      'Search visible names or exact ticket codes. Check boardId for repeated codes. Optional boardId restricts to cards on that board. includeContent also searches descriptions and comments. Repeat with nextCursor as cursor until null.',
+    schema: {
+      query: z
+        .string()
+        .trim()
+        .min(1)
+        .max(128)
+        .refine((value) => !value.includes('\0')),
+      boardId: id.optional(),
+      includeContent: z.boolean().default(false),
+      cursor: cursorInput,
     },
+    run: search,
+  },
+  {
+    name: 'read_record_text',
+    scope: READ_SCOPE,
+    description:
+      'Read a complete visible text field from the start in up to 8192 code points per call. Use a numeric-string ID. Pass nextCursor as cursor until null; restart if stale.',
+    schema: { type: recordType, id, field: z.enum(textFields), cursor: cursorInput },
+    run: readText,
   },
   {
     name: 'fetch',
@@ -260,7 +339,7 @@ const workspaceTools = [
     schema: {
       id: z
         .string()
-        .regex(/^(project|board|card):[1-9][0-9]{0,18}$/)
+        .regex(/^(project|board|card|comment):[1-9][0-9]{0,18}$/)
         .refine((value) => isId(value.split(':')[1] || ''), 'Expected a typed Planner ID.'),
     },
     async run({ user }, { id: typedId }) {
@@ -268,10 +347,12 @@ const workspaceTools = [
       const row = await get(user, type, recordId);
       return {
         id: typedId,
-        title: row.name,
-        text: row.description || row.name,
+        title: type === 'comment' ? `Comment on card ${row.cardId}` : row.name,
+        text: row.text ?? (row.description || row.name),
         url: row.url,
+        ...(row.truncated && { truncated: row.truncated }),
         metadata: baseFields(row, [
+          'cardId',
           'projectId',
           'boardId',
           'listId',

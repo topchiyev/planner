@@ -47,7 +47,7 @@ class S3FileManager {
     await upload.done();
   }
 
-  async read(filePathSegment, { withHeaders = false, rootPathSegment } = {}) {
+  async read(filePathSegment, { withHeaders = false, rootPathSegment, range } = {}) {
     if (rootPathSegment && !filePathSegment.startsWith(`${rootPathSegment.replace(/\/+$/, '')}/`)) {
       throw new Error('Path is outside of the allowed directory');
     }
@@ -55,6 +55,7 @@ class S3FileManager {
     const command = new GetObjectCommand({
       Bucket: sails.config.custom.s3Bucket,
       Key: filePathSegment,
+      ...(range && { Range: `bytes=${range.start}-${range.end}` }),
     });
 
     const result = await this.client.send(command);
@@ -64,6 +65,7 @@ class S3FileManager {
         'Content-Type':
           result.ContentType || mime.lookup(filePathSegment) || 'application/octet-stream',
         'Accept-Ranges': result.AcceptRanges || 'bytes',
+        ...(range && { 'Content-Range': result.ContentRange }),
       };
 
       if (!_.isUndefined(result.ContentLength)) {

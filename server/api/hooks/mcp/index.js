@@ -3,23 +3,23 @@ const { createOAuth } = require('../../../mcp/oauth-http');
 const { registerPlannerTools } = require('../../../mcp/tool-registry');
 const { workspaceTools } = require('../../../mcp/workspace-tools');
 const { cardTools } = require('../../../mcp/card-tools');
-const { attachmentTools, streamUpload, streamDownload } = require('../../../mcp/attachment-tools');
+const { createAttachmentTransfers, streamDownload } = require('../../../mcp/attachment-tools');
+const { bulkCardCommands } = require('../../../mcp/bulk-card-commands');
 const { cardDetailTools } = require('../../../mcp/card-detail-tools');
 const { initializeCommandKeys } = require('../../../mcp/write-command');
-
-const tools = [...workspaceTools, ...cardTools, ...cardDetailTools, ...attachmentTools];
 
 module.exports = function defineMcpHook(sails) {
   let handle;
   let oauth;
   let base;
-  const activeUploads = new Set();
-  const allowRequest = ({ user }) =>
-    !sails.helpers.utils.checkRateLimit.with({
+  let attachments;
+  const checkLimit = ({ user }, cost = 1) =>
+    sails.helpers.utils.checkRateLimit.with({
+      cost,
       key: `mcp:user:${user.id}`,
       windowSeconds: 60,
       max: sails.config.custom.mcpRequestsPerMinute,
-    }).isExceeded;
+    });
 
   return {
     async initialize() {
@@ -46,13 +46,22 @@ module.exports = function defineMcpHook(sails) {
       });
       await Promise.all([oauth.initialize(), initializeCommandKeys()]);
 
+      attachments = await createAttachmentTransfers(oauth.getGrant);
+      const tools = [
+        ...workspaceTools,
+        ...cardTools,
+        ...cardDetailTools,
+        ...attachments.tools,
+        bulkCardCommands(oauth.getGrant),
+        oauth.deleteTool,
+      ];
       handle = createMcpHandler({
         baseUrl,
         authorize: oauth.authorize,
         challenge: oauth.challenge,
-        allowRequest,
+        checkLimit,
         registerTools: (server, grant) =>
-          registerPlannerTools(server, grant, [...tools, oauth.deleteTool], (event) => {
+          registerPlannerTools(server, grant, tools, (event) => {
             if (event.outcome === 'error') sails.log.warn('MCP tool failure', event);
             else sails.log.info('MCP tool call', event);
           }),
@@ -82,18 +91,15 @@ module.exports = function defineMcpHook(sails) {
       try {
         const grant = await oauth.authorize(req);
         if (!grant) return res.set('WWW-Authenticate', oauth.challenge).sendStatus(401);
-        if (!allowRequest(grant)) return res.sendStatus(429);
+        const limit = checkLimit(grant);
+        if (limit.isExceeded) {
+          return res.set('Retry-After', String(limit.retryAfterSeconds)).sendStatus(429);
+        }
         if (!card) return await streamDownload(res, grant.user, recordId);
         const userId = grant.user.id;
-        if (activeUploads.size >= 4 || activeUploads.has(userId)) return res.sendStatus(429);
-        activeUploads.add(userId);
-        try {
-          const result = await streamUpload(req, grant, recordId, oauth.getGrant);
-          sails.log.info('MCP attachment upload', { userId, recordId: result.id });
-          return res.status(result.replayed ? 200 : 201).json(result);
-        } finally {
-          activeUploads.delete(userId);
-        }
+        const result = await attachments.streamUpload(req, grant, recordId);
+        sails.log.info('MCP attachment upload', { userId, recordId: result.id });
+        return res.status(result.replayed ? 200 : 201).json(result);
       } catch (error) {
         if (res.headersSent || res.destroyed || req.aborted) {
           res.destroy();

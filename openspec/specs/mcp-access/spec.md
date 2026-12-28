@@ -22,22 +22,28 @@ Planner SHALL provide an opt-in MCP endpoint using Streamable HTTP and a stdio e
 - **THEN** no MCP tool data is available, and existing browser and REST behavior is unchanged
 
 ### Requirement: Authenticated and revocable connections
-MCP requests SHALL be tied to a Planner account and authorized with separate workspace-read and card-write scopes. Remote clients SHALL use MCP-compatible OAuth discovery and consent over HTTPS. The server SHALL reject missing, expired, wrong-audience, wrong-scope, or revoked credentials.
+MCP requests SHALL be tied to a Planner account through one authorization for supported reads and card actions. Remote clients SHALL use MCP-compatible OAuth discovery and consent over HTTPS. The server SHALL reject missing, expired, wrong-audience, invalid-scope, or revoked credentials.
 
 #### Scenario: User connects a hosted client
 - **WHEN** a supported hosted client initiates authorization
-- **THEN** the user signs into Planner, sees the requested access, and can grant or decline it without sharing a password or REST API key with the client
+- **THEN** the user signs into Planner, sees that access covers reads and permitted writes including attachment transfers, and can grant or decline it without sharing a password or REST API key with the client
 
 #### Scenario: User grants read access only
-- **WHEN** a user grants workspace-read access without card-write access
-- **THEN** the client can use read tools but cannot discover or invoke card mutations under that grant
+- **WHEN** a user grants another account only viewing rights on a board and that account connects to MCP
+- **THEN** the account can read the board but cannot edit its cards, regardless of OAuth scope labels
+- **AND** Planner does not offer a separate read-only MCP consent option
+
+#### Scenario: Compatible grants use the same permission model
+- **WHEN** a connected client presents a valid grant with workspace:read, with or without cards:write
+- **THEN** the same tools are available without additional consent, and each action is limited by the connected account's current Planner permissions
+- **AND** an editor can edit a card, but an account without edit rights cannot
 
 #### Scenario: Connection or account is disabled
 - **WHEN** the user's connection is revoked or the account is deactivated
 - **THEN** subsequent tool calls are denied, including calls over an already initialized connection
 
 ### Requirement: Permission-scoped workspace reads
-MCP SHALL provide list and get tools for visible projects, boards, lists, cards, members, labels, checklists, tasks, comments, custom fields, attachment metadata, activity, and the user's own notifications, plus permission-filtered search and fetch. Tools SHALL use stable IDs and provide Planner links where applicable. Reads SHALL NOT expose credentials, trusted devices, raw admin configuration, or attachment bodies.
+MCP SHALL provide list and get tools for visible projects, boards, lists, cards, members, labels, checklists, tasks, comments, custom fields, attachment metadata, activity, and the user's own notifications, plus permission-filtered search and fetch. Tools SHALL use stable IDs and provide Planner links where applicable. Reads SHALL NOT expose credentials, trusted devices or raw admin configuration. Only explicit file transfer tools SHALL return attachment bytes.
 
 #### Scenario: Connected user browses workspace data
 - **WHEN** the user lists or retrieves accessible workspace records, including nested checklist items or comments
@@ -52,10 +58,10 @@ MCP SHALL provide list and get tools for visible projects, boards, lists, cards,
 - **THEN** the server returns a structured validation error or a bounded page with a continuation indicator
 
 ### Requirement: Permission-scoped card management
-MCP SHALL provide tools to create, edit, duplicate, move, reorder, archive, trash, restore, and permanently delete individual cards, and to manage card labels, assignees, comments, checklists/tasks, and custom-field values. Each mutation SHALL require card-write consent and the Planner permissions and validation for the equivalent action. MCP SHALL NOT mutate projects, boards, or lists themselves.
+MCP SHALL provide tools to create, edit, duplicate, move, reorder, archive, trash, restore, and request permanent deletion of individual cards, and to manage card labels, assignees, comments, checklists/tasks, and custom-field values. Each action SHALL enforce equivalent Planner permissions and validation. Only permanent card deletion SHALL require additional human approval. MCP SHALL NOT mutate projects, boards, or lists themselves.
 
 #### Scenario: Editor creates and moves a card
-- **WHEN** a client with card-write consent creates a card and moves it to a permitted list or board
+- **WHEN** a client with a valid connection creates a card and moves it to a permitted list or board
 - **THEN** the card and its position appear in Planner through the same rules as a browser-created card
 
 #### Scenario: Move destination is not permitted
@@ -65,6 +71,11 @@ MCP SHALL provide tools to create, edit, duplicate, move, reorder, archive, tras
 #### Scenario: An operation is outside card scope
 - **WHEN** a client attempts to create, update, or delete a project, board, or list through MCP
 - **THEN** no such tool is available and the workspace remains unchanged
+
+#### Scenario: Only permanent card deletion needs approval
+- **WHEN** an authorized client removes an attachment, comment, checklist or task, or sends a card to Trash
+- **THEN** no further Planner approval is needed
+- **AND** requesting permanent deletion of the trashed card returns an approval link and does not delete the card
 
 ### Requirement: Explicit confirmation for permanent card deletion
 MCP SHALL distinguish recoverable trash from permanent card deletion. Permanent deletion SHALL require explicit user approval for the specific card in Planner and SHALL recheck permission and card state before deleting.
@@ -91,3 +102,98 @@ Planner SHALL document setup and a verification flow for ChatGPT custom connecto
 #### Scenario: Operator uses a local client
 - **WHEN** an operator follows the stdio or Streamable HTTP instructions with a compatible local client
 - **THEN** the documented discovery, read, and authorized card-write workflows succeed using the operator's Planner permissions
+
+### Requirement: Complete paged search
+MCP search SHALL support continuation across visible matches and optional literal, case-insensitive search in full card descriptions and comment text. Default search SHALL retain name and exact ticket-code matching, typed IDs and board filtering.
+
+#### Scenario: Results beyond the first page
+- **WHEN** a client follows continuation cursors for an unchanged query with more than 15 visible matches of one type on an unchanged workspace
+- **THEN** it receives every matching record once in stable order with a clear end marker
+
+#### Scenario: Find a comment or description outside the preview
+- **WHEN** an agent includes content in a board search for text present only deep in one description and two comments on the same card
+- **THEN** it can identify the matching card and both comments, their parent card and board, and fetch each typed result
+- **AND** no results from other boards appear and default search does not include these content-only matches
+
+#### Scenario: Scope and visibility change
+- **WHEN** the query, board or content mode differs from the cursor's original request
+- **THEN** the cursor is rejected
+- **WHEN** the user loses access before a later page or fetch
+- **THEN** no hidden record, snippet or match count is disclosed
+
+### Requirement: Complete visible text
+Clients SHALL be able to retrieve any truncated, permitted text field in bounded segments without losing or duplicating characters. Each continuation SHALL be tied to the record, field and version and subject to current read access.
+
+#### Scenario: Reconstruct long multilingual text
+- **WHEN** a client follows text continuations for an unchanged field longer than 16,384 characters with emoji at a segment boundary
+- **THEN** concatenating the segments yields the exact stored text and the last segment indicates completion
+
+#### Scenario: Do not combine incompatible segments
+- **WHEN** the text changes between calls
+- **THEN** the caller is told to restart rather than receiving mixed versions
+- **WHEN** the field is private or the record becomes inaccessible
+- **THEN** no text is returned
+
+### Requirement: File transfer within MCP
+MCP SHALL support bounded upload and download of file attachments using only tool calls on the existing connection, up to 1 GiB subject to applicable Planner limits. Existing HTTP streaming tools SHALL remain compatible. Generic record reads SHALL return metadata only.
+
+#### Scenario: Round trip without a separate client
+- **WHEN** a board editor uploads a multi-part binary file and an authorized reader retrieves it using MCP tools alone
+- **THEN** Planner creates one attachment and returns the original file bytes in order, without asking the agent for credentials or an HTTP request
+
+#### Scenario: Retry and abandon an upload
+- **WHEN** a caller retries an identical part or finalization after losing a response
+- **THEN** no bytes or attachments are duplicated
+- **WHEN** a part conflicts, skips data, or exceeds limits
+- **THEN** it is rejected without publishing an incomplete file
+- **AND** cancelled or expired uploads release temporary storage
+
+#### Scenario: Staging requires current editor access
+- **WHEN** a non-editor begins an upload or an editor loses rights before sending another chunk
+- **THEN** Planner refuses the request before reserving space or accepting more bytes
+
+#### Scenario: Access checks throughout the transfer
+- **WHEN** another grant attempts to resume an upload, access is lost before finalization or a later download, or a link attachment is requested
+- **THEN** the operation fails without disclosing file bytes or publishing an attachment
+- **AND** no external link is fetched
+
+### Requirement: Concurrent local agents
+Same-user stdio launchers on one host SHALL support concurrent use of one private credential file for the same endpoint without redundant consent or racing token rotation. Shared usage SHALL respect existing per-account request limits on each server process.
+
+#### Scenario: Concurrent refresh
+- **WHEN** two launchers encounter the same expired access token while the grant is valid
+- **THEN** both resume using the renewed credentials after one successful refresh, without losing the saved grant or duplicating a write
+
+#### Scenario: Revocation and rate limiting
+- **WHEN** the connection is revoked
+- **THEN** neither launcher can continue using it
+- **WHEN** agents together exhaust the account allowance on one server process
+- **THEN** further calls are refused with retry timing rather than prompting for authorization
+
+### Requirement: Bounded bulk card commands
+MCP SHALL accept 1–20 explicit create, edit, within-board move or add-comment commands in one tool call. It SHALL apply the single-command rules per item, return ordered per-item outcomes and support safe retries. It SHALL NOT accept arbitrary tool calls, cross-board transfers or permanent deletion in a batch.
+
+#### Scenario: Invalid batch
+- **WHEN** a batch is empty, oversized, malformed or contains an unsupported operation or cross-board transfer
+- **THEN** it is rejected before any item runs, including a mixed transfer of generic and ticketed cards
+
+#### Scenario: Placement changes during execution
+- **WHEN** a previously valid move becomes cross-board after admission because another client moved the card
+- **THEN** the item fails without moving the card back across boards or undoing prior independent successes
+
+#### Scenario: Independent outcomes
+- **WHEN** an editor submits a valid edit, a create missing a required ticket choice and a permitted comment in that order
+- **THEN** the edit and comment succeed and the create fails without issuing a number
+- **AND** results identify each original item and do not disclose inaccessible data
+
+#### Scenario: Retry after a lost response
+- **WHEN** the same connection retries a command with its original key and inputs within 24 hours
+- **THEN** a completed command is not repeated and an uncertain outcome is reported rather than silently executed again
+- **AND** reusing the key with different inputs is rejected
+- **AND** if another client has since moved the card to another board, a still-visible successful result is replayed without applying the original move again
+
+#### Scenario: Permission and budget checks
+- **WHEN** an item lacks the required board permission
+- **THEN** it fails under the same rules as the individual operation
+- **WHEN** the account has insufficient allowance for the batch
+- **THEN** no items execute and the caller receives retry timing

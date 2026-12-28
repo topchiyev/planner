@@ -61,7 +61,7 @@ class LocalFileManager {
   }
 
   // eslint-disable-next-line class-methods-use-this
-  async read(filePathSegment, { withHeaders = false, rootPathSegment } = {}) {
+  async read(filePathSegment, { withHeaders = false, rootPathSegment, range } = {}) {
     const filePath = buildPath(filePathSegment, rootPathSegment);
 
     // Resolve symlinks and re-check containment, so that a symlink placed
@@ -94,14 +94,19 @@ class LocalFileManager {
       throw new Error('File does not exist');
     }
 
-    const readStream = fs.createReadStream(realFilePath);
+    if (range && range.end >= stat.size) throw new Error('Invalid byte range');
+    const readStream = fs.createReadStream(
+      realFilePath,
+      range && { start: range.start, end: range.end },
+    );
 
     if (withHeaders) {
       return [
         readStream,
         {
           'Content-Type': mime.lookup(filePathSegment) || 'application/octet-stream',
-          'Content-Length': stat.size,
+          'Content-Length': range ? range.end - range.start + 1 : stat.size,
+          ...(range && { 'Content-Range': `bytes ${range.start}-${range.end}/${stat.size}` }),
           'Last-Modified': stat.mtime.toUTCString(),
           ETag: `W/"${stat.size.toString(16)}-${stat.mtime.getTime().toString(16)}"`,
           'Accept-Ranges': 'bytes',

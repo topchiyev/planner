@@ -7,9 +7,10 @@ const { get } = require('./workspace-tools');
 
 const fail = (toolMessage, status) =>
   Object.assign(new Error(toolMessage), { toolMessage, status });
+const rejection = (message) => Object.assign(fail(message), { commandRejected: true });
 const machines = new WeakMap();
 
-const runAction = async (action, user, inputs, tool) => {
+const runAction = async (action, user, inputs, tool, expectedBoardId) => {
   let machine = machines.get(action);
   if (!machine) {
     machine = Machine.build({
@@ -22,16 +23,16 @@ const runAction = async (action, user, inputs, tool) => {
     machines.set(action, machine);
   }
   try {
-    return await machine(inputs).meta({ req: { currentUser: user } });
+    return await machine(inputs).meta({ req: { currentUser: user, expectedBoardId } });
   } catch (error) {
     const responseType =
       error.code &&
       Object.hasOwn(action.exits, error.code) &&
       action.exits[error.code].responseType;
-    if (responseType === 'notFound') throw fail('Record not found.');
-    if (responseType === 'forbidden') throw fail('Not enough rights.');
+    if (responseType === 'notFound') throw rejection('Record not found.');
+    if (responseType === 'forbidden') throw rejection('Not enough rights.');
     if (error.code === 'E_INVALID_ARGINS' || responseType === 'unprocessableEntity') {
-      throw fail('Invalid command inputs or placement.');
+      throw rejection('Invalid command inputs or placement.');
     }
     throw error;
   }
@@ -40,11 +41,35 @@ const runAction = async (action, user, inputs, tool) => {
 const keys = () => collection('mcp_command_keys');
 const initializeCommandKeys = () => keys().createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
+const commandKey = (grant, tool, idempotencyKey) =>
+  hash(JSON.stringify([grant.id, tool, idempotencyKey]));
+// All keyed commands have flat, schema-normalized arguments.
+const fingerprintOf = (inputs) =>
+  hash(JSON.stringify(Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b))));
+
+const replay = async (entry, fingerprint, user, type) => {
+  if (entry?.fingerprint !== fingerprint) throw fail('Retry key is already in use.');
+  if (entry.rejection) throw fail(entry.rejection);
+  if (!entry.recordId) {
+    throw Object.assign(
+      fail('This request is pending or its outcome is unknown. Check Planner before retrying.'),
+      { uncertain: true },
+    );
+  }
+  await get(user, type, entry.recordId);
+  return { id: entry.recordId, replayed: true };
+};
+
+// A move receipt takes precedence over current placement. Never turn a ledger
+// hit into a fresh execution, even if the TTL sweeper runs during admission.
+const findMoveReceipt = async (grant, { idempotencyKey, ...args }) => {
+  const entry = await keys().findOne({ _id: commandKey(grant, 'move_card', idempotencyKey) });
+  return entry && ((user) => replay(entry, fingerprintOf(args), user, 'card'));
+};
+
 const withCommandKey = async (grant, tool, type, idempotencyKey, inputs, execute) => {
-  const key = hash(JSON.stringify([grant.id, tool, idempotencyKey]));
-  const fingerprint = hash(
-    JSON.stringify(Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b))),
-  );
+  const key = commandKey(grant, tool, idempotencyKey);
+  const fingerprint = fingerprintOf(inputs);
   const commands = keys();
   try {
     await commands.insertOne({
@@ -55,21 +80,34 @@ const withCommandKey = async (grant, tool, type, idempotencyKey, inputs, execute
   } catch (error) {
     if (error.code !== 11000) throw error;
     const entry = await commands.findOne({ _id: key });
-    if (entry?.fingerprint !== fingerprint) throw fail('Retry key is already in use.');
-    if (!entry.recordId) {
-      throw fail(
-        'This request is pending or its outcome is unknown. Check Planner before retrying.',
-      );
-    }
-    await get(grant.user, type, entry.recordId);
-    return { id: entry.recordId, replayed: true };
+    return replay(entry, fingerprint, grant.user, type);
   }
 
   // Never run the command again for this key, even if a network or server
   // failure leaves the outcome unclear after a side effect.
-  const result = await execute();
-  await commands.updateOne({ _id: key }, { $set: { recordId: result.id } });
+  let result;
+  try {
+    result = await execute(key);
+  } catch (error) {
+    if (error.commandRejected) {
+      await commands.updateOne(
+        { _id: key, fingerprint },
+        { $set: { rejection: error.toolMessage } },
+      );
+    }
+    throw error;
+  }
+  await commands.updateOne({ _id: key, fingerprint }, { $set: { recordId: result.id } });
   return result;
+};
+
+// Only accept a server-side command ID from a verified, grant-bound receipt.
+const recordedId = async (commandId) => {
+  const entry = await keys().findOne({ _id: commandId });
+  if (!entry?.recordId) {
+    throw fail('This request is pending or its outcome is unknown. Check Planner before retrying.');
+  }
+  return entry.recordId;
 };
 
 const writeTool = ({ name, description, schema, action, type, destructive = true, prepare }) => ({
@@ -78,10 +116,10 @@ const writeTool = ({ name, description, schema, action, type, destructive = true
   description,
   schema,
   destructive,
-  async run(grant, { idempotencyKey, ...args }) {
-    const inputs = prepare ? await prepare(grant.user, args) : args;
+  async run(grant, { idempotencyKey, ...args }, expectedBoardId) {
     const execute = async () => {
-      const { item } = await runAction(action(), grant.user, inputs, name);
+      const inputs = prepare ? await prepare(grant.user, args) : args;
+      const { item } = await runAction(action(), grant.user, inputs, name, expectedBoardId);
       return { id: item.id };
     };
     return idempotencyKey
@@ -90,4 +128,11 @@ const writeTool = ({ name, description, schema, action, type, destructive = true
   },
 });
 
-module.exports = { writeTool, withCommandKey, initializeCommandKeys, fail };
+module.exports = {
+  writeTool,
+  withCommandKey,
+  findMoveReceipt,
+  recordedId,
+  initializeCommandKeys,
+  fail,
+};

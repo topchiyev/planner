@@ -110,9 +110,9 @@ describe('MCP Streamable HTTP', () => {
         req.headers.authorization === `Bearer ${secret}`
           ? { user: { id: '1' }, scopes: ['cards:write'] }
           : null,
-      allowRequest: () => {
+      checkLimit: () => {
         total += 1;
-        return total <= 1;
+        return { isExceeded: total > 1, retryAfterSeconds: 13 };
       },
       registerTools: (server, grant) =>
         registerPlannerTools(
@@ -152,7 +152,8 @@ describe('MCP Streamable HTTP', () => {
       assert.equal(data.includes(privateText), false);
       const second = await send();
       assert.equal(second.status, 429);
-      await second.text();
+      assert.equal(second.headers.get('retry-after'), '13');
+      assert.match((await second.json()).error.message, /Retry after 13 seconds/);
       assert.deepEqual(records, [
         { tool: 'fixture', outcome: 'success', userId: '1', recordId: '2' },
       ]);

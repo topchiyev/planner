@@ -9,7 +9,7 @@ Resolve model and effort independently. Use the Coordinator session's current se
 | Developer | Current balanced coding workhorse one tier below frontier, with the tools and context needed to implement and verify the change | Medium |
 | Reviewer | Suitable sub-frontier model for independent software review | High |
 
-Sub-frontier is the tier immediately below frontier. On the current OpenAI stack, choose GPT-6.2 Sol at high effort for Architect and Reviewer when available. Sol can also serve as the Developer's workhorse at medium effort. The Coordinator keeps its session settings. This is an example, not a model pin; reapply the role criteria as the host's available models change.
+**Planner project override:** Use GPT-6.3 Astra (`openai-codex/gpt-6.3-astra`) for all agents, including the Coordinator. Keep the Coordinator's selected effort, use high effort for Architect and Reviewer, and medium effort for Developers. This explicit project selection takes precedence over the tier defaults above. If Astra is unavailable, ask the owner before substituting another model.
 
 ## Discover what the host can use
 

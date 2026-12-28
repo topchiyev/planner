@@ -1,5 +1,5 @@
 const { AsyncLocalStorage } = require('async_hooks');
-const { Long, MongoClient, MongoServerError } = require('mongodb');
+const { Long, MongoClient } = require('mongodb');
 
 const { getMongoUri } = require('../utils/database-config');
 
@@ -44,10 +44,10 @@ const transact = ({ client }, work) => {
           try {
             return await work();
           } catch (error) {
-            if (
-              error.raw instanceof MongoServerError &&
-              error.raw.hasErrorLabel('TransientTransactionError')
-            ) {
+            // The adapter and this hook can have different driver constructors
+            // after a Sails reload. Return the original labeled error to the
+            // session's own driver, which checks its type before retrying.
+            if (error.raw?.hasErrorLabel?.('TransientTransactionError')) {
               throw error.raw;
             }
             throw error;

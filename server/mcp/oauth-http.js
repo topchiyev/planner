@@ -118,7 +118,7 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     return page(
       res,
       'Connect Planner to an MCP client',
-      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data, including visible attachment files, and send results to the client.</li><li>Create and modify cards and upload files where your Planner permissions allow it.</li></ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
+      `<p><strong>${label}</strong> (${destination}) requests access as ${escapeHtml(user.name)}.</p><ul><li>Read workspace data, including visible attachment files, and send results to the client.</li><li>Create, edit and trash cards, upload files, and remove attachments, comments, checklists and tasks wherever your Planner permissions allow.</li><li>Only permanent card deletion requires your further approval in Planner.</li></ul><form method="post"><button formaction="${escapeHtml(consentUrl)}/approve">Allow</button> <button formaction="${escapeHtml(consentUrl)}/decline">Decline</button></form>`,
       user.themeMode,
     );
   });
@@ -186,12 +186,14 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
       .toArray();
     const links = grants.map(
       (grant) =>
-        `<li>${escapeHtml(grant.displayName)} (${escapeHtml(grant.scopes.join(', '))}) <form method="post" action="${escapeHtml(`${connectionsPath}/${grant._id}/disconnect`)}"><button>Disconnect</button></form></li>`,
+        `<li>${escapeHtml(grant.displayName)} <form method="post" action="${escapeHtml(`${connectionsPath}/${grant._id}/disconnect`)}"><button>Disconnect</button></form></li>`,
     );
     return page(
       res,
       'Planner MCP connections',
-      links.length ? `<ul>${links.join('')}</ul>` : '<p>No active connections.</p>',
+      links.length
+        ? `<p>Each client can read workspace data, manage cards and transfer files within your current Planner permissions. Only permanent card deletion requires your further approval in Planner.</p><ul>${links.join('')}</ul>`
+        : '<p>No active connections.</p>',
       user.themeMode,
     );
   });
