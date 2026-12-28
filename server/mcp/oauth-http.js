@@ -15,17 +15,17 @@ const { revocationHandler } = require('@modelcontextprotocol/sdk/server/auth/han
 const { createOAuthProvider, isToken, SCOPES, READ_SCOPE } = require('./oauth-provider');
 const { createDeleteApproval } = require('./delete-approval');
 
-const renderPage = (res, stylesheet, title, body, themeMode) =>
+const renderPage = (res, stylesheet, title, body, themeMode, redirect) =>
   res
     .set(
       'Content-Security-Policy',
       `default-src 'none'; style-src ${stylesheet}; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
     )
     // Keep the Origin header on same-origin form POSTs without sending referrers off-site.
-    .set('Referrer-Policy', 'same-origin')
+    .set('Referrer-Policy', redirect ? 'no-referrer' : 'same-origin')
     .type('html')
     .send(
-      `<!doctype html><html lang="en" data-theme="${['light', 'dark'].includes(themeMode) ? themeMode : 'system'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${escapeHtml(stylesheet)}"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
+      `<!doctype html><html lang="en" data-theme="${['light', 'dark'].includes(themeMode) ? themeMode : 'system'}"><meta charset="utf-8">${redirect ? `<meta http-equiv="refresh" content="0;url=&quot;${escapeHtml(redirect)}&quot;">` : ''}<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${escapeHtml(stylesheet)}"><title>${title}</title><main><h1>${title}</h1>${body}</main></html>`,
     );
 
 const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, secret }) => {
@@ -33,8 +33,8 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
   const issuer = new URL(baseUrl);
   const basePath = issuer.pathname.replace(/\/$/, '');
   const resource = new URL(`${baseUrl}/mcp`);
-  const page = (res, title, body, mode) =>
-    renderPage(res, `${baseUrl}/account-page.css`, title, body, mode);
+  const page = (res, title, body, mode, redirect) =>
+    renderPage(res, `${baseUrl}/account-page.css`, title, body, mode, redirect);
   const prefix = '/mcp/oauth';
   const paths = { consent: `${basePath}${prefix}/consent` };
   const rootResourceMetadata = '/.well-known/oauth-protected-resource';
@@ -98,9 +98,16 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     return store.read('consent', id);
   };
 
+  const unavailableConsent = (res) =>
+    page(
+      res.status(404),
+      'Connection request unavailable',
+      '<p>Return to your MCP client and start a new connection to Planner.</p>',
+    );
+
   app.get(`${prefix}/consent/:id`, async (req, res) => {
     const interaction = await loadConsent(req);
-    if (!interaction) return res.sendStatus(404);
+    if (!interaction) return unavailableConsent(res);
     const consentUrl = `${paths.consent}/${req.params.id}`;
     const user = await getUser(req);
     if (!user) {
@@ -112,7 +119,7 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     }
 
     const client = await provider.clientsStore.getClient(interaction.clientId);
-    if (!client) return res.sendStatus(404);
+    if (!client) return unavailableConsent(res);
     const label = escapeHtml(client.client_name || new URL(interaction.redirectUri).host);
     const destination = escapeHtml(new URL(interaction.redirectUri).origin);
     return page(
@@ -127,13 +134,23 @@ const createOAuth = ({ baseUrl: configuredUrl, db, findUser, resolveSession, sec
     if (req.headers.origin !== issuer.origin) return res.sendStatus(403);
     const interaction = await loadConsent(req);
     if (!interaction || !['approve', 'decline'].includes(req.params.decision))
-      return res.sendStatus(404);
+      return unavailableConsent(res);
     const user = await getUser(req);
     if (!user) return res.sendStatus(401);
 
     const redirect = await completeConsent(req.params.id, user.id, req.params.decision);
-    if (!redirect) return res.sendStatus(404);
+    if (!redirect) return unavailableConsent(res);
     res.clearCookie('plannerMcpConsent', { path: paths.consent });
+    // End the form submission locally: form-action 'self' can block a cross-origin 303.
+    if (req.accepts().some((type) => type.toLowerCase() === 'text/html')) {
+      return page(
+        res,
+        'Returning to your MCP client',
+        `<p>If you are not redirected, <a href="${escapeHtml(redirect.href)}">continue to your MCP client</a>.</p>`,
+        user.themeMode,
+        redirect.href,
+      );
+    }
     return res.redirect(303, redirect.href);
   });
 

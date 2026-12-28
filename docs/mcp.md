@@ -45,9 +45,19 @@ If the credentials are lost, revoked, or a launcher dies after spending a refres
 
 ## Connector compatibility
 
-The project operator reports that Planner MCP works in **Pi, ChatGPT, and Claude**. This confirms working use in those environments; the exact client modes, plan requirements, and per-tool results were not reported. The operator accepted this result without requiring a separate cross-client test report.
+The project operator previously connected **Pi, ChatGPT, and Claude**. This does not verify every browser, client version, plan or tool. Test a new connection separately from a token refresh: an existing grant can keep working even if a browser blocks a new authorization.
+
+After **Allow** or **Decline**, Planner returns the browser to the registered callback through a script-free page. If navigation pauses, use **continue to your MCP client** on that page. If the connection request is unavailable, start a fresh connection from the client. A consent request can be used only once; do not reload or share its URL.
 
 The local verification suite uses the MCP SDK 1.32.2 on Node.js 24 and a disposable MongoDB replica set. It covers discovery, OAuth, workspace reads, card actions, file chunks, bulk commands, concurrent stdio launchers and token refresh. It does not establish hosted compatibility.
+
+For the browser regression, install the browser engines with `(cd client && npx playwright install chromium firefox webkit)`. With `MONGODB_TEST_URI` set to a disposable replica set as for the server suite, run:
+
+```sh
+(cd server && node_modules/.bin/mocha test/lifecycle.test.js test/mcp-consent.browser.js)
+```
+
+This opt-in suite uses Planner's real authorization and token endpoints. It intercepts synthetic HTTPS and loopback callbacks locally, checks Allow and Decline in each browser engine, and exchanges approved codes with PKCE. Playwright WebKit is not a physical iPhone test.
 
 Use a provider-reachable HTTPS test instance with fixture data. Planner accepts HTTPS OAuth callback URIs through dynamic client registration; preserve the published Host and scheme through the reverse proxy. Use the provider's [ChatGPT connection guide](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/) or [Claude custom connector guide](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp) to register the `BASE_URL/mcp` URL and complete Planner consent. The plan, product mode, and organization policy must allow custom connectors and, for write testing, write tools. A root-mounted Planner deployment also serves protected-resource metadata at `/.well-known/oauth-protected-resource` and accepts its exact site origin as an OAuth resource alias for compatibility with hosted clients. Grants and tokens remain scoped to `BASE_URL/mcp`.
 

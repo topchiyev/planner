@@ -202,6 +202,68 @@ describe('Planner MCP OAuth', () => {
     await register('https://user@connector.example.test/oauth/callback').expect(400);
   });
 
+  ['approve', 'decline'].forEach((decision) => {
+    it(`hands browser ${decision} back to the exact hosted callback only once`, async () => {
+      const callback = "https://connector.example.test/o'neil/a&b?first=1&next=a%26b";
+      const { body: remote } = await call('post', '/mcp/oauth/register')
+        .send({ redirect_uris: [callback], token_endpoint_auth_method: 'none' })
+        .expect(201);
+      const clientParams = { client_id: remote.client_id, redirect_uri: callback };
+      const state = "check-state&'<>";
+      const { response, verifier } = begin('workspace:read', { ...clientParams, state });
+      const interaction = await response.expect(303);
+      const session = await signIn();
+      const submit = () =>
+        form(interaction, decision, session).set('Accept', 'text/html,application/xhtml+xml,*/*');
+      await submit().set('Origin', 'https://other.example.test').expect(403);
+      await submit().set('Cookie', session.join('; ')).expect(404);
+      const handoff = await submit()
+        .query({ redirect_uri: 'https://other.example.test/' })
+        .type('form')
+        .send({ state: 'ignored' })
+        .expect('Content-Type', /text\/html/)
+        .expect('Cache-Control', 'no-store')
+        .expect('Referrer-Policy', 'no-referrer')
+        .expect(200);
+      assert.equal(handoff.headers.location, undefined);
+      assert.ok(cookies(handoff).includes('plannerMcpConsent='));
+      const policy = handoff.headers['content-security-policy'];
+      assert.match(policy, /form-action 'self';/);
+      assert.doesNotMatch(policy, /connector|other\.example/);
+      assert.doesNotMatch(handoff.text, /<script|<form|other\.example|ignored/i);
+      const [, target] = handoff.text.match(
+        /<meta http-equiv="refresh" content="0;url=&quot;([^"]+)&quot;">/,
+      );
+      assert.ok(handoff.text.indexOf(target) < handoff.text.indexOf('<main>'));
+      assert.ok(handoff.text.includes(`<a href="${target}">`));
+      assert.match(target, /o&#39;neil\/a&amp;b\?first=1&amp;next=a%26b&amp;/);
+      const url = new URL(target.replaceAll('&#39;', "'").replaceAll('&amp;', '&'));
+      const expected = new URL(callback);
+      expected.searchParams.set('state', state);
+      if (decision === 'approve') {
+        const code = url.searchParams.get('code');
+        await exchange(code, verifier, clientParams).expect(200);
+        expected.searchParams.set('code', code);
+      } else {
+        expected.searchParams.set('error', 'access_denied');
+      }
+      assert.equal(url.href, expected.href);
+
+      const replay = await submit().expect(404);
+      const revisit = await call('get', interaction.headers.location)
+        .set('Cookie', session.join('; '))
+        .expect(404);
+      assert.equal(replay.headers.location, undefined);
+      assert.equal(revisit.headers.location, undefined);
+      assert.equal(replay.text, revisit.text);
+      assert.match(replay.text, /start a new connection/);
+      assert.doesNotMatch(
+        replay.text,
+        /refresh|<form|<a |connector|check-state|code=|access_denied/i,
+      );
+    });
+  });
+
   it('accepts the site root as a resource alias but rejects other same-origin paths', async () => {
     await begin('workspace:read', { resource: origin }).response.expect(303);
     const result = await begin('workspace:read', {
@@ -237,7 +299,9 @@ describe('Planner MCP OAuth', () => {
         /Create, edit and trash cards.*Only permanent card deletion requires your further approval/,
       );
     await form(interaction, 'approve', browserCookies).set('Origin', 'null').expect(403);
-    const decline = await form(interaction, 'decline', browserCookies).expect(303);
+    const decline = await form(interaction, 'decline', browserCookies)
+      .set('Accept', 'application/json, */*, text/html;q=0')
+      .expect(303);
     assert.equal(new URL(decline.headers.location).searchParams.get('error'), 'access_denied');
     await form(interaction, 'approve', browserCookies).expect(404);
   });
