@@ -10,7 +10,13 @@ Follow the path from input to outcome. Depending on the project, that might be a
 
 For a significant UI change, give the UI/UX Expert the user's goal and permissions, the closest existing screen and a representative example. Ask for the shortest workable sequence, the primary action and feedback at each step, and checks for failures and restricted access. The Architect incorporates agreed behavior into the plan; the Developer implements it.
 
-When the screen is ready, compare the same task on narrow and desktop viewports in both themes. Supply the revision, screenshots and interaction evidence, including keyboard focus and recovery from an error. Ask the expert to separate observed obstacles from unverified risks and optional polish. Route findings by user impact and recheck fixes on the original task.
+## Check the finished UI against the approved direction
+
+For every visible change, give the UI/UX Expert the latest owner-approved reference and any later decisions that supersede it. For Discovery, start with the [Fieldwork — Planner edition references](../../../../openspec/changes/archive/2026-12-28-redesign-discovery-workspace/references/) and respect subsequent approvals such as the unified project tabs. Where there is no exact mockup, use the closest accepted Planner screen and established theme and component patterns. A candidate screenshot is not its own reference.
+
+Compare settled captures of the integrated build with the reference at matching states and viewport sizes, including phone and desktop in both themes. Show the surrounding layout as well as the changed control. Supply interaction evidence, including keyboard focus and recovery from an error where relevant. Check a neighboring screen when shared styles or components changed.
+
+Record the reference, build, views and expert’s fidelity verdict in the normal verification evidence. PASS means the result follows the approved direction; distinguish optional polish from material drift (NEEDS CORRECTION) and missing evidence (UNVERIFIED). Route material mismatches to the Developer. After any further visible change, repeat the affected comparisons on the final build. Require a pass or an explicit owner exception before marking the UI complete. Engineering review remains separate.
 
 ## Settle the contract
 
