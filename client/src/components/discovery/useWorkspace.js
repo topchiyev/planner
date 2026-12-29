@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 
 import selectors from '../../selectors';
 import { useDiscovery } from './useDiscovery';
-import { buildTree, isLive, liveQueue, questionSteps, unansweredIds } from './tree';
+import { answerScopes, buildTree, isLive, liveQueue, questionSteps } from './tree';
 import { resumeQuestion, reviewStart, workspaceRoute, workspaceSearch } from './selection';
 
 function useResume(enabled, location, userId, queue) {
@@ -68,8 +68,11 @@ export default function useWorkspace() {
   const { tab, panel, questionId } = workspaceRoute(location.search, item);
   const tree = useMemo(() => buildTree(topics, questions), [topics, questions]);
   const queue = useMemo(() => liveQueue(tree), [tree]);
-  const unanswered = useMemo(() => unansweredIds(queue, answers, userId), [queue, answers, userId]);
   const personal = item.status === 'active' && item.isMember;
+  const scopes = useMemo(
+    () => answerScopes(queue, answers, userId, personal),
+    [queue, answers, userId, personal],
+  );
   const automatic = questionId === null;
   const resume = automatic && tab === 'interview' && personal && queue.length > 0;
   const { id, loading, error, retry } = useResume(resume, location, userId, queue);
@@ -79,7 +82,9 @@ export default function useWorkspace() {
   let selected = tree.byId.get(questionId);
   if (automatic && tab === 'questions' && !deferReview) selected = reviewStart(tree, queue);
   if (automatic && tab === 'interview' && !loading && !error) {
-    selected = personal ? tree.byId.get(id || unanswered.values().next().value) : queue[0];
+    const start =
+      id || scopes.pending.values().next().value || scopes.invitations.values().next().value;
+    selected = personal ? tree.byId.get(start) : queue[0];
   }
   if (selected && tab !== 'questions' && !isLive(selected)) selected = null;
   // A remembered question is not a prerequisite for editing an unrelated document.
@@ -87,6 +92,24 @@ export default function useWorkspace() {
   const retiredId = missing && tree.byId.has(questionId) ? questionId : null;
   const caughtUp = resume && !loading && !error && !selected;
   const liveId = selected && isLive(selected) ? selected.id : null;
+
+  // Filtering isn't navigation. Only a new route (including Back/Forward), not a
+  // refreshed roster or question, may reset a filter hiding the explicit target.
+  const [filter, setFilter] = useState({ key: location.key, scope: 'all' });
+  const setScope = (scope) => setFilter({ key: location.key, scope });
+  const { scope } = filter;
+  const matches = scopes[scope];
+  if (filter.key !== location.key) {
+    setScope(tab === 'interview' && matches?.has(questionId) ? scope : 'all');
+  }
+  const scopedQueue = useMemo(
+    () => (matches ? queue.filter((q) => matches.has(q.id)) : queue),
+    [queue, matches],
+  );
+  const steps =
+    matches && liveId && !matches.has(liveId)
+      ? questionSteps(queue, selected, scopes.unfinished, matches)
+      : questionSteps(scopedQueue, selected, scopes.unfinished);
   const navigate = useCallback(
     (destination, question, view) => {
       const target = question === undefined ? liveId : question;
@@ -113,8 +136,14 @@ export default function useWorkspace() {
     panel,
     selected: selected || null,
     tree,
-    queue,
-    ...questionSteps(queue, selected, unanswered),
+    queue: scopedQueue,
+    scope,
+    setScope,
+    matches,
+    pendingIds: scopes.pending,
+    pendingCount: scopes.pending.size,
+    invitationCount: scopes.invitations.size,
+    ...steps,
     loading,
     error,
     retry,

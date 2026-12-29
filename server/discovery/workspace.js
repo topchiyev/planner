@@ -64,7 +64,8 @@ const addMember = async (ctx, { userId }) => {
     projectId: ctx.discovery.projectId,
   });
   if (userId !== ctx.user.id) ctx.alert([userId], 'invite', {});
-  return member;
+  // Keep the membership key in the journal; public history uses the user ID.
+  return { ...member, id: userId };
 };
 
 const removeMember = async (ctx, { userId }) => {

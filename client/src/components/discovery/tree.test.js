@@ -1,4 +1,5 @@
 import {
+  answerScopes,
   buildTree,
   currentAnswers,
   decision,
@@ -113,6 +114,54 @@ test('personal work ignores other contributors, earlier wording and resolved que
     next: null,
     skip: null,
   });
+});
+
+test('directed and Everyone scopes overlap but outstanding work is counted once per question', () => {
+  const me = { userId: 'me', available: true, pending: true, answered: false };
+  const answered = { ...me, pending: false, answered: true };
+  const request = (id, expected, clarification = []) => ({
+    ...question(id),
+    effectiveRespondents: { mode: expected.length ? 'selected' : 'everyone' },
+    coverage: { expected, clarification },
+  });
+  const queue = [
+    question('legacy'),
+    request('theirs', [{ ...me, userId: 'other' }]),
+    request('rejoined', [{ ...answered, available: false }]),
+    request('both', [me], [me]),
+    request('done', [answered]),
+    request('clarify', [], [me]),
+    request('revision', [answered], [me]),
+    request('completedRound', [], [answered]),
+  ];
+  const answers = ['clarify', 'completedRound'].map((questionId) => ({
+    questionId,
+    userId: 'me',
+  }));
+  const { mine, everyone, unfinished, pending, invitations } = answerScopes(queue, answers, 'me');
+  expect([...mine]).toEqual(['both', 'done', 'clarify', 'revision', 'completedRound']);
+  expect([...everyone]).toEqual(['legacy', 'clarify', 'completedRound']);
+  expect([...pending]).toEqual(['both', 'clarify', 'revision']);
+  expect([...invitations]).toEqual(['legacy']);
+  expect([...unfinished]).toEqual(['legacy', 'both', 'clarify', 'revision']);
+  expect(questionSteps(queue, queue[0], unfinished).skip).toBe('both');
+  expect(questionSteps(queue, queue[3], unfinished, mine)).toEqual({
+    previous: null,
+    next: 'done',
+    skip: 'clarify',
+  });
+  expect(questionSteps(queue, queue[4], unfinished, everyone)).toEqual({
+    previous: 'legacy',
+    next: 'clarify',
+    skip: 'clarify',
+  });
+  expect(questionSteps(queue, queue[7], unfinished, mine).skip).toBe('both');
+  expect(questionSteps(queue, queue[3], unfinished, new Set())).toEqual({
+    previous: null,
+    next: null,
+    skip: null,
+  });
+  expect(answerScopes(queue, answers, 'me', false).unfinished.size).toBe(0);
 });
 
 test('move targets exclude self, descendants and draft parents for live questions', () => {

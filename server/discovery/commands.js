@@ -20,6 +20,7 @@ const managerActions = ['settings', 'addMember', 'removeMember'];
 const preparation = [
   'saveTopic',
   'saveQuestion',
+  'setRespondents',
   'moveQuestion',
   'batch',
   'addSource',
@@ -47,7 +48,9 @@ const authorize = (access, action, data) => {
     if (action === 'batch')
       check(
         Array.isArray(data.items) &&
-          data.items.every((item) => item && ['saveQuestion', 'saveTopic'].includes(item.action)),
+          data.items.every(
+            (item) => item && ['saveQuestion', 'setRespondents'].includes(item.action),
+          ),
         409,
         'Activate before publication',
       );

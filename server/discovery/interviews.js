@@ -3,6 +3,8 @@ const { isDeepStrictEqual } = require('node:util');
 
 const { check } = require('./errors');
 const { parse, inputs } = require('./interview-input');
+const targeting = require('./targeting');
+const attention = require('./attention');
 const {
   listDrafts,
   getDraft,
@@ -18,34 +20,41 @@ const target = async (ctx, kind, id) => {
   return record;
 };
 const active = (ctx) => check(ctx.discovery.status === 'active', 409, 'Interview inactive');
-const members = async (ctx) => (await ctx.all('member')).map(({ userId }) => userId);
-const mention = async (ctx, ids, data) => {
-  if (!ids.length) return;
-  const allowed = new Set(await members(ctx));
-  check(
-    ids.every((id) => allowed.has(id)),
-    400,
-    'Mention current members only',
-  );
-  ctx.alert(ids, 'mention', data);
-};
 const responses = (ctx, question) =>
   ctx.all('answer', {
     questionId: question.id,
     promptVersion: question.promptVersion,
   });
-const notifyReopen = (ctx, question, answers) => {
-  if (answers.length)
-    ctx.alert(
-      answers.map(({ userId }) => userId),
-      'reopen',
-      { questionId: question.id },
-    );
+
+const saveTopic = async (ctx, { defaultRespondents, ...data }) => {
+  const previous = data.id ? await target(ctx, 'topic', data.id) : null;
+  const next = {
+    introduction: '',
+    position: 0,
+    defaultRespondents: { mode: 'everyone' },
+    ...previous,
+    ...data,
+  };
+  if (defaultRespondents) next.defaultRespondents = await ctx.targeting.bind(defaultRespondents);
+  return ctx.put('topic', next);
 };
 
-const saveTopic = async (ctx, data) => {
-  const previous = data.id ? await target(ctx, 'topic', data.id) : null;
-  return ctx.put('topic', { introduction: '', position: 0, ...previous, ...data });
+const setRespondents = async (ctx, { questionId, respondents, eligibilityToken }) => {
+  await ctx.targeting.preview(eligibilityToken);
+  const q = await target(ctx, 'question', questionId);
+  ctx.attention.edit(questionId);
+  if (q.state !== 'draft') {
+    active(ctx);
+    check(live(q) && q.state !== 'resolved', 409, 'Question is closed');
+    check(respondents.mode !== 'topic', 400, 'Choose a concrete audience');
+  } else if (respondents.mode === 'topic') await ctx.targeting.inherit(q.topicId);
+  const next = await ctx.put('question', {
+    ...q,
+    respondents: await ctx.targeting.bind(respondents),
+    respondentSource: null,
+  });
+  if (q.state !== 'draft') ctx.attention.record('assign', next, q);
+  return next;
 };
 
 // A flat walk also handles follow-ups deeper than the JS call stack.
@@ -68,7 +77,9 @@ const subtree = async (ctx, root) => {
 
 const place = async (ctx, previous, next) => {
   const { topicId, parentId } = next;
-  await target(ctx, 'topic', topicId);
+  if (next.respondents?.mode === 'topic' && previous?.topicId !== topicId) {
+    await ctx.targeting.inherit(topicId);
+  } else await target(ctx, 'topic', topicId);
   if (parentId) {
     const parent = await target(ctx, 'question', parentId);
     check(parent.topicId === topicId, 400, 'Parent belongs to another topic');
@@ -78,6 +89,8 @@ const place = async (ctx, previous, next) => {
     const branch = await subtree(ctx, previous);
     check(!branch.some(({ id }) => id === parentId), 400, 'Cyclic move');
     if (topicId !== previous.topicId) {
+      if (branch.some((child, i) => i > 0 && child.respondents?.mode === 'topic'))
+        await ctx.targeting.inherit(topicId);
       for (let i = 1; i < branch.length; i += 1) {
         await ctx.put('question', { ...branch[i], topicId });
       }
@@ -91,8 +104,14 @@ const moveQuestion = async (ctx, { questionId, topicId, position, parentId = nul
   return place(ctx, q, { ...q, topicId, position, parentId });
 };
 
-const saveQuestion = async (ctx, { id, reopen, ...fields }) => {
+const saveQuestion = async (ctx, { id, reopen, respondents, ...fields }) => {
   const q = id ? await target(ctx, 'question', id) : null;
+  if (respondents && q) {
+    check(q.state === 'draft', 409, 'Use Change respondents on published questions');
+    ctx.attention.edit(id);
+    if (respondents.mode === 'topic' && fields.topicId === q.topicId)
+      await ctx.targeting.inherit(q.topicId);
+  }
   const next = {
     state: 'draft',
     promptVersion: 1,
@@ -102,8 +121,12 @@ const saveQuestion = async (ctx, { id, reopen, ...fields }) => {
     conclusion: null,
     reason: '',
     replacementId: null,
+    respondents: { mode: q ? 'everyone' : 'topic' },
+    respondentSource: null,
+    clarification: null,
     ...q,
     ...fields,
+    ...(respondents && { respondents: await ctx.targeting.bind(respondents) }),
   };
   const choice = ['single', 'multiple'].includes(next.type);
   next.options = fields.options ?? (choice && q?.type === next.type ? q.options : []);
@@ -117,8 +140,9 @@ const saveQuestion = async (ctx, { id, reopen, ...fields }) => {
   ) {
     active(ctx);
     check(reopen, 409, 'Explicitly reopen to change the published question');
-    notifyReopen(ctx, q, await responses(ctx, q));
+    ctx.attention.record('reopen', next, q);
     Object.assign(next, {
+      clarification: null,
       state: 'open',
       promptVersion: q.promptVersion + 1,
       conclusion: null,
@@ -129,8 +153,9 @@ const saveQuestion = async (ctx, { id, reopen, ...fields }) => {
   return place(ctx, q, next);
 };
 
-const publishQuestions = async (ctx, { questionIds }) => {
+const publish = async (ctx, { questionIds, eligibilityToken }) => {
   active(ctx);
+  await ctx.targeting.preview(eligibilityToken);
   const selected = new Set(questionIds);
   const questions = [];
   for (let i = 0; i < questionIds.length; i += 1) {
@@ -141,46 +166,27 @@ const publishQuestions = async (ctx, { questionIds }) => {
       const parent = await target(ctx, 'question', q.parentId);
       check(parent.state !== 'draft', 409, 'Publish the parent first');
     }
-    questions.push(q);
+    questions.push({ ...q, ...(await ctx.targeting.freeze(q)), state: 'open' });
   }
   const results = [];
   for (let i = 0; i < questions.length; i += 1) {
-    results.push(await ctx.put('question', { ...questions[i], state: 'open' }));
+    const published = await ctx.put('question', questions[i]);
+    ctx.attention.record('publish', published);
+    results.push(published);
   }
   return results;
 };
 
-const notifyPublished = async (ctx, results) => {
-  if (results.length) {
-    ctx.alert(await members(ctx), 'publish', {
-      count: results.length,
-      topicIds: [...new Set(results.map((q) => q.topicId))],
-    });
-  }
-};
-
-const publish = async (ctx, data) => {
-  const results = await publishQuestions(ctx, data);
-  await notifyPublished(ctx, results);
-  return results;
-};
-
-const batch = async (ctx, { items }) => {
+const batch = async (ctx, { items, eligibilityToken }) => {
   const size = items.reduce((total, { data }) => total + (data.questionIds?.length ?? 1), 0);
   check(size <= 20, 400, 'At most 20 question operations');
   const results = [];
-  const published = [];
+  await ctx.targeting.preview(eligibilityToken);
+  const operations = { saveQuestion, setRespondents, publish };
   for (let i = 0; i < items.length; i += 1) {
     const { action, data } = items[i];
-    if (action === 'publish') {
-      const group = await publishQuestions(ctx, data);
-      results.push(group);
-      published.push(...group);
-    } else {
-      results.push(await saveQuestion(ctx, data));
-    }
+    results.push(await operations[action](ctx, data));
   }
-  await notifyPublished(ctx, published);
   return results;
 };
 
@@ -198,12 +204,19 @@ const retire = async (ctx, q, { branch, replacementId, reason }) => {
   for (let i = 1; i < retiring.length; i += 1) {
     const child = retiring[i];
     if (live(child)) {
-      await ctx.put('question', { ...child, state: 'obsolete', reason, needsReview: false });
+      await ctx.put('question', {
+        ...child,
+        state: 'obsolete',
+        reason,
+        needsReview: false,
+        clarification: null,
+      });
     }
   }
   return ctx.put('question', {
     ...q,
     state: 'obsolete',
+    clarification: null,
     reason,
     needsReview: false,
     replacementId: replacementId ?? null,
@@ -218,17 +231,40 @@ const transition = async (ctx, data) => {
   check(state === 'obsolete' || (!data.branch && !data.replacementId));
   const reason = data.reason ?? conclusion?.reason ?? '';
   check(reason || (state === 'resolved' && q.state !== 'resolved'), 400, 'Provide a reason');
-  await mention(ctx, mentionUserIds, { questionId });
+  check(state === 'clarification' || !data.clarificationUserIds);
+  ctx.attention.mention(mentionUserIds, { questionId });
   if (state === 'obsolete') return retire(ctx, q, data);
   if (state === 'clarification') {
-    return ctx.put('question', { ...q, state, reason, needsReview: false });
+    let clarification = null;
+    if (data.clarificationUserIds) {
+      const { userIds, membershipRevisions } = await ctx.targeting.bind({
+        mode: 'selected',
+        userIds: data.clarificationUserIds,
+      });
+      clarification = {
+        userIds,
+        membershipRevisions,
+        revision: ctx.revision,
+        promptVersion: q.promptVersion,
+      };
+    }
+    const saved = await ctx.put('question', {
+      ...q,
+      state,
+      reason,
+      clarification,
+      needsReview: false,
+    });
+    if (clarification) ctx.attention.record('clarify', saved);
+    return saved;
   }
   const answers = await responses(ctx, q);
   if (state === 'open') {
     check(q.state !== 'open', 409, 'Already open');
-    notifyReopen(ctx, q, answers);
+    ctx.attention.record('reopen', q, q, answers);
     return ctx.put('question', {
       ...q,
+      clarification: null,
       state: answers.length ? 'answered' : 'open',
       reason,
       conclusion: null,
@@ -240,7 +276,14 @@ const transition = async (ctx, data) => {
     check(revisions.get(answerId) === revision, 409, 'Cite current responses to this question');
     revisions.delete(answerId);
   });
-  return ctx.put('question', { ...q, state, reason, conclusion, needsReview: false });
+  return ctx.put('question', {
+    ...q,
+    state,
+    reason,
+    conclusion,
+    clarification: null,
+    needsReview: false,
+  });
 };
 
 const answer = async (ctx, { draftVersion, ...fields }) => {
@@ -295,9 +338,12 @@ const comment = async (ctx, { id, answerId, text, mentionUserIds }) => {
   }
   const response = await target(ctx, 'answer', answerId);
   const link = { answerId, questionId: response.questionId };
-  await mention(ctx, mentionUserIds, link);
-  if (!previous && !mentionUserIds.includes(response.userId))
-    ctx.alert([response.userId], 'comment', link);
+  ctx.attention.mention(mentionUserIds, link);
+  if (!previous && response.userId !== ctx.user.id && !mentionUserIds.includes(response.userId)) {
+    const members = await ctx.targeting.load();
+    ctx.targeting.guard([response.userId]);
+    if (members.get(response.userId)?.eligible) ctx.alert([response.userId], 'comment', link);
+  }
   return ctx.put('comment', { ...previous, userId: ctx.user.id, answerId, text, mentionUserIds });
 };
 
@@ -315,6 +361,7 @@ const removeComment = async (ctx, { commentId }) => {
 const handlers = {
   saveTopic,
   saveQuestion,
+  setRespondents,
   publish,
   moveQuestion,
   transition,
@@ -326,7 +373,14 @@ const handlers = {
 const commands = Object.fromEntries(
   Object.entries(handlers).map(([name, handler]) => [
     name,
-    async (ctx, data) => handler(ctx, parse(inputs[name], data)),
+    async (ctx, data) => {
+      const command = { ...ctx, targeting: targeting(ctx) };
+      command.attention = attention(command, name === 'batch');
+      const result = await handler(command, parse(inputs[name], data));
+      await command.attention.flush();
+      await command.targeting.lock();
+      return command.targeting.publicResult(result);
+    },
   ]),
 );
 

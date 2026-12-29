@@ -4,9 +4,10 @@ Open **Answer** or follow an inbox link (`?tab=interview&questionId=…`). You d
 
 ## Answer one question at a time
 
-- An explicit link opens its question. Otherwise, Answer looks for pending work, then your first saved private draft in outline order, then an unresolved question you haven't answered for its current wording. Being caught up doesn't mean all questions are resolved.
+- An explicit link opens its question. Otherwise, Answer resumes private work first, even a draft on someone else's question. With no draft it opens your first pending direct request or clarification, then the first unresolved invitation to **Everyone** you haven't answered for its current wording. Each group follows outline order. Being caught up doesn't mean all questions are resolved.
 - Read the topic, parent questions and prompt. A retired parent may provide context for a live question. Unpublished questions aren't in Answer. Expand the **answers and replies** count to read contributions, files and **Answer history** before responding.
-- Use **Previous**, **Next**, or the question outline (**Questions** on small screens) to work in any order. **Skip** looks for the next unresolved question you haven't answered for this wording, wrapping once. Navigation never submits a response.
+- In the outline (**Questions** on small screens), choose **For me** for your requests, including answered ones, **Everyone** for open invitations or **All questions** to browse and volunteer. Use Tab to reach a filter and Space or Enter to select it. Changing filters or being removed as a respondent doesn't close your editor or submit anything. If your question falls outside the filter, choose **Show all questions** to return.
+- **Previous** and **Next** follow the filtered outline. **Skip** and **Next unanswered** wrap once to find your next pending request or unanswered open invitation in that filter, never a request only for someone else. Sharing doesn't advance the editor. A personal clarification needs a new shared answer or revision after the request, even if you previously answered. Comments and private saves don't satisfy it.
 - Type text, select the indicated choices, or choose **Other** or **Write an alternative instead**. An explanation and attachments are optional and aren't answers by themselves. Use Tab and Shift+Tab between controls, arrow keys in a radio group, Space for a checkbox and Enter on a button.
 
 ## What is saved?
@@ -27,7 +28,7 @@ Use **Comment on this answer** under the relevant response. Select people under 
 
 ## Notifications
 
-Check Planner's bell for invitations, grouped publications, reopenings of questions you answered, mentions and comments on your answers. Publication groups summarize counts and topics. Follow the link to catch up; marking a displayed group read should leave later events unread. Ordinary submissions and private saves don't alert the group. You shouldn't receive alerts for your own actions or new member alerts after losing membership. Agent reads don't mark your inbox read.
+Check Planner's bell for invitations, grouped publications, new assignments, clarification requests, reopenings, mentions and comments on your answers. Publication groups summarize counts and topics. Follow the link to catch up; marking a displayed group read should leave later events unread. Ordinary submissions and private saves don't alert the group. You shouldn't receive alerts for your own actions or new member alerts after losing membership. Agent reads don't mark your inbox read.
 
 ## Integration walkthrough (synthetic accounts)
 

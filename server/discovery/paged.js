@@ -7,6 +7,8 @@ const { present, summary, validId } = require('./access');
 const { check } = require('./errors');
 const { id, parse } = require('./interview-input');
 const { progress } = require('./interview-page');
+const { eligibilityToken } = require('./eligibility');
+const { project: projectCoverage, accountStages, capturedDiscovery } = require('./coverage');
 
 const { content } = require('./head');
 
@@ -15,7 +17,7 @@ const publicSummary = (access) => summary({ ...access, discovery: content(access
 const fields = {
   member: ['userId'],
   link: ['cardId'],
-  topic: ['title', 'introduction', 'position'],
+  topic: ['title', 'introduction', 'position', 'defaultRespondents'],
   question: [
     'topicId',
     'parentId',
@@ -29,6 +31,9 @@ const fields = {
     'conclusion',
     'reason',
     'replacementId',
+    'respondents',
+    'respondentSource',
+    'clarification',
   ],
   answer: [
     'questionId',
@@ -52,6 +57,7 @@ const states = ['open', 'answered', 'clarification', 'resolved'];
 const filters = [...states, 'draft', 'obsolete', 'review', 'outstanding', 'unanswered'];
 const querySchema = z.strictObject({
   view: z.literal('records'),
+  includeStart: z.boolean().optional(),
   section: z.enum(sections),
   snapshotId: id.optional(),
   topicId: id.optional(),
@@ -116,25 +122,17 @@ const counts = async (discoveryId, revision = null) => {
   return result;
 };
 
-const overview = async (access, snapshotId) => {
+const overview = async (user, access, snapshotId) => {
   const { id: discoveryId } = access.discovery;
   const revision = await captured(discoveryId, snapshotId);
-  let { discovery } = access;
-  if (revision !== null) {
-    const version = await collection('discovery_version').findOne(
-      { discoveryId, kind: 'discovery', revision: { $lte: revision } },
-      {
-        ...sessionOptions(),
-        sort: { revision: -1, ordinal: -1 },
-        projection: { record: 1 },
-      },
-    );
-    check(version?.record, 404, 'Revision not found');
-    discovery = { ...version.record, revision };
-  }
+  const discovery =
+    revision === null ? access.discovery : await capturedDiscovery(discoveryId, revision);
   return {
     item: publicSummary({ ...access, discovery }),
     progress: await counts(discoveryId, revision),
+    ...(revision === null && {
+      eligibilityToken: await eligibilityToken(user.id, discovery),
+    }),
   };
 };
 
@@ -227,29 +225,36 @@ const keys = {
 };
 
 const records = async (user, access, query) => {
-  const { after, ...args } = parse(querySchema, query);
+  const { after, includeStart, ...args } = parse(querySchema, query);
   const { section, snapshotId, limit } = args;
   const kind = section.slice(0, -1);
   const { id: discoveryId } = access.discovery;
   const revision = await captured(discoveryId, snapshotId);
   const historical = revision !== null;
+  const liveAudience = !historical && ['member', 'topic', 'question'].includes(kind);
   const codec = readCursor([
-    'discovery-records',
+    // Legacy member positions used membership IDs, even on snapshots.
+    kind === 'member' ? 'discovery-records-member-user-v2' : 'discovery-records',
     user.id,
     discoveryId,
     revision ?? access.discovery.revision,
     args,
+    ...(liveAudience ? [await eligibilityToken(user.id, access.discovery)] : []),
   ]);
   const ordered = kind === 'topic' || kind === 'question';
+  // Use the indexed public identity for member ordering and cursor positions.
+  const key = kind === 'member' ? 'userId' : '_id';
   const where = selection(kind, args);
+  let last;
   if (after !== undefined) {
-    let last;
     try {
       last = codec.decode(after);
     } catch {
       check(false, 409, 'Invalid or stale page; restart');
     }
-    const tail = { _id: { $gt: last.id } };
+  }
+  if (last) {
+    const tail = { [key]: { $gt: last.id } };
     if (ordered) {
       where.$and = [
         {
@@ -261,29 +266,10 @@ const records = async (user, access, query) => {
   const pipeline = historical
     ? latest(discoveryId, kind, revision, ['id', ...(keys[kind] || [])])
     : [{ $match: { discoveryId } }];
-  pipeline.push({ $match: where }, { $sort: ordered ? { position: 1, _id: 1 } : { _id: 1 } });
+  pipeline.push({ $match: where }, { $sort: ordered ? { position: 1, _id: 1 } : { [key]: 1 } });
   if (kind === 'link') pipeline.push(...(await cardStages(user, access)));
-  if (kind === 'member') {
-    pipeline.push(
-      {
-        $lookup: {
-          from: 'user_account',
-          localField: 'userId',
-          foreignField: '_id',
-          as: 'account',
-          pipeline: [{ $project: { name: 1 } }],
-        },
-      },
-      { $unwind: { path: '$account', preserveNullAndEmptyArrays: historical } },
-      {
-        $project: {
-          id: '$userId',
-          name: { $ifNull: ['$account.name', '$userId'] },
-        },
-      },
-    );
-  }
   pipeline.push({ $limit: limit + 1 });
+  if (kind === 'member') pipeline.push(...accountStages(historical));
   const reference = kind === 'member' || kind === 'link';
   if (historical && !reference) {
     pipeline.push(...join('discovery_version', 'versionId', 'version', { record: 1 }), {
@@ -293,13 +279,14 @@ const records = async (user, access, query) => {
   if (!reference) {
     const shared = ['discoveryId', 'revision', 'createdAt', 'updatedAt', ...fields[kind]];
     if (historical) shared.push('id');
-    pipeline.push({ $project: Object.fromEntries(shared.map((key) => [key, 1])) });
+    pipeline.push({ $project: Object.fromEntries(shared.map((field) => [field, 1])) });
   }
   const rows = await aggregate(historical ? 'discovery_version' : `discovery_${kind}`, pipeline);
   const more = rows.length > limit;
   if (more) rows.pop();
-  const last = rows[rows.length - 1];
-  const next = more ? codec.encode({ id: last._id ?? last.id, position: last.position }) : null;
+  const tail = rows.at(-1);
+  const next = more ? codec.encode({ id: tail._id ?? tail.id, position: tail.position }) : null;
+  const page = { next, ...(includeStart && { start: after ?? codec.encode(null) }) };
   const items = rows.map((row) => {
     if (reference) {
       const { _id, ...item } = row;
@@ -307,7 +294,14 @@ const records = async (user, access, query) => {
     }
     return historical ? row : present(row);
   });
-  return { items, next };
+  if (items.length && (kind === 'question' || kind === 'topic')) {
+    const discovery = historical
+      ? await capturedDiscovery(discoveryId, revision)
+      : access.discovery;
+    const result = await projectCoverage(discovery, { [section]: items }, historical);
+    return { items: result[section], ...page };
+  }
+  return { items, ...page };
 };
 
 module.exports = { cardStages, publicSummary, counts, overview, records, sections, filters };

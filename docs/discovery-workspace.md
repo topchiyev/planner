@@ -4,11 +4,21 @@
 
 Open a named Discovery tab from a project (no board required), a direct link, a linked card or a notification. In **More options**, use the switcher to search accessible Discoveries by project or title.
 
-- **Answer** opens for participants in an Active Discovery. Resume private work or start the next unanswered question. Use Questions to browse. Moving between questions does not share an answer.
+- **Answer** opens for participants in an Active Discovery. It resumes private work first, then prioritizes personal requests over unanswered invitations to everyone. Use Questions to browse. Moving between questions does not share an answer.
 - **Review** opens for Draft preparation and for Active readers who are not participants. Members can prepare topics and shared question drafts, then publish in Active. Review responses and decisions here.
 - **Findings** opens for Completed and Archived investigations. Read or download the report. Members can still edit Findings and capture snapshots in Completed.
 
 A direct link takes priority over these defaults. Existing `tab=interview`, `tab=questions` and `tab=knowledge` links still open Answer, Review and Findings. An explicit `questionId` addresses the question, not its position.
+
+## Find a question in Answer
+
+**All questions** is the default. **For me** shows questions directed to your current membership, including clarification requests and questions you've answered. **Everyone** shows questions inviting all members. A question open to everyone with a personal clarification can appear in both filters. A clock in **For me** marks questions waiting for your response. The pending count includes only outstanding requests for you, once per question. Unanswered open invitations are shown separately. Neither changes the shared resolved/total progress.
+
+Search and position use the chosen filter. A live follow-up stays reachable even when its parent is retired or outside the filter. Changing filters or respondents leaves the current editor open. Choose **Show all questions** to include it again. A link or history entry targeting a question outside the filter restores All questions. A retired or missing target doesn't silently open another answer.
+
+When all requested clarifications arrive, Answer shows **Clarifications received · Awaiting review**. The question stays in Needs clarification until a member decides what to do next.
+
+If Review loses its connection while checking respondents, keep the same tab open. Your unsaved conclusion, reason and evidence selections can resume after access is confirmed. Recheck the evidence and recipients before sending anything. Recovered clarification text is available to copy, not automatically resubmitted. Leaving and discarding, reloading, signing out or losing access clears this temporary work.
 
 ## More
 

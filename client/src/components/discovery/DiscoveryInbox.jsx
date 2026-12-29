@@ -4,17 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from 'semantic-ui-react';
 
-import { groupDiscoveries, interviewPath } from './inbox';
+import { alertLabel, groupDiscoveries, interviewPath } from './inbox';
 
 import styles from './DiscoveryInbox.module.scss';
-
-const labels = {
-  invite: 'discovery.inboxInvite',
-  publish: 'discovery.inboxPublish',
-  reopen: 'discovery.inboxReopen',
-  mention: 'discovery.inboxMention',
-  comment: 'discovery.inboxComment',
-};
 
 export const inboxShape = PropTypes.shape({
   items: PropTypes.arrayOf(
@@ -48,7 +40,7 @@ function DiscoveryInbox({ inbox, onClose }) {
               className={styles.link}
               onClick={onClose}
             >
-              {t(labels[alert.type], { total: alert.count })}
+              {alertLabel(t, alert)}
               {alert.topicIds.length > 0 && (
                 <span className={styles.topics}>
                   {t('discovery.inboxTopics', { total: alert.topicIds.length })}

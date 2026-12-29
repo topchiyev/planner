@@ -30,6 +30,7 @@ before(async () => {
         import React from 'react';
         import { createRoot } from 'react-dom/client';
         import Interview from './Interview';
+        import ResponseCoverage from './ResponseCoverage';
         import { DiscoveryProvider, useDiscovery } from './useDiscovery';
         import { buildTree, isLive } from './tree';
         function Fixture() {
@@ -63,7 +64,9 @@ before(async () => {
             <button disabled={!queue[index+1]} onClick={() => navigate('interview',queue[index+1].id)}>Next</button>
             {selected.parentId && <p>Retired: {byId.get(selected.parentId).prompt}</p>}
             <h2 tabIndex={-1} ref={heading}>{selected.prompt}</h2>
-            <Interview workspace={{selected, skip, navigate}} />
+            {window.snapshot
+              ? <ResponseCoverage question={window.snapshot.question} snapshot={window.snapshot} />
+              : <Interview workspace={{selected, skip, navigate}} />}
           </>;
         }
         function Session() {
@@ -71,7 +74,7 @@ before(async () => {
           return window.offline ? null : <DiscoveryProvider id="d" pendingDrafts={pendingDrafts}><Fixture /></DiscoveryProvider>;
         }
         window.guards = new Map();
-        import strings from './interviewStrings';
+        import strings from '../../locales/en-US/discovery';
         import i18n from 'i18next';
         import { initReactI18next } from 'react-i18next';
         i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { translation: { discovery: strings } } } });
@@ -511,6 +514,153 @@ const tabTo = async (page, control, remaining = 30) => {
   }
 };
 
+test('text-only comment edits retain inactive mentions but only active members can be added', async () => {
+  const page = await device('first');
+  await page.evaluate(() => {
+    const { members, comments } = window.provider.state;
+    members[1].eligible = false;
+    members.push({ id: 'hidden', name: 'Inactive', eligible: false });
+    Object.assign(comments[0], { userId: 'me', mentionUserIds: ['other'] });
+    window.render();
+  });
+  await page.getByText('1 answer · 1 reply').click();
+  await button(page, 'Edit comment').click();
+  const mention = page.getByRole('checkbox', { name: 'Bea' });
+  await expect(mention).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Inactive' })).toHaveCount(0);
+  await page.getByLabel('Edit comment').fill('Corrected');
+  await button(page, 'Save comment').click();
+  await button(page, 'Edit comment').click();
+  await mention.uncheck();
+  await expect(mention).toBeDisabled();
+  await button(page, 'Save comment').click();
+  assert.deepEqual(await calls(page), [
+    ['comment', { id: 'c', answerId: 'a', text: 'Corrected', mentionUserIds: ['other'] }],
+    ['comment', { id: 'c', answerId: 'a', text: 'Check policy', mentionUserIds: [] }],
+  ]);
+});
+
+test('readers inspect partial coverage and a separate clarification without accessing drafts', async () => {
+  const page = await device('first', false);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.evaluate(() => {
+    const { questions, members } = window.provider.state;
+    window.provider.state.members = [...members, { id: 'guest', name: 'Sam'.repeat(40) }];
+    const bea = {
+      userId: 'other',
+      answered: true,
+      available: true,
+      pending: false,
+    };
+    Object.assign(
+      questions.find((q) => q.id === 'first'),
+      {
+        state: 'clarification',
+        reason: 'Which time zone?',
+        effectiveRespondents: { mode: 'selected', userIds: ['other', 'guest'] },
+        coverage: {
+          expected: [
+            bea,
+            {
+              userId: 'guest',
+              answered: false,
+              available: true,
+              pending: true,
+            },
+          ],
+          clarification: [{ ...bea, answered: false, pending: true }],
+        },
+      },
+    );
+    window.render();
+  });
+  const primary = page.locator('summary').filter({ hasText: '1 of 2 answered' });
+  await expect(primary).toContainText('Asked to answer: Bea');
+  await tabTo(page, primary);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Bea · Answered', { exact: true })).toBeVisible();
+  await expect(page.getByText('Waiting for an answer', { exact: false })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Bea · Waiting for clarification')).toBeVisible();
+  await expect(page.getByText('Which time zone?')).toBeVisible();
+  await expect(answer(page)).toHaveCount(0);
+  await expect(page.getByText(/can volunteer/)).toHaveCount(0);
+  assert.equal(requests.length, 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+});
+
+test('volunteering remains possible; only requested answers satisfy coverage', async () => {
+  const page = await device('first');
+  await expect(page.getByText('Everyone is invited')).toBeVisible();
+  await page.evaluate(() => {
+    const question = window.provider.state.questions.find((q) => q.id === 'first');
+    question.state = 'answered';
+    question.effectiveRespondents = { mode: 'selected', userIds: ['gone'] };
+    question.coverage = {
+      expected: [{ userId: 'gone', answered: false, available: false, pending: false }],
+    };
+    window.render();
+  });
+  const summary = page.locator('summary').filter({ hasText: 'Asked to answer' });
+  await expect(summary).toContainText('0 of 1 answered');
+  await expect(summary).toContainText('Unavailable');
+  await summary.click();
+  await expect(
+    page.getByText('Former or unavailable member · No answer · Unavailable'),
+  ).toBeVisible();
+  await expect(page.getByText(/Waiting for an answer/)).toHaveCount(0);
+  await expect(page.getByText(/can volunteer/)).toBeVisible();
+  await expect(answer(page)).toBeEditable();
+  await page.evaluate(() => {
+    const question = window.provider.state.questions.find((q) => q.id === 'first');
+    question.effectiveRespondents.userIds = ['other'];
+    const bea = {
+      userId: 'other',
+      answered: true,
+      available: true,
+      pending: false,
+    };
+    question.coverage = {
+      expected: [bea],
+      clarification: [{ ...bea, answered: false, pending: true }],
+    };
+    question.state = 'clarification';
+    window.render();
+  });
+  await expect(summary).toContainText('1 of 1 answered');
+  await expect(summary).not.toContainText('Unavailable');
+  await expect(page.locator('summary').filter({ hasText: 'Asked to clarify: Bea' })).toContainText(
+    '0 of 1 clarified',
+  );
+  await expect(page.getByText('Needs clarification', { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    const question = window.provider.state.questions.find((q) => q.id === 'first');
+    Object.assign(question.coverage.clarification[0], { answered: true, pending: false });
+    window.render();
+  });
+  await expect(page.getByText('Clarifications received · Awaiting review')).toBeVisible();
+  await expect(page.getByText('Needs clarification', { exact: true })).toHaveCount(0);
+});
+
+test('snapshot coverage uses captured names and never prompts for live work', async () => {
+  const page = await device('first', false);
+  await page.evaluate(() => {
+    window.snapshot = {
+      members: [{ id: 'other', name: 'Earlier name' }],
+      question: {
+        id: 'first',
+        state: 'open',
+        coverage: { expected: [{ userId: 'other', answered: false, pending: true }] },
+      },
+    };
+    window.render();
+  });
+  await page.locator('summary').filter({ hasText: 'Earlier name' }).click();
+  await expect(page.getByText('Earlier name · No answer')).toBeVisible();
+  await expect(page.getByText(/Bea|Waiting for|can volunteer/)).toHaveCount(0);
+});
+
 test('keyboard draft resume, skip, out-of-order submission and conflicting version', async () => {
   const first = await device('first');
   await expect(first.getByText('Retired: Old rule')).toBeVisible();
@@ -671,11 +821,15 @@ test('resolved questions accept a response; a file and explanation alone cannot 
     window.render();
   });
   await expect(page.getByText('Resolved', { exact: true })).toBeVisible();
-  await expect(page.getByText('Shared answers and files are visible to members and full project readers.')).toBeVisible();
+  await expect(
+    page.getByText('Shared answers and files are visible to members and full project readers.'),
+  ).toBeVisible();
   await page.getByLabel('Explanation (optional)').fill('Reason');
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({ name: 'proposal.txt', mimeType: 'text/plain', buffer: Buffer.from('test') });
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'proposal.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('test'),
+  });
   await expect(page.getByText('Uploading privately…')).toBeVisible();
   await button(page, 'Next').click();
   await expect(page.locator('h2')).toHaveText('Allow exceptions?');
@@ -787,14 +941,27 @@ test('earlier wording and paged attributed history disappear on read generation 
   await page.evaluate(() => {
     const { state } = window.provider;
     state.item.isManager = false;
-    state.answers[0] = { ...state.answers[0], prompt: 'Original?', promptVersion: 0, revision: 12 };
+    state.answers[0] = {
+      ...state.answers[0],
+      prompt: 'Original?',
+      promptVersion: 0,
+      revision: 12,
+    };
     window.provider.request = async (method, path) => {
       window.calls.push([method, path]);
       const more = path.includes('after=cursor');
       const record = more
         ? state.answers[0]
-        : { revision: 4, userId: 'unavailable-id', text: 'Monday', fileIds: ['f'] };
-      return { items: [{ revision: record.revision, record }], next: more ? null : 'cursor' };
+        : {
+            revision: 4,
+            userId: 'unavailable-id',
+            text: 'Monday',
+            fileIds: ['f'],
+          };
+      return {
+        items: [{ revision: record.revision, record }],
+        next: more ? null : 'cursor',
+      };
     };
     window.render();
   });
@@ -829,9 +996,11 @@ test('a failed upload never enters the draft and a rejected share leaves the edi
     };
     window.render();
   });
-  await page
-    .locator('input[type=file]')
-    .setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('test') });
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'invalid.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('test'),
+  });
   await expect(page.getByRole('alert')).toContainText('Upload failed');
   await expect(button(page, 'Share answer')).toBeDisabled();
   await page.getByLabel('X', { exact: true }).check();

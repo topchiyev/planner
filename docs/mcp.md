@@ -158,7 +158,7 @@ batch_discovery_questions {"discoveryId":"20","expectedRevision":5,"idempotencyK
 publish_discovery_questions {"discoveryId":"20","expectedRevision":6,"idempotencyKey":"registration-007","data":{"questionIds":["61"]}}
 ```
 
-Shared writes return `{id,revision,recordIds}`: the Discovery ID, committed head and any returned record IDs in order. All except creation require `discoveryId` and the current `expectedRevision`. Retry a lost response **on the same grant with the same tool, key and arguments** within 24 hours. An authorized replay includes `replayed:true`; a conflicting key fails. If pending or unknown, check Planner before any new attempt. After a stale write, re-read, reconcile and use a new key. One atomic question batch accepts 1–20 saves or publications in one workspace; a publish item is `{"action":"publish","data":{"questionIds":["61"]}}`. Each published ID counts toward 20. The account budget is charged per question for batches/publications, otherwise per request. On HTTP 429 wait the indicated seconds; split batches larger than your allowance. A rejected batch publishes nothing. This is separate from mixed card batches.
+Shared writes return `{id,revision,recordIds}`: the Discovery ID, committed head and any returned record IDs in order. All except creation require `discoveryId` and the current `expectedRevision`. Retry a lost response **on the same grant with the same tool, key and arguments** within 24 hours. An authorized replay includes `replayed:true`; a conflicting key fails. If pending or unknown, check Planner before any new attempt. After a stale write, re-read, reconcile and use a new key. One atomic question batch accepts 1–20 saves, assignments or publications in one workspace; a publish item is `{"action":"publish","data":{"questionIds":["61"]}}`. Each published ID counts toward 20. The account budget is charged per question for batches/publications, otherwise per request. On HTTP 429 wait the indicated seconds; split batches larger than your allowance. A rejected batch publishes nothing. This is separate from mixed card batches.
 
 Other tools use that same write envelope with these `data` fields:
 
@@ -166,24 +166,60 @@ Other tools use that same write envelope with these `data` fields:
 | --- | --- |
 | `update_discovery` | `title`, `objective`, `description`, `scope` or `status` (draft, active, completed, archived). Prepare in Draft; activate for interviews. Reopen to resume. Archived content is read-only. |
 | `remove_discovery_member`, `unlink_discovery_card` | `userId` or `cardId` respectively. Unlinking never modifies the ticket. |
-| `save_discovery_topic`, `save_discovery_question` | Add or edit by optional `id`. Topic: title, introduction and position. Question: topicId, optional parentId and position, prompt, type (text, single, multiple or yesNo), options for choices. Changing a published prompt requires explicit `reopen:true`. |
+| `save_discovery_topic`, `save_discovery_question` | Add or edit by optional `id`. Topic: title, introduction, position and optional defaultRespondents. Question: topicId, optional parentId and position, prompt, type (text, single, multiple or yesNo), options for choices, optional draft respondents. Changing a published prompt requires explicit `reopen:true`. |
+| `set_discovery_respondents` | questionId, respondents and optional eligibilityToken. Changes only the audience. On published questions use a concrete choice and only while unresolved in Active. |
 | `move_discovery_question` | questionId, topicId, parentId (null for root), position. |
 | `answer_discovery_question` | questionId, current promptVersion, text or choices (yes/no for yesNo) or alternative, optional explanation and fileIds. Submits or revises only your independent answer. Never reads or consumes personal browser drafts or their staged files. |
 | `save_discovery_comment`, `remove_discovery_comment` | Save: answerId, text, optional mentionUserIds and existing id. Remove: commentId. History is retained. |
-| `transition_discovery_question` | questionId, state (open, clarification, resolved or obsolete), reason, optional mentionUserIds, conclusion, branch or replacementId. A conclusion cites evidence, e.g. `{"text":"Customers only","evidence":[{"answerId":"72","revision":12}]}`. |
+| `transition_discovery_question` | questionId, state (open, clarification, resolved or obsolete), reason, optional clarificationUserIds (only for clarification), mentionUserIds, conclusion, branch or replacementId. A conclusion cites evidence, e.g. `{"text":"Customers only","evidence":[{"answerId":"72","revision":12}]}`. |
 | `detach_discovery_source` | `sourceId` from a current shared reference (`section:"sources"`, `questionId:null`). Members in Draft or Active can detach it without deleting historical bytes or changing snapshots. Not for answer attachments or staged files. |
 | `save_discovery_document` | type (notes or findings), text (complete replacement, up to 256 KiB UTF-8). |
 | `create_discovery_snapshot` | title, reason, summary. Captures the expected shared revision before recording the snapshot event. No restore. |
 
 When replies disagree, record the conflict in notes, mention a current member on the answer and request a decision. For example, send `{"questionId":"61","state":"clarification","reason":"Do guests qualify?","mentionUserIds":["31"]}` as transition data. Add a targeted child with `parentId:"61"`. Do not infer approval or impersonate a respondent. Cite the resulting human evidence before resolving. Capture a snapshot before changing direction, compare after edits, review flagged conclusions and update Findings.
 
+### Direct a round as an ordinary member
+
+Use one connection throughout. Suppose a manager created Draft 20 and invited you and Alex (31). Read the live summary and members; choose **user IDs** with `eligible:true`, not membership IDs. Substitute actual IDs and current revisions as above. Use the `eligibilityToken` from the same live `get_discovery` preview for each assignment, publication or batch (inside `data`, alongside `items` for batches). The token is optional; omitting it requests validation against current eligibility at commit. A stale preview can fail even without a revision change. Refresh the summary, roster and affected questions and review the new audience before submitting a new key.
+
+```text
+get_discovery {"discoveryId":"20"}
+list_discovery_records {"discoveryId":"20","section":"members"}
+save_discovery_topic {"discoveryId":"20","expectedRevision":3,"idempotencyKey":"directed-topic-01","data":{"title":"Registration","defaultRespondents":{"mode":"selected","userIds":["31"]}}}
+save_discovery_question {"discoveryId":"20","expectedRevision":4,"idempotencyKey":"directed-draft-01","data":{"topicId":"51","prompt":"Who can register?","type":"text","respondents":{"mode":"topic"}}}
+get_discovery {"discoveryId":"20"}
+set_discovery_respondents {"discoveryId":"20","expectedRevision":5,"idempotencyKey":"directed-assign-01","data":{"questionId":"61","respondents":{"mode":"selected","userIds":["31"]},"eligibilityToken":"<preview>"}}
+get_discovery {"discoveryId":"20"}
+batch_discovery_questions {"discoveryId":"20","expectedRevision":6,"idempotencyKey":"directed-open-01","data":{"eligibilityToken":"<preview>","items":[{"action":"setRespondents","data":{"questionId":"61","respondents":{"mode":"topic"}}},{"action":"saveQuestion","data":{"topicId":"51","prompt":"Any exceptions?","type":"text","respondents":{"mode":"everyone"}}}]}}
+list_discovery_records {"discoveryId":"20","section":"questions"}
+```
+
+The batch restores topic inheritance for question 61 and adds an explicit Everyone exception, leaving both as drafts without alerts. New topics default to Everyone. New drafts inherit their actual topic until publication freezes the audience. Omission on edit preserves the setting; older untargeted drafts remain Everyone. A selected set needs 1–100 distinct eligible members. `respondents` shows the choice; `effectiveRespondents` resolves inheritance. Correct any `unavailableUserIds` explicitly. Never send read-only fields back. Everyone invites volunteers without creating personal requests. Any member can still volunteer on directed questions.
+
+Wait for the manager to activate (here revision 8); membership alone cannot activate. Publish only the directed draft. In Active you can also assign and publish atomically: put one `{"action":"setRespondents","data":{"questionId":"61","respondents":{"mode":"selected","userIds":["31"]}}}` per draft before a single publish item listing those IDs. Seven assignments plus seven published IDs cost 14 operations and send Alex one group. Do not assign twice or assign after publication or reopening in the same batch.
+
+```text
+get_discovery {"discoveryId":"20"}
+publish_discovery_questions {"discoveryId":"20","expectedRevision":8,"idempotencyKey":"directed-publish-01","data":{"questionIds":["61"],"eligibilityToken":"<preview>"}}
+list_discovery_pending_responses {"discoveryId":"20","participantId":"31","limit":10}
+```
+
+After Alex answers at revision 10, request a clarification. Only a later shared answer or revision by Alex for this wording satisfies it. A new clarification replaces the previous request; omit recipients for an undirected discussion. No approval or access to Alex's private drafts is needed.
+
+```text
+transition_discovery_question {"discoveryId":"20","expectedRevision":10,"idempotencyKey":"directed-clarify-01","data":{"questionId":"61","state":"clarification","reason":"Do guests qualify?","clarificationUserIds":["31"]}}
+list_discovery_pending_responses {"discoveryId":"20","limit":10}
+```
+
+`items` groups `questions` by `userId`; each has `questionId`, `promptVersion`, `url` and `reasons` (`response`, `clarification` or both). Optional `participantId` must be eligible. Limit 1–100 (default 20) counts pairs, not groups. Merge repeated groups across pages ordered by user ID then question ID. Restart the entire backlog on content or eligibility changes, even mid-fragment. Only unresolved published Active work appears. Poll again even without journal changes: account eligibility can change independently. Question `coverage.expected` and `coverage.clarification` distinguish answered, available and pending slots. Global `unanswered` and `outstanding` still track shared state, not personal obligations. On topic changes refresh inheriting drafts too.
+
 ### Read and resume on demand
 
 - `list_discoveries` accepts optional projectId or cardId. `get_discovery {"discoveryId":"20"}` returns the brief, progress and an actor-bound checkpoint. Save it before starting a round.
 - `list_discovery_records {"discoveryId":"20","section":"questions","filter":"outstanding","limit":10}` reads members, links, topics, questions, answers, comments, sources, documents or snapshots by section. Filter questions by state, unanswered, outstanding or review, topicId and/or parentId; filter answers by questionId and comments by answerId. For captured records or a captured summary, add snapshotId.
-- `get_discovery_history` takes discoveryId, kind (singular, e.g. answer) and entityId. For link history use the listed card ID, including across unlink/relink cycles; current card access is always required. `compare_discovery_snapshots` takes discoveryId, snapshotId and optional toSnapshotId; omit the latter to compare with the current head pinned on the first page.
+- `get_discovery_history` takes discoveryId, kind (singular, e.g. answer) and entityId. For member history use the public user ID, including across removal and reinvitation. Restart member lists and member history from page one after upgrading; old membership-row cursors are not interchangeable with user IDs. For link history use the listed card ID, including across unlink/relink cycles; current card access is always required. `compare_discovery_snapshots` takes discoveryId, snapshotId and optional toSnapshotId; omit the latter to compare with the current head pinned on the first page.
 - On a later manual or externally scheduled invocation, call `get_discovery_changes {"discoveryId":"20","checkpoint":"<saved>","limit":10}`. Follow every page through the fixed upper revision. Only replace the saved checkpoint when the final page returns its successor. Later commits belong to the next poll. Polling does not mark human notifications read. No embedded AI, scheduler or webhook is needed.
-- Paged lists, history, comparisons and changes accept limit 1–50 (default 20). For all metadata tools repeat the **same arguments** plus `cursor:nextCursor` until null. A large page instead returns `jsonPart` fragments (up to 16,384 UTF-16 units each); concatenate in order through `partComplete:true`, then JSON-parse that page once. Keep the final response's checkpoint and nextCursor separately. Never mix versions: discard incomplete fragments on a stale cursor and restart; for an invalid checkpoint request a fresh summary and reconcile shared state. A different account starts from its own summary, not another person's cursor or credentials.
+- Except for pending responses, paged lists, history, comparisons and changes accept limit 1–50 (default 20). For all metadata tools repeat the **same arguments** plus `cursor:nextCursor` until null. A large page instead returns `jsonPart` fragments (up to 16,384 UTF-16 units each); concatenate in order through `partComplete:true`, then JSON-parse that page once. Keep the final response's checkpoint and nextCursor separately. Never mix versions: discard incomplete fragments on a stale cursor and restart; for an invalid checkpoint request a fresh summary and reconcile shared state. A different account starts from its own summary, not another person's cursor or credentials.
 
 To replace a shared reference, upload and verify the replacement first. Refresh the summary, then detach the old source by its own ID, not its filename. For example:
 

@@ -1,0 +1,36 @@
+:global(#app) .coverage {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  margin-block: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  summary {
+    box-sizing: border-box;
+    color: var(--text);
+    cursor: pointer;
+    display: list-item;
+    min-height: 44px;
+    padding: 11px 0;
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+  }
+
+  ul {
+    margin: 0 0 8px;
+    padding-inline-start: 22px;
+  }
+
+  .warning {
+    color: var(--warning-text);
+    font-weight: 600;
+  }
+
+  .guidance {
+    color: var(--text-muted);
+  }
+}

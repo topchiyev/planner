@@ -16,9 +16,26 @@ import discoveryQuery from '../../api/discovery-query';
 import http from '../../api/http';
 import selectors from '../../selectors';
 import Config from '../../constants/Config';
+import useLeaveGuard from './useLeaveGuard';
 
 const Context = createContext(null);
 export const useDiscovery = () => useContext(Context);
+
+// Review unmounts while access is being checked. Guard only the local input;
+// no cached evidence or authority to submit survives that interruption.
+export function ReviewRecoveryGuard({ pendingDrafts }) {
+  const [discarded, setDiscarded] = useState(false);
+  useLeaveGuard({
+    dirty: !discarded && pendingDrafts.has('review'),
+    onDiscard: () => {
+      pendingDrafts.delete('review');
+      setDiscarded(true);
+    },
+  });
+  return null;
+}
+
+ReviewRecoveryGuard.propTypes = { pendingDrafts: PropTypes.instanceOf(Map).isRequired };
 
 export function DiscoveryProvider({ id, pendingDrafts, children }) {
   const [t] = useTranslation();
@@ -139,17 +156,23 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
     () => ({ state, run, request, refresh, download, upload, busy, error, pendingDrafts }),
     [state, run, request, refresh, download, upload, busy, error, pendingDrafts],
   );
-  if (error) {
+  if (!state) {
     return (
-      <p role="alert">
-        {t('discovery.unavailable')}{' '}
-        <button type="button" onClick={refresh}>
-          {t('discovery.retryDiscovery')}
-        </button>
-      </p>
+      <>
+        <ReviewRecoveryGuard pendingDrafts={pendingDrafts} />
+        {error ? (
+          <p role="alert">
+            {t('discovery.unavailable')}{' '}
+            <button type="button" onClick={refresh}>
+              {t('discovery.retryDiscovery')}
+            </button>
+          </p>
+        ) : (
+          <p role="status">{t('discovery.reportLoading')}</p>
+        )}
+      </>
     );
   }
-  if (!state) return <p role="status">{t('discovery.reportLoading')}</p>;
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

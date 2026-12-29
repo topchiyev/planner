@@ -67,27 +67,46 @@ export const buildTree = (topics, questions) => {
 export const liveQueue = ({ sections }) =>
   sections.flatMap(({ rows }) => rows.map(({ q }) => q).filter(isLive));
 
-export const unansweredIds = (queue, answers, userId) => {
-  const versions = new Map();
+// Membership-bound slots, not the public list of names, determine personal work.
+export const answerScopes = (queue, answers, userId, active = true) => {
+  const versions = new Map(queue.map((q) => [q.id, q.promptVersion]));
+  const answered = new Set();
   answers.forEach((answer) => {
-    if (answer.userId === userId) versions.set(answer.questionId, answer.promptVersion);
+    if (answer.userId === userId && versions.get(answer.questionId) === answer.promptVersion) {
+      answered.add(answer.questionId);
+    }
   });
-  return new Set(
-    queue
-      .filter(
-        (q) =>
-          q.state !== 'resolved' && (!versions.has(q.id) || versions.get(q.id) !== q.promptVersion),
-      )
-      .map((q) => q.id),
-  );
+  const mine = new Set();
+  const everyone = new Set();
+  const pending = new Set();
+  const invitations = new Set();
+  const unfinished = new Set();
+  const available = (slot) => slot.available && slot.userId === userId;
+  queue.forEach((q) => {
+    const expected = q.coverage?.expected?.find(available);
+    const clarification = q.coverage?.clarification?.find(available);
+    if (expected || clarification) mine.add(q.id);
+    const audience = q.effectiveRespondents || q.respondents;
+    if (audience ? audience.mode === 'everyone' : !q.coverage?.expected?.length) everyone.add(q.id);
+    if (!active || q.state === 'resolved') return;
+    if (expected?.pending || clarification?.pending) pending.add(q.id);
+    if (everyone.has(q.id) && !answered.has(q.id)) invitations.add(q.id);
+    if (pending.has(q.id) || invitations.has(q.id)) unfinished.add(q.id);
+  });
+  return { mine, everyone, pending, invitations, unfinished };
 };
 
-export const questionSteps = (queue, selected, unanswered) => {
-  const index = queue.findIndex((q) => q.id === selected?.id);
+export const unansweredIds = (queue, answers, userId) =>
+  answerScopes(queue, answers, userId).unfinished;
+
+// Keep the full preorder as an anchor even when the editor falls outside the filter.
+export const questionSteps = (queue, selected, unanswered, matches) => {
+  const steps = matches ? queue.filter((q) => matches.has(q.id) || q.id === selected?.id) : queue;
+  const index = steps.findIndex((q) => q.id === selected?.id);
   let skip = null;
   if (index >= 0) {
-    for (let offset = 1; offset < queue.length; offset += 1) {
-      const { id } = queue[(index + offset) % queue.length];
+    for (let offset = 1; offset < steps.length; offset += 1) {
+      const { id } = steps[(index + offset) % steps.length];
       if (unanswered.has(id)) {
         skip = id;
         break;
@@ -95,8 +114,8 @@ export const questionSteps = (queue, selected, unanswered) => {
     }
   }
   return {
-    previous: queue[index - 1]?.id ?? null,
-    next: index >= 0 ? (queue[index + 1]?.id ?? null) : null,
+    previous: steps[index - 1]?.id ?? null,
+    next: index >= 0 ? (steps[index + 1]?.id ?? null) : null,
     skip,
   };
 };

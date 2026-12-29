@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 
 import { useDiscovery } from './useDiscovery';
+import ResponseCoverage from './ResponseCoverage';
 import { key, matchesPin, answerBody, excerpt, citedAnswer } from './review';
 import styles from './Questions.module.scss';
 
@@ -116,7 +117,7 @@ Citation.propTypes = {
 export function RecordDetails({ record, historical, navigate }) {
   const { t } = useTranslation();
   const {
-    state: { readGeneration, topics, questions },
+    state: { readGeneration, topics, questions, members },
   } = useDiscovery();
   const { conclusion, reason, replacementId, topicId, parentId, position } = record;
   const replacement = replacementId && questions.find((q) => q.id === replacementId);
@@ -129,6 +130,7 @@ export function RecordDetails({ record, historical, navigate }) {
             {t(key(record.state))} · {t(key(record.type))} ·{' '}
             {t('discovery.treeVersion', { version: record.promptVersion })}
           </div>
+          <ResponseCoverage question={record} snapshot={{ members }} />
           <div>{record.options?.join(' · ')}</div>
           <div className={styles.meta}>
             {t('discovery.treeLocation', {

@@ -21,7 +21,16 @@ before(async () => {
       contents: `
         import React from 'react';
         import { createRoot } from 'react-dom/client';
-        import { BrowserRouter } from 'react-router';
+        import { unstable_HistoryRouter as Router } from 'react-router';
+        import history from '../../history';
+        import Workspace from './Workspace';
+        import i18n from 'i18next';
+        import { initReactI18next } from 'react-i18next';
+        import discovery from '../../locales/en-US/discovery';
+        i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { translation: { discovery } } } });
+        window.messages = [];
+        window.alert = message => window.messages.push(message);
+        window.confirm = message => { window.messages.push(message); return false; };
         import useWorkspace from './useWorkspace';
         window.calls = [];
         window.account = 'me';
@@ -38,7 +47,9 @@ before(async () => {
           return null;
         }
         const root = createRoot(document.querySelector('main'));
-        window.render = () => root.render(<BrowserRouter basename="/planner"><Probe /></BrowserRouter>);
+        window.render = () => root.render(<Router history={history} basename="/planner">
+          {window.showEditor ? <Workspace /> : <Probe />}
+        </Router>);
         window.render();`,
     },
     plugins: [
@@ -47,7 +58,8 @@ before(async () => {
         setup(builder) {
           builder.onResolve(
             {
-              filter: /^(react-redux|\.\/useDiscovery|\.\.\/\.\.\/(selectors|constants\/Config))$/,
+              filter:
+                /^(react-redux|\.\/(useDiscovery|Questions|DiscoverySwitcher|Knowledge|Overview)|\.\.\/\.\.\/(selectors|constants\/Config))$|\.s?css$/,
             },
             ({ path }) => ({ path, namespace: 'stub' }),
           );
@@ -82,10 +94,15 @@ async function open(t, search = '', pending = [], answers = []) {
       fixture: {
         readGeneration: 1,
         item: { id: 'd', status: 'active', isMember: true },
-        topics: [{ id: 't' }],
+        topics: [{ id: 't', title: 'Topic' }],
+        members: [{ id: 'me', name: 'Sam' }],
+        comments: [],
+        sources: [],
         questions: ['a', 'b', 'c', 'old'].map((id, position) => ({
           id,
           position,
+          prompt: `Prompt ${id}`,
+          type: 'text',
           topicId: 't',
           promptVersion: 2,
           state: id === 'old' ? 'obsolete' : 'open',
@@ -200,6 +217,175 @@ test('second device resumes in outline order across pages; back and forward surv
   await page.goForward();
   await page.goForward();
   await page.waitForFunction(() => window.workspace.selected.id === 'c');
+});
+
+async function direct(page) {
+  await page.evaluate(() => {
+    const { state } = window.provider;
+    const slot = {
+      userId: 'me',
+      available: true,
+      answered: false,
+      pending: true,
+    };
+    const other = { ...slot, userId: 'other' };
+    state.questions = state.questions.map((q) => {
+      if (q.id === 'b')
+        return {
+          ...q,
+          effectiveRespondents: { mode: 'selected', userIds: ['other'] },
+          coverage: { expected: [other], clarification: [] },
+        };
+      if (q.id === 'c')
+        return {
+          ...q,
+          parentId: 'old',
+          state: 'clarification',
+          coverage: { expected: [], clarification: [slot] },
+        };
+      return q;
+    });
+    state.readGeneration += 1;
+    window.render();
+  });
+}
+
+test('directed clarification beats Everyone, even after an answer; history reveals excluded links', async (t) => {
+  const page = await open(t, '', [], [{ userId: 'me', questionId: 'c', promptVersion: 2 }]);
+  await direct(page);
+  await page.waitForFunction(() => window.calls.length === 2);
+  await page.evaluate(() => window.calls[1].resolve({ items: [] }));
+  await page.waitForURL(`${url}?tab=interview&questionId=c`);
+  await page.evaluate(() => window.workspace.navigate('interview', 'b'));
+  await page.waitForURL(`${url}?tab=interview&questionId=b`);
+  await page.evaluate(() => window.workspace.setScope('mine'));
+  await page.waitForFunction(() => window.workspace.queue.length === 1);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const { selected, next, skip, pendingCount, invitationCount } = window.workspace;
+      return [selected.id, next, skip, pendingCount, invitationCount];
+    }),
+    ['b', 'c', 'c', 1, 1],
+  );
+  await page.goBack();
+  await page.waitForFunction(
+    () => window.workspace.selected.id === 'c' && window.workspace.scope === 'mine',
+  );
+  await page.goForward();
+  await page.waitForFunction(
+    () => window.workspace.selected.id === 'b' && window.workspace.scope === 'all',
+  );
+  await page.evaluate(() => window.calls[0].resolve({ items: ['a'] }));
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  assert.equal(await page.evaluate(() => window.workspace.selected.id), 'b');
+});
+
+test('a volunteer resumes first and live assignment changes never replace the editor', async (t) => {
+  const page = await open(t);
+  await direct(page);
+  await page.waitForFunction(() => window.calls.length === 2);
+  await page.evaluate(() => window.calls[1].resolve({ items: ['b'] }));
+  await page.waitForURL(`${url}?tab=interview&questionId=b`);
+  await page.evaluate(() => window.workspace.setScope('mine'));
+  await page.waitForFunction(
+    () => window.workspace.scope === 'mine' && window.workspace.skip === 'c',
+  );
+  await page.evaluate(() => window.workspace.navigate('interview', window.workspace.skip));
+  await page.waitForURL(`${url}?tab=interview&questionId=c`);
+  await page.evaluate(() => {
+    const { state } = window.provider;
+    state.questions = state.questions.map((q) => ({
+      ...q,
+      coverage: { expected: [], clarification: [] },
+    }));
+    state.readGeneration += 1;
+    window.render();
+  });
+  await page.waitForFunction(() => !window.workspace.queue.length);
+  assert.deepEqual(
+    await page.evaluate(() => [
+      window.workspace.selected.id,
+      window.workspace.scope,
+      window.workspace.skip,
+    ]),
+    ['c', 'mine', null],
+  );
+});
+
+test('keyboard filtering, search and reassignment preserve a busy draft and second-device conflict', async (t) => {
+  const page = await open(t, '?tab=interview&questionId=c');
+  await direct(page);
+  await page.evaluate(() => {
+    window.showEditor = true;
+    window.render();
+  });
+  await page.waitForFunction(() => window.calls.length === 1);
+  await page.evaluate(() => window.calls[0].resolve({ item: null }));
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const input = page.getByRole('textbox', { name: 'Your answer', exact: true });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await button('Questions').press('Enter');
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'For me', exact: true }).press('Space');
+  await sheet.getByRole('img', { name: 'Waiting for you' }).first().waitFor();
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'detached' });
+  assert.equal(await button('Questions').evaluate((node) => document.activeElement === node), true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByText('1 of 1', { exact: true }).waitFor();
+  await button('Find a question').press('Enter');
+  const search = page.getByRole('searchbox');
+  await search.fill('Prompt b');
+  assert.equal(await page.locator('aside [title="Prompt b"]').count(), 0);
+  await search.fill('Prompt c');
+  await page.locator('aside [title="Prompt c"]').waitFor();
+  await search.press('Escape');
+  await input.fill('My local response');
+  await page.waitForFunction(() => window.calls.length === 2);
+  await page.evaluate(() => {
+    const { state } = window.provider;
+    state.questions = state.questions.map((q) =>
+      q.id === 'c' ? { ...q, coverage: { expected: [], clarification: [] } } : q,
+    );
+    state.readGeneration += 1;
+    window.render();
+  });
+  await page.getByText(/outside this filter/).waitFor();
+  await button('Show all questions').press('Enter');
+  await button('Previous').press('Enter');
+  await page.evaluate(() => window.calls[1].reject({ status: 409 }));
+  await button('Discard local changes and reload draft').waitFor();
+  await button('For me').press('Space');
+  await button('All questions').press('Space');
+  await button('Previous').press('Enter');
+  assert.deepEqual(await page.evaluate(() => window.messages), [
+    'Wait for saving or uploading to finish.',
+    'Discard your unsaved changes and leave?',
+  ]);
+  assert.equal(await input.inputValue(), 'My local response');
+  await page.evaluate(() => {
+    window.showEditor = false;
+    window.render();
+  });
+  await input.waitFor({ state: 'detached' });
+  await page.evaluate(() => {
+    window.provider.state.readGeneration += 1;
+    window.showEditor = true;
+    window.render();
+  });
+  await page.waitForFunction(() => window.calls.length === 3);
+  await page.evaluate(() =>
+    window.calls[2].resolve({
+      item: {
+        version: 1,
+        baseAnswerRevision: 0,
+        content: { ...window.calls[1].data.content, text: 'Other device' },
+      },
+    }),
+  );
+  await button('Discard local changes and reload draft').waitFor();
+  assert.equal(await input.inputValue(), 'My local response');
+  assert.equal(page.url(), `${url}?tab=interview&questionId=c`);
 });
 
 test('switching accounts discards a late denial without refreshing the new session', async (t) => {

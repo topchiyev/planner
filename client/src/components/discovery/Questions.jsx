@@ -9,6 +9,7 @@ import { currentAnswers, isLive, positionAt, reorder } from './tree';
 import { answerBody, key, matchesPin, pinnedDecision, reviewQueues, stalePins } from './review';
 import { AnswerFiles, author, QuestionHistory, RecordDetails } from './ReviewHistory';
 import ReviewEditor from './ReviewEditor';
+import ResponseCoverage from './ResponseCoverage';
 import styles from './Questions.module.scss';
 
 const workspaceType = PropTypes.shape({
@@ -46,7 +47,7 @@ const confirmDiscard = (t) => window.confirm(t('discovery.treeDiscard'));
 
 function Review({ workspace, filter, setFilter }) {
   const { t } = useTranslation();
-  const { state, run, busy } = useDiscovery();
+  const { state, run, busy, refresh, pendingDrafts } = useDiscovery();
   const { item, members, answers, readGeneration } = state;
   const {
     selected: q,
@@ -60,22 +61,30 @@ function Review({ workspace, filter, setFilter }) {
   const queue = queues[queueName];
   const queueIndex = queue.findIndex((entry) => entry.id === q?.id);
   const next = queue[queueIndex + 1] || queue[0];
-  const [editor, setEditor] = useState(null);
+  // The account-scoped session outlives a failed authorization read or socket disconnect.
+  // Recover local input only, never cached evidence or permission to replay a preview.
+  const active = item.isMember && item.status === 'active';
+  const [saved] = useState(() => {
+    const draft = pendingDrafts?.get('review');
+    return active && q && isLive(q) && draft?.questionId === q.id ? draft : null;
+  });
+  const [editor, setEditor] = useState(() =>
+    saved?.clarification ? { mode: 'clarify', recovered: true } : null,
+  );
   const [error, setError] = useState('');
   const [target, setTarget] = useState('');
-  const [dirty, setDirty] = useState(false);
-  const [pins, setPins] = useState([]);
-  const [writing, setWriting] = useState(false);
-  const [text, setText] = useState('');
-  const [reason, setReason] = useState('');
-  const [baseline, setBaseline] = useState(q?.revision);
+  const [dirty, setDirty] = useState(!!saved?.clarification);
+  const [pins, setPins] = useState(saved?.pins || []);
+  const [writing, setWriting] = useState(saved?.writing || false);
+  const [text, setText] = useState(saved?.text || '');
+  const [reason, setReason] = useState(saved?.reason || '');
+  const [baseline, setBaseline] = useState(saved?.baseline ?? q?.revision);
   const dialog = useRef(null);
   const conclusion = useRef(null);
   useEffect(() => {
     if (writing) conclusion.current?.focus();
   }, [writing]);
   const opener = useRef(null);
-  const active = item.isMember && item.status === 'active';
   const editable = active || (item.isMember && item.status === 'draft');
   const live = q && isLive(q);
   const canDecide = live && active;
@@ -87,6 +96,32 @@ function Review({ workspace, filter, setFilter }) {
   const topic = orderedTopics.find((entry) => entry.id === target);
   const mode = editor?.mode;
   const editingEmpty = !q && !!mode;
+  const [clarification, setClarification] = useState(saved?.clarification || '');
+  useLayoutEffect(() => {
+    if (!pendingDrafts) return;
+    if (canDecide && (pending || clarification)) {
+      pendingDrafts.set('review', {
+        questionId: q.id,
+        baseline,
+        pins,
+        writing,
+        text,
+        reason,
+        clarification,
+      });
+    } else pendingDrafts.delete('review');
+  }, [
+    pendingDrafts,
+    canDecide,
+    pending,
+    q?.id,
+    baseline,
+    pins,
+    writing,
+    text,
+    reason,
+    clarification,
+  ]);
   useLayoutEffect(() => {
     if (!editingEmpty) return undefined;
     setDeferReview(true);
@@ -107,6 +142,7 @@ function Review({ workspace, filter, setFilter }) {
   };
   const clearEditor = () => {
     setEditor(null);
+    setClarification('');
     setDirty(false);
     setError('');
   };
@@ -114,6 +150,7 @@ function Review({ workspace, filter, setFilter }) {
     busy,
     dirty: dirty || pending,
     onDiscard: () => {
+      pendingDrafts?.delete('review');
       clearEditor();
       clearDecision();
     },
@@ -137,7 +174,12 @@ function Review({ workspace, filter, setFilter }) {
     if (!editor) opener.current = document.activeElement;
     setError('');
     setTarget(record.topicId || q?.topicId || orderedTopics[0]?.id || '');
-    setEditor({ mode: action, record, revision: item.revision });
+    setEditor({
+      mode: action,
+      record,
+      revision: item.revision,
+      eligibilityToken: state.eligibilityToken,
+    });
   };
   const execute = async (action, data, stay = false) => {
     setError('');
@@ -148,8 +190,18 @@ function Review({ workspace, filter, setFilter }) {
         clearEditor();
         opener.current?.focus();
       }
-      if (action === 'transition') clearDecision();
-    } catch {
+      if (action === 'transition') {
+        pendingDrafts?.delete('review');
+        clearDecision();
+      }
+    } catch (err) {
+      if (err?.status === 401 || err?.code === 'E_UNAUTHORIZED') return;
+      if (['publish', 'setRespondents'].includes(action) || data.clarificationUserIds) {
+        setEditor((current) => current && { ...current, invalidated: true });
+        // run already refreshes conflicts. Reconcile uncertain delivery before another preview.
+        if (![403, 404, 409].includes(err?.status)) await refresh();
+        return;
+      }
       setError(t('discovery.treeFailed'));
     }
   };
@@ -225,6 +277,16 @@ function Review({ workspace, filter, setFilter }) {
     </label>
   );
   const menu = () => {
+    if (editor.recovered)
+      return (
+        <>
+          <p role="alert">{t('discovery.directRecheck')}</p>
+          <label htmlFor="action-reason">
+            {t('discovery.treeReason')}
+            <textarea id="action-reason" readOnly value={clarification} />
+          </label>
+        </>
+      );
     if (mode === 'filter')
       return (
         <div className={styles.menu}>
@@ -298,6 +360,11 @@ function Review({ workspace, filter, setFilter }) {
                   <button type="button" onClick={() => open('question', q)}>
                     {t('discovery.treeEdit')}
                   </button>
+                  {(q.state === 'draft' || (active && q.state !== 'resolved')) && (
+                    <button type="button" onClick={() => open('respondents', q)}>
+                      {t('discovery.directChange')}
+                    </button>
+                  )}
                   <button type="button" onClick={() => open('move', q)}>
                     {t('discovery.treeMove')}
                   </button>
@@ -343,7 +410,10 @@ function Review({ workspace, filter, setFilter }) {
       );
     return <QuestionHistory key={readGeneration} entityId={q.id} navigate={navigate} />;
   };
-  const title = mode && t(key({ question: 'prompt', publish: 'draft' }[mode] || mode));
+  const title =
+    mode === 'respondents'
+      ? t('discovery.directChange')
+      : mode && t(key({ question: 'prompt', publish: 'draft' }[mode] || mode));
   const pin = (answer) => {
     const remaining = pins.filter((ref) => ref.answerId !== answer.id);
     setPins(
@@ -435,6 +505,7 @@ function Review({ workspace, filter, setFilter }) {
               {t(key(q.type))} · {t('discovery.treeVersion', { version: q.promptVersion })}
             </div>
             {q.options?.length > 0 && <div>{q.options.join(' · ')}</div>}
+            <ResponseCoverage question={q} />
             <RecordDetails record={q} navigate={navigate} />
           </div>
           <form onSubmit={resolve}>
@@ -585,6 +656,9 @@ function Review({ workspace, filter, setFilter }) {
         <dialog
           ref={dialog}
           aria-labelledby="review-title"
+          onInput={({ target: field }) => {
+            if (mode === 'clarify' && field.name === 'reason') setClarification(field.value);
+          }}
           onCancel={(event) => {
             event.preventDefault();
             close();
@@ -605,7 +679,7 @@ function Review({ workspace, filter, setFilter }) {
             </button>
           </div>
           <div key={mode} className={styles.dialogBody}>
-            {['filter', 'actions', 'create', 'history'].includes(mode) ? (
+            {editor.recovered || ['filter', 'actions', 'create', 'history'].includes(mode) ? (
               menu()
             ) : (
               <ReviewEditor

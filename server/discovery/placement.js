@@ -6,7 +6,10 @@ const size = 100;
 
 // Stream only IDs, including for large boards and investigations.
 async function* batches(name, filter, field = '_id') {
-  const cursor = collection(name).find(filter, { projection: { [field]: 1 }, batchSize: size });
+  const cursor = collection(name).find(filter, {
+    projection: { [field]: 1 },
+    batchSize: size,
+  });
   let ids = [];
   for await (const row of cursor) {
     ids.push(row[field]);
@@ -49,18 +52,47 @@ const sendFull = async (project, send) => {
   }
 };
 
+const activeSender = (sent) => async (candidates) => {
+  const pending = candidates.filter((id) => !sent.has(id));
+  if (!pending.length) return;
+  const active = await collection('user_account')
+    .find({ _id: { $in: pending }, is_deactivated: false }, { projection: { _id: 1 } })
+    .toArray();
+  active.forEach(({ _id: id }) => {
+    sent.add(id);
+    sails.sockets.broadcast(`user:${id}`, 'discoveryUpdate', {});
+  });
+};
+
+// Account changes need a roster refresh even when the Discovery revision
+// doesn't move. Notify only members of affected investigations and full readers.
+const invalidateMember = async (userId) => {
+  try {
+    const send = activeSender(new Set([userId]));
+    const projects = new Set();
+    for await (const ids of batches('discovery_member', { userId }, 'discoveryId')) {
+      for await (const projectIds of batches('discovery', { _id: { $in: ids } }, 'projectId')) {
+        projectIds.forEach((id) => projects.add(id));
+      }
+      for await (const peers of batches(
+        'discovery_member',
+        { discoveryId: { $in: ids } },
+        'userId',
+      )) {
+        await send(peers);
+      }
+    }
+    for (const id of projects) {
+      // eslint-disable-next-line no-await-in-loop
+      await sendFull({ id }, send);
+    }
+  } catch (error) {
+    sails.log.warn('Discovery membership refresh failed', error);
+  }
+};
+
 const notify = async (projectId, boardIds, cardIds, removedMembers, sent) => {
-  const send = async (candidates) => {
-    const pending = candidates.filter((id) => !sent.has(id));
-    if (!pending.length) return;
-    const active = await collection('user_account')
-      .find({ _id: { $in: pending }, is_deactivated: false }, { projection: { _id: 1 } })
-      .toArray();
-    active.forEach(({ _id: id }) => {
-      sent.add(id);
-      sails.sockets.broadcast(`user:${id}`, 'discoveryUpdate', {});
-    });
-  };
+  const send = activeSender(sent);
 
   // Full project readers can see both sides. Partial readers need membership
   // of an affected Discovery AND access to the old or new board.
@@ -115,4 +147,4 @@ const invalidate = async (cardIds, from, to, removedMemberships) => {
   }
 };
 
-module.exports = { invalidate };
+module.exports = { invalidate, invalidateMember };

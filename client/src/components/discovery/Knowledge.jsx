@@ -11,6 +11,7 @@ import sortBy from 'lodash/sortBy';
 import { useDiscovery } from './useDiscovery';
 import useLeaveGuard from './useLeaveGuard';
 import reportsStrings from './reportsStrings';
+import ResponseCoverage from './ResponseCoverage';
 import styles from './Knowledge.module.scss';
 
 // Discovery records are projections supplied by the workspace provider.
@@ -786,6 +787,7 @@ function Discussion({ data }) {
                   revision: question.revision,
                 })}
               </small>
+              <ResponseCoverage question={question} snapshot={data} />
               <p>{question.options?.join(' · ')}</p>
               <p>
                 {question.reason}{' '}

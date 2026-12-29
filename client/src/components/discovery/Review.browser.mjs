@@ -16,6 +16,7 @@ before(async () => {
     bundle: true,
     write: false,
     outdir: 'memory',
+    loader: { '.svg': 'dataurl' },
     define: { 'process.env.NODE_ENV': '"development"' },
     stdin: {
       resolveDir: dir,
@@ -25,12 +26,29 @@ before(async () => {
  import {createRoot} from 'react-dom/client';
  import i18n from 'i18next';
  import {initReactI18next} from 'react-i18next';
- import strings from './treeStrings';
+ import strings from '../../locales/en-US/discovery';
  import Questions from './Questions';
+ import Workspace from './Workspace';
+ import {unstable_HistoryRouter as Router} from 'react-router';
+ import history from '../../history';
+ import {DiscoveryProvider, ReviewRecoveryGuard} from './useDiscovery.jsx';
+ if (window.session) {
+   history.push('/?tab=questions&questionId=q');
+   window.prompts = [];
+   window.confirm = text => {window.prompts.push(text); return !!window.discard;};
+ }
  import {buildTree} from './tree';
  i18n.use(initReactI18next).init({lng:'en', resources:{en:{translation:{discovery:strings}}}});
  const root=createRoot(document.querySelector('main'));
+ const pendingDrafts = new Map();
  window.render=()=>{
+ if (window.session) {
+   root.render(window.disconnected ? <ReviewRecoveryGuard pendingDrafts={pendingDrafts} /> :
+     <Router history={history}>
+       <DiscoveryProvider id="d" pendingDrafts={pendingDrafts}><Workspace /></DiscoveryProvider>
+     </Router>);
+   return;
+ }
  const {questions,topics}=window.provider.state;
  const tree=buildTree(topics,questions);
  const navigate=(tab,id)=>{window.destination=[tab,id];window.selected=id;window.render();};
@@ -43,15 +61,37 @@ before(async () => {
         name: 'fixture',
         setup(builder) {
           builder.onResolve(
-            { filter: /useDiscovery$|useLeaveGuard$|constants\/Config$/ },
+            {
+              filter:
+                /useDiscovery$|useLeaveGuard$|constants\/Config$|^react-redux$|^\.\.\/\.\.\/(selectors|api\/(socket|http))$|^\.\/(Knowledge|Overview|DiscoverySwitcher|Interview)$|^@fontsource-variable\//,
+            },
             ({ path }) => ({ path, namespace: 'mock' }),
           );
           builder.onLoad({ filter: /.*/, namespace: 'mock' }, ({ path }) => ({
-            contents: {
-              './useDiscovery': 'export const useDiscovery=()=>window.provider;',
-              './useLeaveGuard': 'export default options=>{window.guard=options};',
-              '../../constants/Config': 'export default {POSITION_GAP:65536};',
-            }[path],
+            resolveDir: dir,
+            contents:
+              {
+                './useDiscovery': `import {useDiscovery as useContext} from './useDiscovery.jsx';
+                export const useDiscovery = () => useContext() || window.provider;`,
+                '../../api/socket': `export default {
+                on(event, handler) { if (event === 'connect') window.reconnect = handler; },
+                off() {}, isConnected: () => !window.offline,
+                get: async () => {
+                  if (window.denied) throw {status: 403};
+                  return structuredClone(window.provider.state);
+                },
+                post: (path, {action, data}) => window.provider.run(action, data),
+              };`,
+                'react-redux': 'export const useSelector = fn => fn();',
+                '../../selectors':
+                  'export default {selectCurrentUserId:()=>"m",selectAccessToken:()=>"token"};',
+                './useLeaveGuard': `import useGuard from './useLeaveGuard.js';
+                  export default function useLeaveGuard(options) {
+                    window.guard=options;
+                    useGuard(window.session ? options : {});
+                  }`,
+                '../../constants/Config': 'export default {POSITION_GAP:65536};',
+              }[path] || 'export default {};',
           }));
           builder.onLoad({ filter: /\.scss$/ }, ({ path }) => ({
             loader: 'local-css',
@@ -73,7 +113,10 @@ const fixture = async (t, scenario = 'active') => {
   const page = await browser.newPage({ viewport: { width: 375, height: 810 } });
   t.after(() => page.close());
   page.setDefaultTimeout(2500);
-  await page.setContent('<main id="app"></main>');
+  await page.route('**/*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<main id="app"></main>' }),
+  );
+  await page.goto('http://localhost/?tab=questions&questionId=second');
   await page.evaluate((mode) => {
     window.selected = 'q';
     window.calls = [];
@@ -112,6 +155,12 @@ const fixture = async (t, scenario = 'active') => {
       members: [{ id: 'm', name: 'Maya' }],
       readGeneration: 1,
     };
+    if (mode === 'session') {
+      window.session = true;
+      state.item.title = 'Registration';
+      state.eligibilityToken = 'preview';
+      state.members.push({ id: 'a', name: 'Alex' }, { id: 'gone', name: null, eligible: false });
+    }
     if (mode === 'draft') {
       state.item.status = 'draft';
       state.questions = [
@@ -168,6 +217,356 @@ const fixture = async (t, scenario = 'active') => {
   await actions(page).waitFor();
   return page;
 };
+
+test('workspace header tolerates a deleted account and Review remains accessible', async (t) => {
+  const page = await fixture(t, 'session');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(button(page, 'Members').getByTitle('Unavailable member')).toHaveText('?');
+  await actions(page).click();
+  await expect(button(page, 'Change respondents')).toBeVisible();
+});
+
+const stayOnReview = async (page) => {
+  await page.evaluate(() => window.history.back());
+  await page.waitForFunction(() => window.prompts.length === 1);
+  await expect(page).toHaveURL(/questionId=q$/);
+};
+
+test('failed reconciliation protects Review work until reconnect and drops it on access loss', async (t) => {
+  const page = await fixture(t, 'session');
+  const cite = page.getByRole('checkbox', { name: 'Maya' });
+  await cite.check();
+  await button(page, 'Resolve').click();
+  await page.getByLabel('Conclusion').fill('15 minutes');
+  await page.getByLabel('Reason').fill('Trip records');
+  await actions(page).click();
+  await button(page, 'Change respondents').click();
+  await page.getByRole('radio', { name: 'Selected members' }).check();
+  await page.locator('#respondent-a').check();
+  await page.evaluate(() => {
+    window.offline = true;
+  });
+  await button(page, 'Save').click();
+  await expect(button(page, 'Check access again')).toBeVisible();
+  await expect(button(page, 'Save decision')).toHaveCount(0);
+  await stayOnReview(page);
+  await page.evaluate(() => {
+    window.offline = false;
+    window.reconnect();
+  });
+  await expect(page.getByLabel('Conclusion')).toHaveValue('15 minutes');
+  await expect(page.getByLabel('Reason')).toHaveValue('Trip records');
+  await expect(cite).toBeChecked();
+  await expect(button(page, 'Save decision')).toBeEnabled();
+  assert.deepEqual(await calls(page), []);
+  await page.evaluate(() => {
+    window.denied = true;
+    window.reconnect();
+  });
+  await expect(button(page, 'Check access again')).toBeVisible();
+  await page.evaluate(() => {
+    window.denied = false;
+  });
+  await button(page, 'Check access again').click();
+  await expect(cite).not.toBeChecked();
+  await expect(page.getByLabel('Conclusion')).toHaveCount(0);
+});
+
+test('a directed clarification survives failed refresh and socket teardown without replay', async (t) => {
+  const page = await fixture(t, 'session');
+  await actions(page).click();
+  await button(page, 'Request clarification').click();
+  await page.getByRole('radio', { name: 'Selected members' }).check();
+  await page.locator('#respondent-a').check();
+  await page.locator('#action-reason').fill('Which trip?');
+  await page.evaluate(() => {
+    window.offline = true;
+  });
+  await button(page, 'Request clarification').click();
+  await expect(button(page, 'Check access again')).toBeVisible();
+  await page.evaluate(() => {
+    window.disconnected = true;
+    window.render();
+  });
+  await expect(button(page, 'Check access again')).toHaveCount(0);
+  await stayOnReview(page);
+  await page.evaluate(() => {
+    window.disconnected = false;
+    window.offline = false;
+    window.render();
+  });
+  await expect(page.locator('#action-reason')).toHaveValue('Which trip?');
+  await expect(page.locator('#action-reason')).not.toBeEditable();
+  await expect(button(page, 'Request clarification')).toHaveCount(0);
+  assert.deepEqual(await calls(page), []);
+});
+
+const directed = async (t) => {
+  const page = await fixture(t, 'draft');
+  await page.evaluate(() => {
+    const { state } = window.provider;
+    state.eligibilityToken = 'preview';
+    state.item.status = 'active';
+    state.members.push({ id: 'a', name: 'Alex' }, { id: 's', name: 'Sam', eligible: false });
+    state.topics[0].defaultRespondents = {
+      mode: 'selected',
+      userIds: ['a'],
+      unavailableUserIds: [],
+    };
+    state.questions = Array.from({ length: 7 }, (_, index) => ({
+      ...state.questions[0],
+      id: index ? `q${index}` : 'q',
+      position: index + 1,
+      prompt: `Registration ${index + 1}`,
+      respondents: { mode: 'topic' },
+      effectiveRespondents: state.topics[0].defaultRespondents,
+    }));
+    window.render();
+  });
+  return page;
+};
+
+test('keyboard topic picker filters eligible members, wraps long names and returns focus', async (t) => {
+  const page = await directed(t);
+  await page.setViewportSize({ width: 320, height: 540 });
+  await page.evaluate(() => {
+    window.provider.state.members.push({ id: 'long', name: 'Long'.repeat(60) });
+    window.render();
+  });
+  await actions(page).press('Enter');
+  await button(page, 'Edit topic').press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('checkbox', { name: 'Sam' })).toHaveCount(0);
+  await expect(dialog.getByRole('checkbox', { name: 'Alex' })).toBeChecked();
+  await dialog.getByRole('searchbox').fill('loNG');
+  await page.keyboard.press('Tab');
+  const choice = dialog.getByRole('checkbox');
+  await expect(choice).toBeFocused();
+  assert.ok((await choice.locator('..').boundingBox()).height >= 44);
+  assert.ok(
+    await dialog.evaluate((el) =>
+      Array.from(el.querySelectorAll('div,fieldset')).every(
+        (node) => node.scrollWidth <= node.clientWidth + 1,
+      ),
+    ),
+  );
+  await page.keyboard.press('Space');
+  await button(page, 'Save').press('Enter');
+  await expect(actions(page)).toBeFocused();
+  const [[action, data]] = await calls(page);
+  assert.equal(action, 'saveTopic');
+  assert.deepEqual(data.defaultRespondents, { mode: 'selected', userIds: ['a', 'long'] });
+  await actions(page).click();
+  await button(page, 'Edit question').click();
+  await expect(dialog.getByRole('radio', { name: 'Use topic default (Alex)' })).toBeChecked();
+  await dialog.getByRole('radio', { name: 'Everyone' }).check();
+  await button(page, 'Save').click();
+  assert.deepEqual((await calls(page))[1][1].respondents, { mode: 'everyone' });
+});
+
+test('seven inherited drafts preview one notification and send the captured token', async (t) => {
+  const page = await directed(t);
+  await button(page, 'Publish questions').click();
+  const dialog = page.getByRole('dialog');
+  const checks = dialog.getByRole('checkbox', { name: /Alex/ });
+  await expect(checks).toHaveCount(7);
+  await (
+    await checks.all()
+  ).reduce(async (previous, check) => {
+    await previous;
+    await check.check();
+  }, Promise.resolve());
+  await expect(dialog.getByRole('status')).toContainText(
+    'Questions: 7 · Alex will receive one notification',
+  );
+  await page.evaluate(() => {
+    window.provider.state.readGeneration += 1;
+    window.render();
+  });
+  await button(page, 'Publish selected (7)').click();
+  assert.deepEqual(await calls(page), [
+    [
+      'publish',
+      { questionIds: ['q', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6'], eligibilityToken: 'preview' },
+    ],
+  ]);
+});
+
+test('legacy drafts remain Everyone, new follow-ups inherit, stale assignment cannot submit', async (t) => {
+  const page = await directed(t);
+  await page.evaluate(() => {
+    const [q] = window.provider.state.questions;
+    delete q.respondents;
+    delete q.effectiveRespondents;
+    window.render();
+  });
+  await button(page, 'Add or publish questions').click();
+  await button(page, 'Add follow-up').click();
+  await expect(page.getByRole('radio', { name: 'Use topic default (Alex)' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await actions(page).click();
+  await button(page, 'Change respondents').click();
+  await expect(page.getByRole('radio', { name: 'Everyone' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Use topic default (Alex)' }).check();
+  await page.evaluate(() => {
+    window.provider.state.eligibilityToken = 'new-roster';
+    window.render();
+  });
+  await expect(button(page, 'Save')).toBeDisabled();
+  await page.locator('dialog form').evaluate((form) => form.requestSubmit());
+  assert.deepEqual(await calls(page), []);
+});
+
+test('mixed audiences exclude self and require a new preview on same-revision reactivation', async (t) => {
+  const page = await directed(t);
+  await page.evaluate(() => {
+    const { questions } = window.provider.state;
+    questions[1].effectiveRespondents = { mode: 'everyone' };
+    questions[2].effectiveRespondents = {
+      mode: 'selected',
+      userIds: ['m'],
+      unavailableUserIds: [],
+    };
+    window.render();
+  });
+  const dialog = page.getByRole('dialog');
+  const preview = async () => {
+    await button(page, 'Publish questions').click();
+    await page.locator('#draft-q2').check();
+    await expect(dialog.getByRole('status')).toContainText('won’t receive a notification');
+    await expect(dialog.getByRole('status')).not.toContainText('Alex');
+    await page.locator('#draft-q').check();
+    await page.locator('#draft-q1').check();
+    await expect(dialog.getByRole('status')).toContainText('Alex · Questions: 2');
+  };
+  await preview();
+  await expect(dialog.getByRole('status')).not.toContainText('Sam');
+  await page.evaluate(() => {
+    const { state } = window.provider;
+    state.members[2].eligible = true;
+    state.eligibilityToken = 'changed';
+    window.render();
+  });
+  await expect(button(page, 'Publish selected (3)')).toBeDisabled();
+  await expect(dialog.getByRole('alert')).toContainText('Close and reopen');
+  page.once('dialog', (prompt) => prompt.accept());
+  await button(dialog, 'Close').click();
+  await preview();
+  await expect(dialog.getByRole('status')).toContainText('Sam · Questions: 1');
+  await page.evaluate(() => {
+    window.provider.state.item.revision += 1;
+    window.render();
+  });
+  await expect(button(page, 'Publish selected (3)')).toBeDisabled();
+  assert.deepEqual(await calls(page), []);
+});
+
+test('uncertain publication refreshes and blocks blind resubmission even at the same revision', async (t) => {
+  const page = await directed(t);
+  await page.evaluate(() => {
+    const { run } = window.provider;
+    window.provider.run = async (...args) => {
+      await run(...args);
+      throw new Error('lost response');
+    };
+    window.provider.refresh = async () => {
+      window.provider.state.readGeneration += 1;
+      window.render();
+    };
+  });
+  await button(page, 'Publish questions').click();
+  await page.locator('#draft-q').check();
+  const publish = button(page, 'Publish selected (1)');
+  await publish.click();
+  await expect(publish).toBeDisabled();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('couldn’t confirm');
+  assert.equal(await page.evaluate(() => window.provider.state.readGeneration), 2);
+  await page.locator('dialog form').evaluate((form) => form.requestSubmit());
+  assert.equal((await calls(page)).length, 1);
+});
+
+test('unavailable slots block publication and rejoining requires deliberate selection', async (t) => {
+  const page = await directed(t);
+  await page.evaluate(() => {
+    const [q] = window.provider.state.questions;
+    q.respondents = { mode: 'selected', userIds: ['a'], unavailableUserIds: ['a'] };
+    q.effectiveRespondents = q.respondents;
+    window.render();
+  });
+  await button(page, 'Publish questions').click();
+  await expect(page.locator('#draft-q')).toBeDisabled();
+  await button(page, 'Close').click();
+  await actions(page).click();
+  await button(page, 'Change respondents').click();
+  await expect(button(page, 'Save')).toBeDisabled();
+  await button(page, 'Remove unavailable selections').click();
+  await expect(button(page, 'Save')).toBeDisabled();
+  await page.getByRole('dialog').getByRole('checkbox', { name: 'Alex' }).check();
+  await button(page, 'Save').click();
+  assert.deepEqual(await calls(page), [
+    [
+      'setRespondents',
+      {
+        questionId: 'q',
+        respondents: { mode: 'selected', userIds: ['a'] },
+        eligibilityToken: 'preview',
+      },
+    ],
+  ]);
+});
+
+test('independent directed clarification, reader restrictions and assignment with pinned evidence', async (t) => {
+  const page = await fixture(t);
+  await page.evaluate(() => {
+    const { state } = window.provider;
+    state.eligibilityToken = 'original';
+    state.item.isMember = false;
+    state.members.push({ id: 'a', name: 'Alex' });
+    window.render();
+  });
+  await actions(page).click();
+  await expect(button(page, 'Change respondents')).toHaveCount(0);
+  await expect(button(page, 'Request clarification')).toHaveCount(0);
+  await button(page, 'Close').click();
+  await page.evaluate(() => {
+    window.provider.state.item.isMember = true;
+    window.render();
+  });
+  await actions(page).click();
+  await button(page, 'Request clarification').click();
+  await page.getByRole('radio', { name: 'Selected members' }).check();
+  await page.locator('#respondent-a').check();
+  await page.locator('#mention-m').check();
+  await page.locator('#action-reason').fill('Which trip?');
+  await button(page, 'Request clarification').click();
+  assert.deepEqual((await calls(page))[0], [
+    'transition',
+    {
+      questionId: 'q',
+      state: 'clarification',
+      mentionUserIds: ['m'],
+      clarificationUserIds: ['a'],
+      reason: 'Which trip?',
+    },
+  ]);
+  const evidence = page.getByRole('checkbox', { name: 'Maya' });
+  await evidence.check();
+  await actions(page).click();
+  await button(page, 'Change respondents').click();
+  await expect(page.getByRole('radio', { name: /topic default/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Selected members' }).check();
+  await page.locator('#respondent-a').check();
+  await button(page, 'Save').click();
+  await expect(evidence).toBeChecked();
+  assert.deepEqual((await calls(page))[1], [
+    'setRespondents',
+    {
+      questionId: 'q',
+      respondents: { mode: 'selected', userIds: ['a'] },
+      eligibilityToken: 'original',
+    },
+  ]);
+});
 
 test('question and topic reorder arrows stay together at the right edge', async (t) => {
   const page = await fixture(t);

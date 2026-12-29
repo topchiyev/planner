@@ -9,6 +9,9 @@ const { execute, destroy } = require('./commands');
 const { links } = require('./workspace');
 const { progress, questionPage } = require('./interviews');
 const knowledge = require('./knowledge');
+const coverage = require('./coverage');
+const { pending } = require('./pending');
+const { roster, eligibilityToken } = require('./eligibility');
 
 const order = (a, b) => a.position - b.position || a.id.localeCompare(b.id);
 const pageSize = (input = 50) => {
@@ -122,7 +125,7 @@ const cursorOffset = (codec, after) => {
   try {
     return codec.decode(after);
   } catch {
-    check(false, 400, 'Invalid page; restart');
+    check(false, 409, 'Invalid or stale page; restart');
     return null;
   }
 };
@@ -147,10 +150,11 @@ const history = async (user, access, query) => {
     // Lists and comparisons identify a relationship by the card, including
     // relinks. Still accept an individual journal identity from a change page.
     if (kind === 'link') filter.$and = [{ $or: [{ entityId }, { cardId: entityId }] }];
-    else filter.entityId = entityId;
+    else if (kind !== 'member') filter.entityId = entityId;
   }
   const codec = readCursor([
-    'discovery-events',
+    // Legacy member-history positions refer to membership rows, not users.
+    kind === 'member' ? 'discovery-member-events-by-user' : 'discovery-events',
     user.id,
     discoveryId,
     view,
@@ -168,13 +172,46 @@ const history = async (user, access, query) => {
   }
   const size = pageSize(query.limit);
   const permissions = changes || kind === 'link' ? await paged.cardStages(user, access, true) : [];
+  // Removal records have no body. Resolve the original insert to expose the
+  // same public user identity across removals and rejoins.
+  const memberIdentity = [
+    {
+      $lookup: {
+        from: 'discovery_version',
+        localField: 'entityId',
+        foreignField: 'entityId',
+        as: 'membership',
+        pipeline: [
+          {
+            $match: {
+              discoveryId,
+              kind: 'member',
+              'record.userId': { $exists: true },
+            },
+          },
+          { $project: { userId: '$record.userId' } },
+          { $limit: 1 },
+        ],
+      },
+    },
+    {
+      $set: {
+        entityId: {
+          $cond: [{ $eq: ['$kind', 'member'] }, { $first: '$membership.userId' }, '$entityId'],
+        },
+      },
+    },
+    { $unset: 'membership' },
+  ];
   const items = await collection('discovery_version')
     .aggregate(
       [
         { $match: filter },
         { $sort: { revision: 1, ordinal: 1 } },
         ...permissions,
+        ...(!changes && kind === 'member' ? [...memberIdentity, { $match: { entityId } }] : []),
         { $limit: size + 1 },
+        ...(changes ? memberIdentity : []),
         { $project: { _id: 0 } },
       ],
       sessionOptions(),
@@ -182,6 +219,20 @@ const history = async (user, access, query) => {
     .toArray();
   const more = items.length > size;
   if (more) items.pop();
+  const groups = new Map();
+  items.forEach((event) => {
+    if (event.record && ['topic', 'question'].includes(event.kind)) {
+      if (!groups.has(event.revision)) groups.set(event.revision, []);
+      groups.get(event.revision).push(event);
+    } else if (event.kind === 'member' && event.record) {
+      Object.assign(event, { record: coverage.publicRecord('member', event.record) });
+    }
+  });
+  // eslint-disable-next-line no-restricted-syntax
+  for (const [head, events] of groups) {
+    // eslint-disable-next-line no-await-in-loop
+    await coverage.projectEvents(discoveryId, head, events, 'record');
+  }
   const last = items[items.length - 1];
   return {
     items,
@@ -194,9 +245,10 @@ const read = (user, id, query = {}) =>
   transaction(async () => {
     const access = await scope(user, id);
     if (query.view === 'history' || query.view === 'changes') return history(user, access, query);
-    if (query.view === 'summary') return paged.overview(access, query.snapshotId);
+    if (query.view === 'summary') return paged.overview(user, access, query.snapshotId);
     if (query.view === 'records') return paged.records(user, access, query);
     if (query.view === 'questions') return questionPage(access, query);
+    if (query.view === 'pending') return pending(user, access, query);
     if (query.view === 'compare')
       return knowledge.compare(user, id, query.snapshotId, query.toSnapshotId, query);
     if (query.view === 'snapshot') {
@@ -211,14 +263,15 @@ const read = (user, id, query = {}) =>
     }
     check(!query.view);
     const item = summary(access);
-    const ids = (await rows(id, 'member')).map((m) => m.userId);
-    const members = (await User.qm.getByIds(ids)).map(({ id: userId, name }) => ({
-      id: userId,
-      name,
-    }));
+    const people = await roster(id);
     const state = {
       item,
-      members,
+      members: people.map(({ userId, name, eligible }) => ({
+        id: userId,
+        name,
+        eligible,
+      })),
+      eligibilityToken: await eligibilityToken(user.id, access.discovery, people),
       links: await links(user, id, item.projectId),
     };
     // eslint-disable-next-line no-restricted-syntax
@@ -234,6 +287,7 @@ const read = (user, id, query = {}) =>
       // eslint-disable-next-line no-await-in-loop
       state[`${kind}s`] = (await rows(id, kind)).sort(order);
     }
+    Object.assign(state, await coverage.project(item, { ...state, members: people }));
     state.progress = progress(state.questions);
     return state;
   });

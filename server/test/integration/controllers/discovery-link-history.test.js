@@ -117,7 +117,13 @@ describe('Discovery historical card permissions', function suite() {
     assert.equal(rest.next, null);
     assert.deepEqual(
       [...first.items, ...rest.items].map(({ after }) => after),
-      questions.sort((a, b) => a.id.localeCompare(b.id)),
+      questions
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((question) => ({
+          ...question,
+          effectiveRespondents: { mode: 'everyone' },
+          coverage: { expected: [], clarification: [] },
+        })),
     );
   });
 

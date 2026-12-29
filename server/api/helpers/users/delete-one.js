@@ -4,6 +4,7 @@
  */
 
 const { transaction } = require('../../../db/mongo');
+const { invalidateMember } = require('../../../discovery/placement');
 
 // Lock both the account (against newly assigned projects) and each roster
 // (against concurrent resignations). Never publish a grant on an aborted retry.
@@ -68,6 +69,14 @@ module.exports = {
 
     if (user) {
       sails.sockets.broadcast(`user:${user.id}`, 'discoveryUpdate', {});
+      sails.sockets.broadcast(`user:${user.id}`, 'logout', undefined, inputs.request);
+      await new Promise((resolve) => {
+        sails.sockets.leaveAll(`@user:${user.id}`, (error) => {
+          if (error) sails.log.error('Account socket eviction failed', error);
+          resolve();
+        });
+      });
+      await invalidateMember(user.id);
       if (uploadedFile) {
         sails.helpers.utils.removeUnreferencedUploadedFiles(uploadedFile);
       }
@@ -119,8 +128,6 @@ module.exports = {
         }),
         user: inputs.actorUser,
       });
-
-      sails.sockets.leaveAll(`@user:${user.id}`);
 
       await Promise.all(
         replacements.map((grant) =>

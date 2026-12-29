@@ -2,6 +2,7 @@ const { z } = require('zod');
 
 const mongo = require('../db/mongo');
 const { check } = require('./errors');
+const { project } = require('./coverage');
 const { id, parse } = require('./interview-input');
 
 const liveStates = ['open', 'answered', 'clarification', 'resolved'];
@@ -85,7 +86,9 @@ const questionPage = async ({ discovery }, query) => {
     .sort({ position: 1, _id: 1 })
     .limit(limit + 1)
     .toArray();
-  const items = rows.slice(0, limit).map(({ _id, ...record }) => ({ ...record, id: _id }));
+  const { questions: items } = await project(discovery, {
+    questions: rows.slice(0, limit).map(({ _id, ...record }) => ({ ...record, id: _id })),
+  });
   return rows.length > limit ? { items, next: items[limit - 1].id } : { items };
 };
 

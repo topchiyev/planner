@@ -1,4 +1,76 @@
 export default {
+  scopePending: 'Votre réponse est attendue',
+  responseReceived: 'Précisions reçues · En attente de vérification',
+  directAlsoNotify: 'Prévenir aussi (sans demander de réponse)',
+  scopeLabel: 'Filtrer les questions',
+  scope_all: 'Toutes les questions',
+  scope_mine: 'Pour moi',
+  scope_everyone: 'Pour tous',
+  scopeCounts:
+    'Demandes en attente pour moi : {{pending}} · Questions pour tous sans réponse de ma part : {{invitations}}',
+  scopeEmpty:
+    'Aucune question ne correspond à ce filtre. Sélectionnez « Toutes les questions » pour les parcourir.',
+  scopeOutside:
+    'La question actuelle ne correspond pas à ce filtre. Vous pouvez continuer à modifier votre réponse ici.',
+  scopeShowAll: 'Afficher toutes les questions',
+  scopeCaughtUp:
+    'Vous n’avez plus de demandes personnelles ni de questions pour tous en attente de réponse',
+  directWho: 'Qui doit répondre ?',
+  directVisibility:
+    'Tous les lecteurs peuvent suivre la discussion. Les autres membres peuvent aussi répondre s’ils le souhaitent.',
+  directEveryone: 'Tout le monde',
+  directSelected: 'Membres sélectionnés',
+  directInherit: 'Utiliser le choix par défaut du thème ({{names}})',
+  directDefault:
+    'Ce changement s’applique à tous les brouillons qui utilisent ce choix, y compris les questions complémentaires. Les destinataires des questions publiées ne changent pas.',
+  directMove:
+    'Les brouillons qui utilisent le choix par défaut du thème s’adressent désormais à : {{names}}. Les destinataires des questions publiées ne changent pas.',
+  directSearch: 'Rechercher des membres de l’étude',
+  directCount: 'Sélection : {{size}}. Choisissez entre 1 et 100 membres.',
+  directNoMatches: 'Aucun membre ne correspond à votre recherche.',
+  directUnavailable: 'Membre indisponible',
+  directMissing:
+    'Membres indisponibles dans la sélection : {{size}}. Retirez-les avant de choisir des membres disponibles.',
+  directRemove: 'Retirer les membres indisponibles de la sélection',
+  directCorrectDefault:
+    'Un membre sélectionné par défaut pour ce thème est indisponible. Modifiez le thème ou choisissez d’autres destinataires.',
+  directCorrect:
+    'Pour publier, choisissez « Modifier les destinataires » dans le menu des actions de la question ou corrigez le choix par défaut du thème.',
+  directRecheck:
+    'La modification n’a pas pu être confirmée. Fermez l’éditeur et vérifiez les questions et les destinataires avant de réessayer.',
+  directChange: 'Modifier les destinataires',
+  directAssignment:
+    'Seuls les membres nouvellement sélectionnés qui n’ont pas encore répondu recevront une notification. Vous n’en recevrez pas.',
+  directClarify: 'À qui demander des précisions ?',
+  directRound:
+    'Cette demande remplace la précédente. Les membres sélectionnés seront invités à envoyer une nouvelle réponse ou à modifier la précédente. Une simple mention ne constitue pas une demande de réponse.',
+  directUndirected: 'Aucune demande individuelle',
+  directQuestions: 'Questions : {{size}}',
+  directOne: '{{name}} recevra une seule notification',
+  directGroups: 'Une notification par personne · Destinataires : {{size}}',
+  directSelf: 'Vous faites partie de la sélection, mais vous ne recevrez pas de notification.',
+  responseAssign_one: 'On vous a demandé de répondre à {{count}} question',
+  responseAssign_many: 'On vous a demandé de répondre à {{count}} questions',
+  responseAssign_other: 'On vous a demandé de répondre à {{count}} questions',
+  responseClarify_one: 'On vous a demandé des précisions sur {{count}} question',
+  responseClarify_many: 'On vous a demandé des précisions sur {{count}} questions',
+  responseClarify_other: 'On vous a demandé des précisions sur {{count}} questions',
+  responseEveryone: 'Tout le monde est invité à répondre',
+  responseExpected: 'Réponse demandée à : {{names}}',
+  responseClarification: 'Précisions demandées à : {{names}}',
+  responseMore: '{{names}} +{{total}}',
+  responseCount: 'Réponses reçues : {{answered}} sur {{total}}',
+  responseClarifiedCount: 'Précisions reçues : {{answered}} sur {{total}}',
+  responseWaiting: 'En attente d’une réponse',
+  responseWaitingClarification: 'En attente de précisions',
+  responseAnswered: 'Réponse reçue',
+  responseClarified: 'Précisions reçues',
+  responseMissing: 'Aucune réponse',
+  responseMissingClarification: 'Aucune précision',
+  responseUnavailable: 'Indisponible',
+  responseVolunteer:
+    'Les autres membres peuvent répondre s’ils le souhaitent. Tous les lecteurs de l’étude peuvent voir les réponses partagées.',
+  responseShared: 'Tous les lecteurs de l’étude peuvent voir les réponses partagées.',
   inboxInvite: 'Vous avez reçu une invitation',
   inboxPublish: 'Questions publiées : {{total}}',
   inboxReopen: 'Questions rouvertes : {{total}}',
@@ -28,8 +100,10 @@ export default {
   interviewMore: 'Autres versions',
   interviewRevision: 'Version {{revision}}',
   interviewAnswers_one: '{{count}} réponse',
+  interviewAnswers_many: '{{count}} réponses',
   interviewAnswers_other: '{{count}} réponses',
   interviewReplies_one: '{{count}} commentaire',
+  interviewReplies_many: '{{count}} commentaires',
   interviewReplies_other: '{{count}} commentaires',
   interviewNoAnswers: 'Aucune réponse partagée pour le moment.',
   interviewOpen: 'Ouverte',

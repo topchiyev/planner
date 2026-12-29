@@ -4,6 +4,7 @@ const { readCursor } = require('../mcp/read-cursor');
 const { scope, summary: describeDiscovery } = require('./access');
 const { check, DiscoveryError } = require('./errors');
 const workspace = require('./workspace');
+const coverage = require('./coverage');
 const { renderPdf, maxBytes } = require('./findings-pdf');
 
 const label = (value, limit) => {
@@ -108,6 +109,7 @@ const projectRevision = async (discoveryId, revision) => {
   });
   check(result.item, 404, 'Revision not found');
   result.item.revision = revision;
+  Object.assign(result, await coverage.project(result.item, result, true));
   const ids = result.members.map(({ userId }) => userId);
   result.members = [];
   for (let start = 0; start < ids.length; start += 100) {
@@ -141,6 +143,7 @@ const classify = (kind, before, after) => {
     const fields = ['title', 'description', 'objective', 'scope', 'status'];
     return fields.some((field) => before[field] !== after[field]) ? 'updated' : null;
   }
+  if (kind === 'member') return before.revision === after.revision ? null : 'replaced';
   if (isDeepStrictEqual(before, after)) return null;
   if (kind === 'question') {
     if (after.replacementId && before.replacementId !== after.replacementId) return 'replaced';
@@ -240,8 +243,10 @@ const loadBatch = async (user, access, batch, details) => {
   const versionsToRead = [];
   batch.forEach(({ _id: { kind, id }, before, after }) => {
     if (kind === 'link') cardIds.push(id);
-    else if (kind === 'member') userIds.push(id);
-    else versionsToRead.push(before, after);
+    else {
+      if (kind === 'member') userIds.push(id);
+      versionsToRead.push(before, after);
+    }
   });
   const cards = await workspace.visibleCards(user, projectId, cardIds);
   const users = details && userIds.length ? await User.qm.getByIds(userIds) : [];
@@ -262,9 +267,9 @@ const loadBatch = async (user, access, batch, details) => {
   return ({ kind, id }, pointer, revision) => {
     if (!pointer) return null;
     if (kind === 'link') return cards.find((card) => card.id === id) || null;
-    if (kind === 'member') return { id, name: names.get(id) || id };
     const record = records.get(String(pointer));
     check(record, 404, 'Revision not found');
+    if (kind === 'member') return { id, name: names.get(id) || id, revision: record.revision };
     return kind === 'discovery'
       ? describeDiscovery({ ...access, discovery: { ...record, revision } })
       : record;
@@ -319,7 +324,14 @@ const compare = async (
       const key = keyOf(_id);
       if (key <= last) return;
       if (items.length < size) {
-        items.push({ kind, entityId, change, before: left, after: right });
+        const expose = (row) => (kind === 'member' && row ? { id: row.id, name: row.name } : row);
+        items.push({
+          kind,
+          entityId,
+          change,
+          before: expose(left),
+          after: expose(right),
+        });
         position = key;
       } else if (!next) next = cursor.encode([to, position]);
     });
@@ -342,6 +354,10 @@ const compare = async (
     if (batch.length === capacity) await flush();
   }
   if (batch.length) await flush();
+  // Enrich only displayed records, after classifying stored changes. Derived
+  // coverage changes alone must not multiply the comparison count.
+  await coverage.projectEvents(discoveryId, from, items, 'before');
+  await coverage.projectEvents(discoveryId, to, items, 'after');
   await scope(user, discoveryId);
   return { items, counts, next, ...(includeStart && { start: cursor.encode([to, last]) }) };
 };

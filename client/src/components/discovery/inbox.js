@@ -2,6 +2,18 @@ import Paths from '../../constants/Paths';
 
 export const inboxPath = '/discovery-notifications';
 
+const labels = {
+  invite: 'discovery.inboxInvite',
+  publish: 'discovery.inboxPublish',
+  reopen: 'discovery.inboxReopen',
+  assign: 'discovery.responseAssign',
+  clarify: 'discovery.responseClarify',
+  mention: 'discovery.inboxMention',
+  comment: 'discovery.inboxComment',
+};
+
+export const alertLabel = (t, { type, count }) => t(labels[type], { count, total: count });
+
 export const groupDiscoveries = (items) => {
   const groups = new Map();
   items.forEach((item) => {

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import selectors from '../../selectors';
 import ActionTypes from '../../constants/ActionTypes';
 import Paths from '../../constants/Paths';
-import { DiscoveryProvider } from './useDiscovery';
+import { DiscoveryProvider, ReviewRecoveryGuard } from './useDiscovery';
 import DiscoveryDeletion from './DiscoveryDeletion';
 import Workspace from './Workspace';
 import styles from './DiscoveryPage.module.scss';
@@ -17,7 +17,7 @@ import styles from './DiscoveryPage.module.scss';
 function Session({ id }) {
   const disconnected = useSelector(selectors.selectIsSocketDisconnected);
   const [pendingDrafts] = useState(() => new Map());
-  if (disconnected) return null;
+  if (disconnected) return <ReviewRecoveryGuard pendingDrafts={pendingDrafts} />;
   return (
     <DiscoveryProvider id={id} pendingDrafts={pendingDrafts}>
       <Workspace />

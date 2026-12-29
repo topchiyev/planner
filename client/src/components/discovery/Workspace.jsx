@@ -63,6 +63,8 @@ function Workspace() {
     panel,
     selected,
     queue,
+    scope,
+    setScope,
     tree,
     previous,
     next,
@@ -154,8 +156,8 @@ function Workspace() {
                 onClick={() => showPanel('people')}
               >
                 {members.slice(0, 4).map(({ id, name }) => (
-                  <span key={id} title={name}>
-                    {name
+                  <span key={id} title={name || t('discovery.directUnavailable')}>
+                    {(name || '?')
                       .trim()
                       .split(/\s+/)
                       .slice(0, 2)
@@ -250,6 +252,25 @@ function Workspace() {
                 )}
               </div>
             )}
+            {tab === 'interview' && scope !== 'all' && (
+              <div className={styles.scopeNotice}>
+                <span role="status">
+                  {t(`discovery.scope_${scope}`)}
+                  {selected && position < 0 && ` · ${t('discovery.scopeOutside')}`}
+                  {!queue.length && ` · ${t('discovery.scopeEmpty')}`}
+                </span>
+                <button
+                  type="button"
+                  className={styles.link}
+                  onClick={() => {
+                    setScope('all');
+                    (content.current.querySelector('h1') || content.current).focus();
+                  }}
+                >
+                  {t('discovery.scopeShowAll')}
+                </button>
+              </div>
+            )}
             {focused && !!selected && !missing && (
               <>
                 {!!parents.length && (
@@ -297,7 +318,7 @@ function Workspace() {
                 <div className={styles.empty}>
                   <FileText size={28} />
                   <h1 tabIndex={-1}>
-                    {t(caughtUp ? 'discovery.caughtUp' : 'discovery.interviewEmpty')}
+                    {t(caughtUp ? 'discovery.scopeCaughtUp' : 'discovery.interviewEmpty')}
                   </h1>
                   <button
                     type="button"

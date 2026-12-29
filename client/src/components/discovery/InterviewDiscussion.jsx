@@ -56,13 +56,15 @@ function CommentForm({ answerId, comment, onClose }) {
   const [t] = useTranslation();
   const { state, run, busy } = useDiscovery();
   const userId = useSelector(selectors.selectCurrentUserId);
-  const others = state.members.filter((member) => member.id !== userId);
   const fieldId = React.useId();
   const [text, setText] = useState(comment?.text || '');
   const [mentions, setMentions] = useState(comment?.mentionUserIds || []);
   const [revision] = useState(comment?.revision);
   const [failed, setFailed] = useState(false);
   const [original] = useState({ text, mentions });
+  const others = state.members.filter(
+    ({ id, eligible }) => id !== userId && (eligible !== false || original.mentions.includes(id)),
+  );
   const dirty = text !== original.text || !isEqual(mentions, original.mentions);
   useLeaveGuard({ busy: !!busy, dirty });
   const changed = revision !== comment?.revision;
@@ -96,18 +98,18 @@ function CommentForm({ answerId, comment, onClose }) {
         />
       </label>
       {others.length > 0 && (
-        <details open={mentions.length > 0 || undefined}>
+        <details open={original.mentions.length > 0 || undefined}>
           <summary>{t('discovery.interviewMention')}</summary>
-          {others.map(({ id, name }) => (
+          {others.map(({ id, name, eligible }) => (
             <label htmlFor={`${fieldId}-${id}`} key={id}>
               <input
                 id={`${fieldId}-${id}`}
                 type="checkbox"
                 checked={mentions.includes(id)}
-                disabled={busy}
+                disabled={busy || (eligible === false && !mentions.includes(id))}
                 onChange={() => setMentions(toggle(mentions, id))}
               />{' '}
-              {name}
+              {name || t('discovery.directUnavailable')}
             </label>
           ))}
         </details>

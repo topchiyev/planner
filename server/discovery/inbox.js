@@ -2,7 +2,7 @@ const mongo = require('../db/mongo');
 const { scope } = require('./access');
 const { check } = require('./errors');
 
-const types = new Set(['invite', 'publish', 'reopen', 'mention', 'comment']);
+const types = new Set(['invite', 'publish', 'assign', 'clarify', 'reopen', 'mention', 'comment']);
 const collection = () => mongo.collection('discovery_alert');
 
 // Each committed revision contributes at most one immutable event per kind and recipient.
@@ -10,7 +10,25 @@ const collection = () => mongo.collection('discovery_alert');
 const notify = async (ctx, alerts) => {
   if (!alerts.length) return;
 
-  const members = new Map((await ctx.all('member')).map((member) => [member.userId, member]));
+  const recipients = new Set(alerts.flatMap(({ userIds }) => userIds));
+  recipients.delete(ctx.user.id);
+  if (!recipients.size) return;
+  const members = new Map(
+    (await ctx.all('member', { userId: { $in: [...recipients] } })).map((member) => [
+      member.userId,
+      member,
+    ]),
+  );
+  // Targeting and invitation commands have already locked the relevant accounts.
+  const active = new Set(
+    await mongo
+      .collection('user_account')
+      .distinct(
+        '_id',
+        { _id: { $in: [...members.keys()] }, is_deactivated: false },
+        mongo.sessionOptions(),
+      ),
+  );
   const answerIds = alerts
     .filter(({ data }) => data?.answerId && !data.questionId)
     .map(({ data }) => data.answerId);
@@ -30,7 +48,7 @@ const notify = async (ctx, alerts) => {
 
     new Set(userIds).forEach((userId) => {
       const member = members.get(userId);
-      if (!member || userId === ctx.user.id) return;
+      if (!member || !active.has(userId) || userId === ctx.user.id) return;
 
       const key = JSON.stringify([ctx.discovery.id, userId, ctx.revision, type]);
       const event = events.get(key) || {
@@ -140,7 +158,10 @@ const list = async (user) => {
     groups.set(key, item);
   });
   return {
-    items: Array.from(groups.values(), (item) => ({ ...item, topicIds: [...item.topicIds] })),
+    items: Array.from(groups.values(), (item) => ({
+      ...item,
+      topicIds: [...item.topicIds],
+    })),
   };
 };
 

@@ -3,6 +3,7 @@ const { randomUUID } = require('node:crypto');
 
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
+const { collection, generateIds } = require('../../../db/mongo');
 const { execute, read: readDiscovery } = require('../../../discovery');
 const { exportFindings } = require('../../../discovery/knowledge');
 const inbox = require('../../../discovery/inbox');
@@ -11,6 +12,7 @@ const { getDraft, saveDraft, listDrafts } = require('../../../discovery/intervie
 const { discoveryTools } = require('../../../mcp/discovery-tools');
 const { createSpool } = require('../../../mcp/attachment-spool');
 const { withCommandKey } = require('../../../mcp/write-command');
+const { readCursor } = require('../../../mcp/read-cursor');
 
 const connect = (user, grantId = randomUUID()) => {
   const grant = { user, id: grantId };
@@ -166,6 +168,309 @@ describe('Discovery MCP tools', function suite() {
     await write('update_discovery', { status: 'active' });
     await respond(other, follow, 'Confirmed');
     assert.deepEqual(await Card.qm.getOneById(card.id), card);
+  });
+
+  it('runs the directed examples under one ordinary member grant and resumes after clarification', async () => {
+    const { manager, member, other, project } = await fixture();
+    const { id: discoveryId } = await execute(manager, null, 'create', {
+      projectId: project.id,
+      title: 'Regional Athletics',
+    });
+    const act = (user, action, data, expectedRevision) =>
+      execute(user, discoveryId, action, data, { expectedRevision });
+    await act(manager, 'addMember', { userId: member.id }, 1);
+    await act(manager, 'addMember', { userId: other.id }, 2);
+    const call = connect(member);
+    const docs = readFileSync(path.resolve(__dirname, '../../../../docs/mcp.md'), 'utf8');
+    const section = docs
+      .split('### Direct a round as an ordinary member')[1]
+      .split('### Read and resume')[0];
+    const blocks = [...section.matchAll(/```text\n([\s\S]*?)```/g)].map((match) =>
+      match[1].trim().split('\n'),
+    );
+    assert.equal(blocks.length, 3);
+    const ids = { 20: discoveryId, 31: other.id };
+    let checkpoint;
+    const play = async (lines) => {
+      let result;
+      // eslint-disable-next-line no-restricted-syntax
+      for (const line of lines) {
+        const [name, json] = line.split(/ (.*)/);
+        const args = JSON.parse(json, (_, value) =>
+          typeof value === 'string' && Object.hasOwn(ids, value) ? ids[value] : value,
+        );
+        // eslint-disable-next-line no-await-in-loop
+        result = await call(name, args);
+        if (name === 'get_discovery') {
+          checkpoint ??= result.checkpoint;
+          ids['<preview>'] = result.eligibilityToken;
+          assert.ok(ids['<preview>']);
+          assert.equal(result.item.isManager, false);
+        }
+        if (args.section === 'members')
+          assert.ok(result.items.some((m) => m.id === other.id && m.eligible));
+        if (name === 'save_discovery_topic') [ids[51]] = result.recordIds;
+        if (name === 'save_discovery_question') [ids[61]] = result.recordIds;
+        if (name === 'publish_discovery_questions') {
+          // eslint-disable-next-line no-await-in-loop
+          assert.deepEqual(await call(name, args), {
+            ...result,
+            replayed: true,
+          });
+        }
+      }
+      return result.items;
+    };
+    const alerts = async () =>
+      (await inbox.list(other)).items.filter(
+        (a) => a.discoveryId === discoveryId && a.type !== 'invite',
+      );
+    const drafts = await play(blocks[0]);
+    assert.deepEqual(drafts.map((q) => q.effectiveRespondents.mode).sort(), [
+      'everyone',
+      'selected',
+    ]);
+    assert.ok(drafts.every((q) => q.state === 'draft'));
+    assert.equal(drafts.find((q) => q.id === ids[61]).respondents.mode, 'topic');
+    assert.deepEqual(await alerts(), []);
+    const questionId = ids[61];
+    const envelope = { discoveryId, expectedRevision: 7 };
+    await assert.rejects(
+      call('update_discovery', {
+        ...envelope,
+        idempotencyKey: randomUUID(),
+        data: { status: 'active' },
+      }),
+    );
+    await assert.rejects(
+      call('publish_discovery_questions', {
+        ...envelope,
+        idempotencyKey: randomUUID(),
+        data: { questionIds: [questionId] },
+      }),
+    );
+    await act(manager, 'settings', { status: 'active' }, 7);
+    const requests = await play(blocks[1]);
+    assert.deepEqual(requests[0].questions[0].reasons, ['response']);
+    assert.deepEqual(
+      (await alerts()).map((a) => [a.type, a.count]),
+      [['publish', 1]],
+    );
+    const answer = { questionId, promptVersion: 1, text: 'Members' };
+    await act(other, 'answer', answer, 9);
+    const clarification = await play(blocks[2]);
+    assert.equal(clarification[0].userId, other.id);
+    assert.deepEqual(clarification[0].questions[0].reasons, ['clarification']);
+    const before = await alerts();
+    await act(other, 'answer', { ...answer, text: 'Members and guests' }, 11);
+    assert.deepEqual((await call('list_discovery_pending_responses', { discoveryId })).items, []);
+    const changes = await call('get_discovery_changes', {
+      discoveryId,
+      checkpoint,
+    });
+    assert.ok(changes.items.some((e) => e.record.defaultRespondents?.userIds.includes(other.id)));
+    assert.ok(
+      changes.items.some((e) => e.revision === 6 && e.record.respondents?.mode === 'selected'),
+    );
+    assert.ok(changes.items.some((e) => e.record.clarification?.userIds.includes(other.id)));
+    assert.ok(changes.items.some((e) => e.kind === 'answer' && e.revision === 12));
+    const history = await call('get_discovery_history', {
+      discoveryId,
+      kind: 'question',
+      entityId: questionId,
+    });
+    assert.ok(
+      history.items.some(
+        (e) =>
+          e.record.clarification?.revision === 11 && e.userId === member.id && e.channel === 'mcp',
+      ),
+    );
+    const {
+      recordIds: [snapshotId],
+    } = await call('create_discovery_snapshot', {
+      discoveryId,
+      expectedRevision: 12,
+      idempotencyKey: randomUUID(),
+      data: { title: 'Guests', reason: 'Audit', summary: 'After clarification' },
+    });
+    const captured = await call('get_discovery', { discoveryId, snapshotId });
+    assert.ok(!captured.eligibilityToken && !captured.checkpoint);
+    const records = await call('list_discovery_records', {
+      discoveryId,
+      snapshotId,
+      section: 'questions',
+    });
+    const question = records.items.find((q) => q.id === questionId);
+    assert.equal(question.respondentSource.topicId, ids[51]);
+    assert.equal(question.coverage.clarification[0].answered, true);
+    assert.doesNotMatch(JSON.stringify({ changes, history, records }), /membershipRevisions/);
+    assert.deepEqual(await alerts(), before);
+  });
+
+  it('rejects pre-upgrade member history positions instead of silently skipping a removal', async () => {
+    const { manager, other, discoveryId, run, summary } = await setup();
+    await run('addMember', { userId: other.id });
+    const row = await collection('discovery_member').findOne({ discoveryId, userId: other.id });
+    await run('removeMember', { userId: other.id });
+    const { item } = await summary();
+    const legacy = readCursor([
+      'discovery-events',
+      manager.id,
+      discoveryId,
+      'history',
+      'member',
+      row._id,
+      0,
+      item.revision,
+    ]);
+    const after = legacy.encode({ revision: row.revision, ordinal: 1 });
+    const name = 'get_discovery_history';
+    const args = { discoveryId, kind: 'member', entityId: row._id, limit: 1 };
+    const cursor = readCursor([name, manager.id, args]).encode({ state: { after } });
+    const call = connect(manager);
+    await assert.rejects(call(name, { ...args, cursor }), /restart/i);
+    const current = { ...args, entityId: other.id };
+    const first = await call(name, current);
+    assert.ok(first.nextCursor);
+    const last = await call(name, { ...current, cursor: first.nextCursor });
+    assert.equal(last.items.length, 1);
+    assert.equal(last.items[0].entityId, other.id);
+    assert.equal(last.items[0].revision, item.revision);
+    assert.equal(last.nextCursor, null);
+  });
+
+  it('returns and replays the public member ID accepted by history, including older receipts', async () => {
+    const { manager, other, discoveryId, run, edit } = await setup();
+    const call = connect(manager);
+    const data = { userId: other.id };
+    const args = await edit(data);
+    const add = () => call('add_discovery_member', args);
+    const result = await add();
+    assert.deepEqual(result.recordIds, [other.id]);
+    const keys = collection('mcp_command_keys');
+    const cached = await keys.findOne({
+      recordId: discoveryId,
+      'result.revision': result.revision,
+    });
+    assert.deepEqual(cached.result.recordIds, [other.id]);
+    assert.deepEqual(await add(), { ...result, replayed: true });
+    const membership = await collection('discovery_member').findOne({ discoveryId, ...data });
+    await keys.updateOne({ _id: cached._id }, { $set: { 'result.recordIds': [membership._id] } });
+    const replay = await add();
+    assert.deepEqual(replay, { ...result, replayed: true });
+    const history = await call('get_discovery_history', {
+      discoveryId,
+      kind: 'member',
+      entityId: replay.recordIds[0],
+    });
+    assert.equal(history.items.length, 1);
+    assert.equal(history.items[0].entityId, other.id);
+    assert.deepEqual(history.items[0].record, { id: other.id });
+    await run('removeMember', data);
+    const joined = await run('addMember', data);
+    assert.equal(joined.id, other.id);
+    assert.ok(joined.revision > result.revision);
+  });
+
+  it('pins the first record fragment even when eligibility changes outside the returned page', async () => {
+    const { manager, member, discoveryId, run } = await fixture();
+    const call = connect(manager);
+    const { id: topicId } = await run('saveTopic', { title: 'Eligibility' });
+    await run('saveQuestion', { topicId, prompt: 'A'.repeat(17000), type: 'text' });
+    const page = (cursor) =>
+      call('list_discovery_records', { discoveryId, section: 'questions', cursor });
+    const first = await page();
+    assert.equal(first.partComplete, false);
+    assert.equal((await page(first.nextCursor)).partComplete, true);
+    await User.qm.updateOne(member.id, { isDeactivated: true });
+    await assert.rejects(page(first.nextCursor), /restart/i);
+    const fresh = await page();
+    assert.equal(fresh.jsonPart, first.jsonPart);
+    assert.equal((await page(fresh.nextCursor)).partComplete, true);
+  });
+
+  it('pins pending fragments to eligibility and revision even when the first 100 pairs do not change', async () => {
+    const { call, run, manager, member, discoveryId, other } = await setup();
+    await run('addMember', { userId: other.id });
+    const { id: topicId } = await run('saveTopic', { title: 'Accounts' });
+    const { id: questionId } = await run('saveQuestion', {
+      topicId,
+      prompt: 'Who?',
+      type: 'text',
+      respondents: { mode: 'selected', userIds: [member.id] },
+    });
+    await run('publish', { questionIds: [questionId] });
+    const questions = collection('discovery_question');
+    const original = await questions.findOne({ _id: questionId });
+    await questions.insertMany((await generateIds(100)).map((_id) => ({ ...original, _id })));
+    const name = 'list_discovery_pending_responses';
+    const args = { discoveryId, limit: 100 };
+    const first = await call(name, args);
+    assert.equal(first.partComplete, false);
+    const next = { ...args, cursor: first.nextCursor };
+    await assert.rejects(connect(manager)(name, next));
+    await assert.rejects(call(name, { ...next, participantId: member.id }));
+    await assert.rejects(call(name, { ...next, discoveryId: '123' }));
+    const rest = await call(name, next);
+    assert.equal(rest.partComplete, true);
+    const page = JSON.parse(first.jsonPart + rest.jsonPart);
+    assert.equal(page.items[0].questions.length, 100);
+    assert.equal(
+      (await call(name, { ...args, cursor: rest.nextCursor })).items[0].questions.length,
+      1,
+    );
+    await User.qm.updateOne(other.id, { isDeactivated: true });
+    await assert.rejects(call(name, next));
+    await assert.rejects(call(name, { ...args, cursor: rest.nextCursor }));
+    const fresh = await call(name, args);
+    await run('saveTopic', { title: 'Unrelated' });
+    await assert.rejects(call(name, { ...args, cursor: fresh.nextCursor }));
+  });
+
+  it('rejects stale previews and revoked grants before assigning, publishing or replaying', async () => {
+    const { summary, member, other, discoveryId, run, read } = await setup();
+    await run('addMember', { userId: other.id });
+    const { id: topicId } = await run('saveTopic', { title: 'Accounts' });
+    const { id: questionId } = await run('saveQuestion', {
+      topicId,
+      prompt: 'Who?',
+      type: 'text',
+    });
+    const grant = { id: randomUUID(), user: member };
+    let authorized = true;
+    const tool = discoveryTools(async () => (authorized ? grant : null), createSpool()).find(
+      (t) => t.name === 'batch_discovery_questions',
+    );
+    const preview = await summary();
+    const args = (eligibilityToken) =>
+      tool.schema.parse({
+        discoveryId,
+        expectedRevision: preview.item.revision,
+        idempotencyKey: randomUUID(),
+        data: {
+          eligibilityToken,
+          items: [
+            {
+              action: 'setRespondents',
+              data: { questionId, respondents: { mode: 'everyone' } },
+            },
+            { action: 'publish', data: { questionIds: [questionId] } },
+          ],
+        },
+      });
+    await User.qm.updateOne(other.id, { isDeactivated: true });
+    await assert.rejects(tool.run(grant, args(preview.eligibilityToken)), /conflict/);
+    const fresh = await summary();
+    assert.equal(fresh.item.revision, preview.item.revision);
+    assert.notEqual(fresh.eligibilityToken, preview.eligibilityToken);
+    authorized = false;
+    await assert.rejects(tool.run(grant, args(fresh.eligibilityToken)), /authorization/);
+    assert.equal((await read()).questions[0].state, 'draft');
+    authorized = true;
+    const request = args(fresh.eligibilityToken);
+    await tool.run(grant, request);
+    authorized = false;
+    await assert.rejects(tool.run(grant, request), /authorization/);
   });
 
   it('charges one atomic investigation revision, validates the entire batch and rechecks receipt access', async () => {

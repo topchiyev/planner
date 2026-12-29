@@ -26,6 +26,46 @@ export const reviewQueues = (sections) => {
   return queues;
 };
 
+export const everyone = { mode: 'everyone' };
+
+// Missing stored fields mean explicit Everyone. Only new drafts inherit by default.
+export const initialAudience = (mode, record) => {
+  if (mode === 'topic') return record.defaultRespondents || everyone;
+  if (mode === 'clarify') return everyone;
+  return record.respondents || (record.id ? everyone : { mode: 'topic' });
+};
+
+export const unavailable = (audience, roster) =>
+  (audience.userIds || []).filter(
+    (id) => !roster.has(id) || audience.unavailableUserIds?.includes(id),
+  );
+
+export const audienceLabel = (audience, roster, t) => {
+  if (audience.mode === 'everyone') return t('discovery.directEveryone');
+  const missing = unavailable(audience, roster);
+  return audience.userIds
+    .map((id) => (missing.includes(id) ? t('discovery.directUnavailable') : roster.get(id)))
+    .join(', ');
+};
+
+export const draftAudience = (draft, topic) => {
+  if (draft.effectiveRespondents) return draft.effectiveRespondents;
+  if (draft.respondents?.mode === 'topic') return topic?.defaultRespondents || everyone;
+  return draft.respondents || everyone;
+};
+
+// Each non-sender gets a single group, counting only questions addressed to them.
+export const publicationGroups = (audiences, roster, sender) => {
+  const counts = new Map();
+  const open = audiences.filter(({ mode }) => mode === 'everyone').length;
+  if (open) roster.forEach((_, id) => counts.set(id, open));
+  audiences.forEach(({ userIds }) =>
+    userIds?.forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)),
+  );
+  counts.delete(sender);
+  return Array.from(counts, ([id, size]) => ({ id, size, name: roster.get(id) }));
+};
+
 export const matchesPin = (answer, pin) =>
   answer.id === pin.answerId && answer.revision === pin.revision;
 

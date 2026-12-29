@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 
 const { destroy } = require('../../../discovery');
+const inbox = require('../../../discovery/inbox');
 const { fixture } = require('../../helpers/discovery');
 
 const call = async (client, name, args) => {
@@ -79,6 +80,175 @@ const checkScope = async (http, stdio, manager) => {
     await User.qm.updateOne(manager.id, { role: User.Roles.ADMIN });
   }
   await checkAccess(true, true);
+};
+
+// Exercise the same member workflow on each grant. Read from the other
+// transport too, but never let its retry key claim the first grant's receipt.
+const directedRound = async (client, peer, actor) => {
+  const { discoveryId, run, member, other } = await fixture();
+  await run('addMember', { userId: actor.id });
+  const summary = () => call(peer, 'get_discovery', { discoveryId });
+  const records = (section, filter) =>
+    call(peer, 'list_discovery_records', { discoveryId, section, filter });
+  const envelope = (expectedRevision, data) => ({
+    discoveryId,
+    expectedRevision,
+    data,
+    idempotencyKey: randomUUID(),
+  });
+  const { item, checkpoint } = await summary();
+  assert.ok(item.isMember && !item.isManager);
+  const respondents = { mode: 'selected', userIds: [member.id] };
+  const topic = await call(
+    client,
+    'save_discovery_topic',
+    envelope(item.revision, {
+      title: 'Eligibility',
+      defaultRespondents: respondents,
+    }),
+  );
+  const [topicId] = topic.recordIds;
+  const batch = 'batch_discovery_questions';
+  const saves = Array.from({ length: 7 }, (_, i) => ({
+    action: 'saveQuestion',
+    data: {
+      topicId,
+      type: 'text',
+      prompt: `Registration ${i + 1}?`,
+      respondents: { mode: 'everyone' },
+    },
+  }));
+  const { recordIds: questionIds, revision } = await call(
+    client,
+    batch,
+    envelope(topic.revision, { items: saves }),
+  );
+  const [questionId] = questionIds;
+  const assignments = questionIds.map((id) => ({
+    action: 'setRespondents',
+    data: { questionId: id, respondents },
+  }));
+  const items = [...assignments, { action: 'publish', data: { questionIds } }];
+  const { eligibilityToken } = await summary();
+  assert.ok(eligibilityToken);
+  const request = envelope(revision, { eligibilityToken, items });
+  await deny(client, batch, envelope(revision, { items: [...items, ...saves] }));
+  await deny(
+    client,
+    batch,
+    envelope(revision, {
+      items: [
+        assignments[0],
+        {
+          action: 'setRespondents',
+          data: {
+            questionId: questionIds[1],
+            respondents: { mode: 'selected', userIds: [other.id] },
+          },
+        },
+      ],
+    }),
+  );
+  assert.equal((await summary()).item.revision, revision);
+  const result = await call(client, batch, request);
+  assert.deepEqual(await call(client, batch, request), {
+    ...result,
+    replayed: true,
+  });
+  await deny(client, batch, { ...request, data: { items: [saves[0]] } });
+  await deny(peer, batch, request);
+  await deny(client, batch, { ...request, idempotencyKey: randomUUID() });
+  const notifications = await inbox.list(member);
+  assert.deepEqual(
+    notifications.items.filter((a) => a.type !== 'invite').map((a) => [a.type, a.count]),
+    [['publish', 7]],
+  );
+  assert.ok((await records('members')).items.some((m) => m.id === member.id && m.eligible));
+  assert.deepEqual((await records('topics')).items[0].defaultRespondents.userIds, [member.id]);
+  const questions = (await records('questions')).items;
+  assert.equal(questions.length, 7);
+  assert.ok(
+    questions.every(
+      (q) => q.coverage.expected[0].pending && q.effectiveRespondents.userIds[0] === member.id,
+    ),
+  );
+  await run('answer', { questionId, promptVersion: 1, text: 'Volunteer' }, actor);
+  assert.equal((await records('questions', 'unanswered')).items.length, 6);
+  assert.equal((await records('questions', 'outstanding')).items.length, 7);
+  const pending = 'list_discovery_pending_responses';
+  const args = { discoveryId, participantId: member.id, limit: 3 };
+  const first = await call(client, pending, args);
+  const next = { ...args, cursor: first.nextCursor };
+  assert.equal((await call(peer, pending, next)).items[0].questions.length, 3);
+  const preview = await summary();
+  const assigned = await call(
+    client,
+    'set_discovery_respondents',
+    envelope(preview.item.revision, {
+      questionId,
+      respondents: { mode: 'selected', userIds: [actor.id, member.id] },
+      eligibilityToken: preview.eligibilityToken,
+    }),
+  );
+  await deny(peer, pending, next);
+  await call(
+    client,
+    'transition_discovery_question',
+    envelope(assigned.revision, {
+      questionId,
+      state: 'clarification',
+      reason: 'Confirm eligibility',
+      clarificationUserIds: [member.id],
+    }),
+  );
+  const backlog = await call(peer, pending, { discoveryId });
+  assert.deepEqual(backlog.items[0].questions.find((q) => q.questionId === questionId).reasons, [
+    'response',
+    'clarification',
+  ]);
+  const history = await call(peer, 'get_discovery_history', {
+    discoveryId,
+    kind: 'question',
+    entityId: questionId,
+  });
+  assert.ok(history.items.some((e) => e.record.clarification?.userIds.includes(member.id)));
+  const changes = [];
+  let cursor;
+  do {
+    // eslint-disable-next-line no-await-in-loop
+    const page = await call(peer, 'get_discovery_changes', {
+      discoveryId,
+      checkpoint,
+      limit: 10,
+      cursor,
+    });
+    changes.push(...page.items);
+    cursor = page.nextCursor;
+    if (!cursor) assert.ok(page.checkpoint);
+  } while (cursor);
+  assert.ok(changes.some((e) => e.record.clarification?.userIds.includes(member.id)));
+  assert.doesNotMatch(JSON.stringify({ history, changes, questions }), /membershipRevisions/);
+  assert.equal((await inbox.list(member)).items.find((a) => a.type === 'publish').count, 7);
+
+  // A full 20 operations with a large shared draft crosses the JSON fragment boundary.
+  const drafts = Array.from({ length: 20 }, (_, i) => ({
+    action: 'saveQuestion',
+    data: { topicId, type: 'text', prompt: i ? `Exception ${i}?` : 'Q'.repeat(17000) },
+  }));
+  await call(client, batch, envelope((await summary()).item.revision, { items: drafts }));
+  const query = { discoveryId, section: 'questions', filter: 'draft' };
+  const start = await call(client, 'list_discovery_records', query);
+  assert.equal(start.partComplete, false);
+  let part = start;
+  let json = start.jsonPart;
+  while (!part.partComplete) {
+    // eslint-disable-next-line no-await-in-loop
+    part = await call(peer, 'list_discovery_records', { ...query, cursor: part.nextCursor });
+    json += part.jsonPart;
+  }
+  const captured = JSON.parse(json).items;
+  assert.equal(captured.length, 20);
+  assert.ok(captured.every((q) => q.effectiveRespondents.userIds[0] === member.id));
 };
 
 // Two independently authorized connections for one account, including stdio's
@@ -190,6 +360,8 @@ const discoveryRoundTrip = async (http, stdio, projectId, manager) => {
   await destroy(manager, discoveryId, { expectedRevision: detached.revision, confirm: true });
   await httpDenied();
   await stdioDenied();
+  await directedRound(http, stdio, manager);
+  await directedRound(stdio, http, manager);
 };
 
 module.exports = { checkScope, discoveryRoundTrip };

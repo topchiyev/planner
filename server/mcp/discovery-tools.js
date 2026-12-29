@@ -7,6 +7,7 @@ const { inputs, id } = require('../discovery/interview-input');
 const { WRITE_SCOPE } = require('./oauth-provider');
 const { fail, withCommandKey } = require('./write-command');
 const { idempotencyKey } = require('./card-tools');
+const { requireGrant } = require('./attachment-tools');
 const { discoveryReads } = require('./discovery-reads');
 const { discoveryTransfers, lockDiscoveryGrant } = require('./discovery-transfers');
 
@@ -56,24 +57,37 @@ const commands = [
   ['remove_discovery_member', 'removeMember', member, 'Leave, or remove a member as manager.'],
   ['link_discovery_card', 'linkCard', card, 'Link a visible card in this project.'],
   ['unlink_discovery_card', 'unlinkCard', card, 'Remove a visible link, not the card.'],
-  ['save_discovery_topic', 'saveTopic', inputs.saveTopic, 'Add a topic or edit by id.'],
+  [
+    'save_discovery_topic',
+    'saveTopic',
+    inputs.saveTopic,
+    'Add a topic or edit by id. defaultRespondents applies to inheriting drafts only.',
+  ],
   [
     'save_discovery_question',
     'saveQuestion',
     inputs.saveQuestion,
-    'Add a shared draft or edit by id. Explicitly reopen to replace published wording.',
+    'Add a shared draft or edit by id. New drafts inherit topic respondents unless overridden. Explicitly reopen to replace published wording.',
+  ],
+  [
+    'set_discovery_respondents',
+    'setRespondents',
+    inputs.setRespondents,
+    'Change respondents only. Use topic mode on drafts only. For unresolved published questions choose everyone or selected eligible member IDs. Pass the preview eligibilityToken if available.',
   ],
   [
     'publish_discovery_questions',
     'publish',
-    z.strictObject({ questionIds: z.array(id).min(1).max(20) }),
-    'Publish 1–20 prepared questions together.',
+    inputs.publish.extend({
+      questionIds: inputs.publish.shape.questionIds.max(20),
+    }),
+    'Publish 1–20 prepared questions together to their effective respondents. Pass the preview eligibilityToken if available.',
   ],
   [
     'batch_discovery_questions',
     'batch',
     inputs.batch,
-    'Atomically save or publish 1–20 questions in one investigation.',
+    'Atomically save, setRespondents or publish. Assign before publishing; each save, assignment and published ID counts toward 20. Pass one preview eligibilityToken with items.',
   ],
   [
     'move_discovery_question',
@@ -85,7 +99,7 @@ const commands = [
     'transition_discovery_question',
     'transition',
     inputs.transition,
-    'Reopen, request clarification, resolve with versioned evidence, or retire a question or branch.',
+    'Reopen, request clarification (optional clarificationUserIds), resolve with versioned evidence, or retire a question or branch.',
   ],
   [
     'answer_discovery_question',
@@ -130,7 +144,7 @@ const publicError = (error) => {
   const status = error.status || error.statusCode;
   if (status === 409)
     return fail(
-      'Discovery conflict. Refresh the summary and affected records before editing again.',
+      'Discovery conflict. Restart stale pages without a cursor. Refresh the summary and affected records before editing again.',
     );
   if (status === 403 || status === 404) return fail('Record not found or insufficient access.');
   if (status >= 400 && status < 500)
@@ -151,7 +165,8 @@ const writes = commands.map(([name, action, data, description]) => ({
   async run(grant, { idempotencyKey: key, ...args }, getGrant) {
     const { user } = grant;
     const authorize = async ({ id: discoveryId }) => {
-      const { isManager, isMember, canInvite } = await scope(user, discoveryId);
+      const current = await requireGrant(grant, getGrant);
+      const { isManager, isMember, canInvite } = await scope(current.user, discoveryId);
       if (
         ['create', 'settings', 'addMember', 'removeMember'].includes(action)
           ? !isManager
@@ -161,7 +176,7 @@ const writes = commands.map(([name, action, data, description]) => ({
       if (action === 'addMember' && args.data.userId !== user.id && !canInvite)
         throw fail('Not enough rights.');
     };
-    return withCommandKey(
+    const receipt = await withCommandKey(
       grant,
       name,
       'discovery',
@@ -189,6 +204,10 @@ const writes = commands.map(([name, action, data, description]) => ({
       },
       { authorize, rejection: (error) => publicError(error).toolMessage },
     );
+    // Older, fingerprint-verified receipts may still contain a membership row ID.
+    if (action === 'addMember' && receipt.replayed)
+      return { ...receipt, recordIds: [args.data.userId] };
+    return receipt;
   },
 }));
 

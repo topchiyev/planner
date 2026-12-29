@@ -6,6 +6,8 @@ const { collection } = require('../../../db/mongo');
 const { execute, list } = require('../../../discovery');
 const inbox = require('../../../discovery/inbox');
 const { discoveryReads } = require('../../../mcp/discovery-reads');
+const { readCursor } = require('../../../mcp/read-cursor');
+const { rewindPipeline } = require('../../../discovery/coverage');
 
 const call = (user, name, input) => {
   const tool = discoveryReads.find((entry) => entry.name === name);
@@ -81,6 +83,126 @@ describe('Scoped Discovery pages', function suite() {
     await assert.rejects(call(manager, tool, { ...args, cursor }));
   });
 
+  it('restarts live audience pages on deactivation but keeps captured pages stable', async () => {
+    const { manager, member, run, read } = await fixture();
+    const defaultRespondents = { mode: 'selected', userIds: [member.id] };
+    const { id: topicId } = await run('saveTopic', { title: 'First', defaultRespondents });
+    await run('saveTopic', { title: 'Second', defaultRespondents });
+    const save = (prompt) => run('saveQuestion', { topicId, prompt, type: 'text' });
+    const first = await save('One');
+    const second = await save('Two');
+    await run('publish', { questionIds: [first.id, second.id] });
+    const { id: snapshotId } = await capture(run);
+    const page = (section, args) => read(manager, { view: 'records', section, limit: 1, ...args });
+    const sections = ['members', 'topics', 'questions'];
+    const live = await Promise.all(sections.map((section) => page(section)));
+    const captured = await Promise.all(sections.map((section) => page(section, { snapshotId })));
+    assert.equal(live[2].items[0].coverage.expected[0].pending, true);
+    await User.qm.updateOne(member.id, { isDeactivated: true });
+    await Promise.all(
+      sections.map(async (section, i) => {
+        assert.ok(live[i].next && captured[i].next);
+        assert.equal('start' in live[i], false);
+        await assert.rejects(page(section, { after: live[i].next }), { status: 409 });
+        const last = await page(section, { snapshotId, after: captured[i].next });
+        assert.equal(last.items.length, 1);
+        if (section === 'questions')
+          assert.equal(last.items[0].coverage.expected[0].available, true);
+      }),
+    );
+    const fresh = await page('questions');
+    assert.equal(fresh.items[0].coverage.expected[0].pending, false);
+    assert.equal(fresh.items[0].coverage.expected[0].available, false);
+  });
+
+  it('rejects membership-key continuations on live and snapshot member lists', async () => {
+    const { discoveryId, manager, member, run, read } = await fixture();
+    const snapshot = await capture(run);
+    const row = await collection('discovery_member').findOne({ discoveryId }, { sort: { _id: 1 } });
+    const check = async (revision, options) => {
+      const args = { view: 'records', section: 'members', ...options, limit: 1 };
+      const legacy = readCursor(['discovery-records', manager.id, discoveryId, revision, args]);
+      await assert.rejects(read(manager, { ...args, after: legacy.encode({ id: row._id }) }), {
+        status: 409,
+      });
+      const first = await read(manager, args);
+      assert.ok(first.next);
+      const second = await read(manager, { ...args, after: first.next });
+      assert.deepEqual([first.items[0].id, second.items[0].id], [manager.id, member.id].sort());
+      assert.equal(second.next, null);
+    };
+    await check(snapshot.revision, {});
+    await check(snapshot.capturedRevision, { snapshotId: snapshot.id });
+  });
+
+  it('seeks to historical answers at a clarification cutoff despite deep revision history', async () => {
+    const { discoveryId, manager, member, run, read } = await fixture();
+    const { id: topicId } = await run('saveTopic', { title: 'Fees' });
+    const { id: questionId } = await run('saveQuestion', {
+      topicId,
+      type: 'text',
+      prompt: 'Charge a fee?',
+      respondents: { mode: 'selected', userIds: [member.id] },
+    });
+    await run('publish', { questionIds: [questionId] });
+    const answer = { questionId, promptVersion: 1, text: 'Yes' };
+    const first = await run('answer', answer, member);
+    const versions = collection('discovery_version');
+    const original = await versions.findOne(
+      { discoveryId, kind: 'answer', entityId: first.id },
+      { projection: { _id: 0 } },
+    );
+    const edits = Array.from({ length: 1000 }, (_, i) => {
+      const revision = first.revision + i + 1;
+      return { ...original, revision, record: { ...first, revision, text: `Edit ${i}` } };
+    });
+    await versions.insertMany(edits);
+    const { revision, text } = edits.at(-1).record;
+    await collection('discovery_answer').updateOne({ _id: first.id }, { $set: { revision, text } });
+    await collection('discovery').updateOne({ _id: discoveryId }, { $set: { revision } });
+    const request = await run('transition', {
+      questionId,
+      state: 'clarification',
+      reason: 'Exceptions?',
+      clarificationUserIds: [member.id],
+    });
+    const before = await capture(run);
+    await run('answer', { ...answer, text: 'Adults only' }, member);
+    const { items } = await read(manager, {
+      view: 'records',
+      section: 'questions',
+      snapshotId: before.id,
+    });
+    assert.equal(items[0].coverage.expected[0].answered, true);
+    assert.equal(items[0].coverage.clarification[0].answered, false);
+    const history = await read(manager, {
+      view: 'history',
+      kind: 'question',
+      entityId: questionId,
+    });
+    assert.deepEqual(history.items.at(-1).record.coverage, items[0].coverage);
+    assert.equal((await read()).questions[0].coverage.clarification[0].answered, true);
+
+    // A middle cutoff catches scans from either end of the answer's journal.
+    const middle = edits[500].revision;
+    const pipeline = rewindPipeline(discoveryId, [
+      { id: first.id, cutoff: middle },
+      { id: first.id, cutoff: request.revision },
+    ]);
+    const heads = collection('discovery');
+    const rows = await heads.aggregate(pipeline).toArray();
+    assert.deepEqual(
+      rows.map((row) => row.revision),
+      [middle, revision],
+    );
+    const plan = await heads.aggregate(pipeline).explain('executionStats');
+    const join = plan.stages.find((stage) => stage.$lookup);
+    assert.equal(Number(join.collectionScans), 0);
+    assert.ok(join.indexesUsed.length);
+    assert.ok(Number(join.totalKeysExamined) < 10);
+    assert.ok(Number(join.totalDocsExamined) < 10);
+  });
+
   it('counts active questions once and pages the latest nonremoved versions at capture', async () => {
     const { manager, read, run, root, child, first, second } = await interview();
     const comment = await run('comment', { answerId: first.id, text: 'Gone' });
@@ -135,7 +257,7 @@ describe('Scoped Discovery pages', function suite() {
     const members = await read(member, { view: 'records', section: 'members' });
     assert.deepEqual(
       members.items,
-      [manager, member].map(({ id, name }) => ({ id, name })),
+      [manager, member].map(({ id, name }) => ({ id, name, eligible: true })),
     );
     await collection('discovery_source').insertOne({
       _id: '123',
@@ -159,7 +281,13 @@ describe('Scoped Discovery pages', function suite() {
       { $set: { privateValue: 'hidden' } },
     );
     const summary = await call(member, 'get_discovery', { discoveryId });
-    assert.deepEqual(Object.keys(summary).sort(), ['checkpoint', 'item', 'nextCursor', 'progress']);
+    assert.deepEqual(Object.keys(summary).sort(), [
+      'checkpoint',
+      'eligibilityToken',
+      'item',
+      'nextCursor',
+      'progress',
+    ]);
     assert.equal(summary.item.privateValue, undefined);
     const args = { discoveryId, section: 'documents', limit: 1 };
     const tool = 'list_discovery_records';

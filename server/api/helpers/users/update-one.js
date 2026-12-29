@@ -6,6 +6,7 @@
 const bcrypt = require('bcrypt');
 const { v4: uuid } = require('uuid');
 const { leaveBoardRooms } = require('../../../utils/workspace-access');
+const { invalidateMember } = require('../../../discovery/placement');
 
 module.exports = {
   inputs: {
@@ -106,6 +107,16 @@ module.exports = {
     }
 
     if (user) {
+      if (isDeactivatedChangeToTrue) {
+        sails.sockets.broadcast(`user:${user.id}`, 'discoveryUpdate', {});
+        sails.sockets.broadcast(`user:${user.id}`, 'logout', undefined, inputs.request);
+        await new Promise((resolve) => {
+          sails.sockets.leaveAll(`@user:${user.id}`, (error) => {
+            if (error) sails.log.error('Account socket eviction failed', error);
+            resolve();
+          });
+        });
+      }
       // Evict before publishing the new role. Keep independently readable boards subscribed.
       if (inputs.record.role === User.Roles.ADMIN && user.role !== User.Roles.ADMIN) {
         const managed = await sails.helpers.users.getManagerProjectIds(user.id);
@@ -119,22 +130,21 @@ module.exports = {
           lost.map(({ id }) => id),
         );
       }
-      if (user.role !== inputs.record.role || isDeactivatedChangeToTrue) {
+      if (values.isDeactivated !== undefined) await invalidateMember(user.id);
+      if (
+        !isDeactivatedChangeToTrue &&
+        (user.role !== inputs.record.role || values.isDeactivated !== undefined)
+      ) {
         sails.sockets.broadcast(`user:${user.id}`, 'discoveryUpdate', {});
       }
       if (uploadedFile) {
         sails.helpers.utils.removeUnreferencedUploadedFiles(uploadedFile);
       }
 
-      if (!_.isUndefined(values.password) || isDeactivatedChangeToTrue) {
+      if (!isDeactivatedChangeToTrue && !_.isUndefined(values.password)) {
         sails.sockets.broadcast(`user:${user.id}`, 'logout', undefined, inputs.request);
 
-        if (
-          !isDeactivatedChangeToTrue &&
-          user.id === inputs.actorUser.id &&
-          inputs.request &&
-          inputs.request.isSocket
-        ) {
+        if (user.id === inputs.actorUser.id && inputs.request && inputs.request.isSocket) {
           const tempRoom = uuid();
 
           sails.sockets.addRoomMembersToRooms(`@user:${user.id}`, tempRoom, () => {

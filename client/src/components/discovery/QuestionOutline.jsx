@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleCheck,
+  Clock3,
   CircleDashed,
   Circle,
   Search,
@@ -29,7 +30,8 @@ function QuestionOutline({ workspace, onChoose, mobile }) {
   const {
     state: { progress },
   } = useDiscovery();
-  const { selected, tab, tree } = workspace;
+  const { selected, tab, tree, scope, setScope, matches, pendingCount, invitationCount } =
+    workspace;
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(mobile);
   const [folded, setFolded] = useState(
@@ -69,6 +71,7 @@ function QuestionOutline({ workspace, onChoose, mobile }) {
     const visible = rows.filter(
       ({ q }) =>
         (tab === 'questions' || isLive(q)) &&
+        (!matches || matches.has(q.id)) &&
         (!query ||
           [topic.title, q.prompt].some((text) => text.toLocaleLowerCase().includes(query))),
     );
@@ -120,12 +123,21 @@ function QuestionOutline({ workspace, onChoose, mobile }) {
                   role="img"
                 />
                 <span>{q.prompt}</span>
+                {scope === 'mine' && workspace.pendingIds.has(q.id) && (
+                  <Clock3
+                    className={styles.requested}
+                    size={15}
+                    aria-label={t('discovery.scopePending')}
+                    role="img"
+                  />
+                )}
               </button>
             );
           })}
       </div>
     );
   });
+  const emptyLabel = query ? 'discovery.noMatches' : 'discovery.interviewEmpty';
   const Find = searchOpen ? X : Search;
   const title = searchOpen ? t('discovery.treeClose') : t('discovery.findQuestion');
   return (
@@ -161,6 +173,28 @@ function QuestionOutline({ workspace, onChoose, mobile }) {
           </div>
         )}
       </div>
+      {tab === 'interview' && (
+        <div className={styles.filters}>
+          <div className={styles.scopes} role="group" aria-label={t('discovery.scopeLabel')}>
+            {['all', 'mine', 'everyone'].map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={scope === value}
+                onClick={() => setScope(value)}
+              >
+                {t(`discovery.scope_${value}`)}
+              </button>
+            ))}
+          </div>
+          <div role="status">
+            {t('discovery.scopeCounts', {
+              pending: pendingCount,
+              invitations: invitationCount,
+            })}
+          </div>
+        </div>
+      )}
       {searchOpen && (
         <input
           type="search"
@@ -182,7 +216,7 @@ function QuestionOutline({ workspace, onChoose, mobile }) {
       {sections.some(Boolean) ? (
         sections
       ) : (
-        <p role="status">{t(query ? 'discovery.noMatches' : 'discovery.interviewEmpty')}</p>
+        <p role="status">{t(matches?.size === 0 ? 'discovery.scopeEmpty' : emptyLabel)}</p>
       )}
     </div>
   );
@@ -191,6 +225,12 @@ function QuestionOutline({ workspace, onChoose, mobile }) {
 QuestionOutline.propTypes = {
   workspace: PropTypes.shape({
     tab: PropTypes.string.isRequired,
+    scope: PropTypes.string.isRequired,
+    setScope: PropTypes.func.isRequired,
+    matches: PropTypes.instanceOf(Set),
+    pendingIds: PropTypes.instanceOf(Set).isRequired,
+    pendingCount: PropTypes.number.isRequired,
+    invitationCount: PropTypes.number.isRequired,
     tree: PropTypes.shape({
       sections: PropTypes.arrayOf(
         PropTypes.shape({ topic: PropTypes.shape({ id: PropTypes.string.isRequired }) }),

@@ -12,7 +12,17 @@ import {
   questionData,
   replacements,
 } from './tree';
-import { answerBody, key } from './review';
+import {
+  answerBody,
+  audienceLabel,
+  draftAudience,
+  everyone,
+  initialAudience,
+  key,
+  unavailable,
+} from './review';
+import RespondentPicker, { audienceType } from './RespondentPicker';
+import PublicationPreview from './PublicationPreview';
 import styles from './Questions.module.scss';
 
 const types = ['text', 'single', 'multiple', 'yesNo'];
@@ -22,14 +32,14 @@ const toggle = (items, id) =>
 export default function ReviewEditor({ editor, tree, drafts, execute, setError, onDirty }) {
   const { t } = useTranslation();
   const {
-    state: { item, members },
+    state: { item, members, eligibilityToken },
     busy,
   } = useDiscovery();
   const { sections, children, roots, byId } = tree;
   const { mode, record } = editor;
   const active = item.isMember && item.status === 'active';
   const editable = active || (item.isMember && item.status === 'draft');
-  const stale = editor.revision !== item.revision;
+  const preview = editor.eligibilityToken ? { eligibilityToken: editor.eligibilityToken } : {};
   const publishing = mode === 'publish';
   const [target, setTarget] = useState(record.topicId);
   const [type, setType] = useState(record.type || 'text');
@@ -37,10 +47,56 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
   const [branch, setBranch] = useState(false);
   const [selected, setSelected] = useState([]);
   const { questionIds, missing } = publication(sections, selected);
-  const orderedTopics = sections.map(({ topic }) => topic);
+  const topics = new Map(sections.map(({ topic }) => [topic.id, topic]));
+  const roster = new Map(
+    members
+      .filter(({ eligible }) => eligible !== false)
+      .map(({ id, name }) => [id, name || t('discovery.treeUnknown')]),
+  );
+  const topicDefault = topics.get(target)?.defaultRespondents || everyone;
+  const draft = !record.id || record.state === 'draft';
+  const clarifying = mode === 'clarify';
+  const picking =
+    mode === 'topic' || mode === 'respondents' || clarifying || (mode === 'question' && draft);
+  const stale =
+    editor.invalidated ||
+    editor.revision !== item.revision ||
+    ((publishing || picking) && editor.eligibilityToken !== eligibilityToken);
+  const [choice, setChoice] = useState(null);
+  const audience = choice || initialAudience(mode, record);
+  const respondents =
+    audience.mode === 'selected'
+      ? { mode: audience.mode, userIds: audience.userIds || [] }
+      : { mode: audience.mode };
+  const audiences = publishing
+    ? questionIds.map((id) => {
+        const question = byId.get(id);
+        return draftAudience(question, topics.get(question.topicId));
+      })
+    : [];
+  const effectiveChoice = audience.mode === 'topic' ? topicDefault : audience;
+  const invalid =
+    (picking &&
+      effectiveChoice.mode === 'selected' &&
+      (!effectiveChoice.userIds?.length ||
+        effectiveChoice.userIds.length > 100 ||
+        unavailable(effectiveChoice, roster).length > 0)) ||
+    audiences.some((entry) => unavailable(entry, roster).length > 0);
+  const picker = picking && (
+    <RespondentPicker
+      roster={roster}
+      value={audience}
+      clarify={clarifying}
+      topicDefault={draft && ['question', 'respondents'].includes(mode) ? topicDefault : null}
+      onChange={(value) => {
+        setChoice(value);
+        onDirty();
+      }}
+    />
+  );
   const submit = (event) => {
     event.preventDefault();
-    if (busy || stale || !editable) return;
+    if (busy || stale || !editable || invalid) return;
 
     const form = new FormData(event.currentTarget);
     if (
@@ -53,7 +109,9 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
     }
     if (mode === 'publish') {
       if (active && questionIds.length && !missing && questionIds.length <= 100)
-        execute('publish', { questionIds });
+        execute('publish', { questionIds, ...preview });
+    } else if (mode === 'respondents') {
+      execute('setRespondents', { questionId: record.id, respondents, ...preview });
     } else if (mode === 'reply') {
       if (active)
         execute('comment', {
@@ -67,11 +125,12 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
         title: form.get('title').trim(),
         introduction: form.get('introduction').trim(),
         position: record.position,
+        ...(choice && { defaultRespondents: respondents }),
       });
     } else if (mode === 'question') {
       const data = questionData(form, record);
       if (data && data.options.length <= 100 && data.options.every((value) => value.length <= 500))
-        execute('saveQuestion', data);
+        execute('saveQuestion', choice ? { ...data, respondents } : data);
       else setError(t('discovery.treeInvalidOptions'));
     } else if (mode === 'move') {
       const parentId = form.get('parentId') || null;
@@ -82,8 +141,12 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
         parentId,
         position: positionAt(siblings.filter((entry) => entry.id !== record.id)),
       });
-    } else if (active && ['clarify', 'reopen', 'retire'].includes(mode))
-      execute('transition', decision(form, record.id, []));
+    } else if (active && ['clarify', 'reopen', 'retire'].includes(mode)) {
+      const data = decision(form, record.id, []);
+      if (clarifying && respondents.mode === 'selected')
+        data.clarificationUserIds = respondents.userIds;
+      execute('transition', data);
+    }
   };
 
   const fields = () => {
@@ -141,6 +204,7 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
               ))}
             </select>
           </label>
+          <p>{t('discovery.directMove', { names: audienceLabel(topicDefault, roster, t) })}</p>
         </>
       );
     }
@@ -191,43 +255,65 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
 
   const mentions = (
     <fieldset>
-      <legend>{t('discovery.treeMention')}</legend>
-      {members.map(({ id, name }) => (
+      <legend>{t(clarifying ? 'discovery.directAlsoNotify' : 'discovery.treeMention')}</legend>
+      {Array.from(roster, ([id, name]) => (
         <label key={id} className={styles.check} htmlFor={`mention-${id}`}>
           <input id={`mention-${id}`} type="checkbox" name="mention" value={id} />
-          {name || t('discovery.treeUnknown')}
+          {name}
         </label>
       ))}
     </fieldset>
   );
   const editFields = () => {
+    if (mode === 'respondents')
+      return (
+        <>
+          <strong>{record.prompt}</strong>
+          {picker}
+          {!draft && <p className={styles.meta}>{t('discovery.directAssignment')}</p>}
+        </>
+      );
     if (mode === 'publish')
       return (
         <>
           <p>
             {t('discovery.treeShared')} {!active && t('discovery.treePreparation')}
           </p>
-          {drafts.map((draft) => (
-            <label key={draft.id} htmlFor={`draft-${draft.id}`} className={styles.check}>
-              <input
-                id={`draft-${draft.id}`}
-                type="checkbox"
-                disabled={!active || stale}
-                checked={selected.includes(draft.id)}
-                onChange={() => setSelected(toggle(selected, draft.id))}
-              />
-              <span>
-                {draft.prompt}
-                <span className={styles.meta}>
-                  {orderedTopics.find((entry) => entry.id === draft.topicId)?.title}{' '}
-                  {draft.parentId &&
-                    t('discovery.treeUnder', {
-                      prompt: byId.get(draft.parentId)?.prompt,
-                    })}
+          <p className={styles.meta}>{t('discovery.directVisibility')}</p>
+          {drafts.map((question) => {
+            const topic = topics.get(question.topicId);
+            const effective = draftAudience(question, topic);
+            const blocked = unavailable(effective, roster).length > 0;
+            return (
+              <label key={question.id} htmlFor={`draft-${question.id}`} className={styles.check}>
+                <input
+                  id={`draft-${question.id}`}
+                  type="checkbox"
+                  disabled={!active || stale || blocked}
+                  checked={selected.includes(question.id)}
+                  onChange={() => setSelected(toggle(selected, question.id))}
+                />
+                <span>
+                  {question.prompt}
+                  <span className={styles.meta}>
+                    {topic?.title}{' '}
+                    {question.parentId &&
+                      t('discovery.treeUnder', {
+                        prompt: byId.get(question.parentId)?.prompt,
+                      })}
+                  </span>
+                  <strong>{audienceLabel(effective, roster, t)}</strong>
+                  {blocked && <span className={styles.meta}>{t('discovery.directCorrect')}</span>}
                 </span>
-              </span>
-            </label>
-          ))}
+              </label>
+            );
+          })}
+          {active &&
+            !stale &&
+            !invalid &&
+            !missing &&
+            audiences.length > 0 &&
+            audiences.length <= 100 && <PublicationPreview audiences={audiences} roster={roster} />}
           {missing && <p role="status">{t('discovery.treeMissing')}</p>}
           {questionIds.length > 100 && <p role="alert">{t('discovery.treeLimit')}</p>}
         </>
@@ -251,7 +337,8 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
             name="state"
             value={{ clarify: 'clarification', reopen: 'open', retire: 'obsolete' }[mode]}
           />
-          {mode === 'clarify' && mentions}
+          {picker}
+          {clarifying && mentions}
           {mode === 'retire' && (
             <>
               {children.get(record.id)?.length > 0 && (
@@ -297,6 +384,8 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
           </p>
         )}
         {fields()}
+        {picker}
+        {mode === 'topic' && <p className={styles.meta}>{t('discovery.directDefault')}</p>}
       </>
     );
   };
@@ -310,19 +399,26 @@ export default function ReviewEditor({ editor, tree, drafts, execute, setError, 
       <fieldset className={styles.fields} disabled={busy}>
         {editFields()}
       </fieldset>
-      {stale && <p role="alert">{t('discovery.treeStale')}</p>}
+      {stale && (
+        <p role="alert">
+          {t(editor.invalidated ? 'discovery.directRecheck' : 'discovery.treeStale')}
+        </p>
+      )}
       {(!publishing || active) && (
-        <button
-          type="submit"
-          className={styles.primary}
-          disabled={
-            busy ||
-            stale ||
-            (publishing && (missing || !questionIds.length || questionIds.length > 100))
-          }
-        >
-          {actionLabel}
-        </button>
+        <div className={styles.confirm}>
+          <button
+            type="submit"
+            className={styles.primary}
+            disabled={
+              busy ||
+              stale ||
+              invalid ||
+              (publishing && (missing || !questionIds.length || questionIds.length > 100))
+            }
+          >
+            {actionLabel}
+          </button>
+        </div>
       )}
     </form>
   );
@@ -331,9 +427,14 @@ ReviewEditor.propTypes = {
   editor: PropTypes.shape({
     mode: PropTypes.string,
     revision: PropTypes.number,
+    eligibilityToken: PropTypes.string,
+    invalidated: PropTypes.bool,
     record: PropTypes.shape({
       id: PropTypes.string,
       topicId: PropTypes.string,
+      state: PropTypes.string,
+      respondents: audienceType,
+      defaultRespondents: audienceType,
       parentId: PropTypes.string,
       type: PropTypes.string,
       options: PropTypes.arrayOf(PropTypes.string),

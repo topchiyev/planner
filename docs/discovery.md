@@ -36,8 +36,10 @@ desktop rail. The three tabs below the project strip are tasks, not roles:
 
 Existing links still work. With no question specified, an Active member lands
 in Answer at a private draft (the first in outline order if several are saved),
-then the first unresolved question they haven't answered for its current wording.
-If caught up, choose a question to revisit. Shared progress counts resolved
+then the first outstanding request for their answer or clarification, then the
+first unresolved **Everyone** question they haven't answered for its current
+wording. **For me** includes answered requests too. Choose **All questions**
+to browse or volunteer on someone else's question. Shared progress counts resolved
 questions, not participants. Draft workspaces and Active nonmember readers
 start in Review. Completed and Archived investigations open on Findings.
 
@@ -82,6 +84,34 @@ membership, including in formerly private projects. They must be members to
 contribute and cannot read someone else's private drafts. If you have no
 remaining read access, the investigation
 disappears; ask a manager about access rather than resubmitting edits.
+
+## Who gets notified?
+
+A request tells you whose input is expected, not who can read the replies.
+All Discovery readers can see shared responses, and any member can volunteer
+while the interview is Active. Expand the names in **Answer** or **Review**
+to see who replied to the current wording. A question can be **Answered**
+with none of the requested answers yet. An unavailable person is not waiting
+on a request, but their missing answer still counts as missing.
+
+- Publishing seven questions for one person together sends them one alert,
+  not seven. **Everyone** questions go to all eligible members. Each recipient's
+  counts and link cover only questions included for them.
+- Changing respondents on a published question alerts only newly selected
+  members who still need to answer. Removing someone, switching to Everyone,
+  editing drafts or changing a topic default sends no alert.
+- A directed clarification alerts only the people asked, even if they already
+  answered. A mention in the same request doesn't alert them twice. They can
+  share a new answer or revise their answer; a comment doesn't count.
+- Reopening a directed question alerts its selected respondents. Reopening
+  an Everyone question alerts prior answerers. Ordinary answers don't alert
+  the group. Invitations, separate mentions and comments on your answers
+  still appear in the inbox.
+
+Alerts exclude the sender, inactive accounts and nonmembers. They describe
+past events: follow the link to check the current request. Marking a Discovery
+as read clears only the displayed updates, not newer alerts or pending work.
+Leaving and rejoining does not restore old alerts or requests.
 
 ## Conflicts and removal
 

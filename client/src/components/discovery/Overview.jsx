@@ -83,7 +83,10 @@ function People({ command }) {
         {members.map((member) => (
           <li className={styles.row} key={member.id}>
             {users.some((user) => user.id === member.id) && <UserAvatar id={member.id} />}
-            <span className={styles.name}>{member.name}</span>
+            <span className={styles.name}>
+              {member.name || t('discovery.interviewUnknown')}
+              {member.eligible === false && ` · ${t('discovery.responseUnavailable')}`}
+            </span>
             {(item.isManager || userId === member.id) && (
               <Button
                 disabled={busy}

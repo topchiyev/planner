@@ -11,11 +11,11 @@ test.each(Object.entries({ german, french, russian, ukrainian }))(
   'Discovery %s covers all labels and preserves interpolation',
   (language, messages) => {
     const expected = { ...english };
-    if (['russian', 'ukrainian'].includes(language)) {
+    if (['french', 'russian', 'ukrainian'].includes(language)) {
       Object.keys(english)
         .filter((key) => key.endsWith('_other'))
         .forEach((key) => {
-          expected[key.replace(/_other$/, '_few')] = english[key];
+          if (language !== 'french') expected[key.replace(/_other$/, '_few')] = english[key];
           expected[key.replace(/_other$/, '_many')] = english[key];
         });
     }

@@ -9,6 +9,7 @@ import selectors from '../../selectors';
 import { useDiscovery } from './useDiscovery';
 import useLeaveGuard from './useLeaveGuard';
 import Discussion, { FileLink, Failure, Response } from './InterviewDiscussion';
+import ResponseCoverage from './ResponseCoverage';
 import styles from './Interview.module.scss';
 
 const fields = (answer = {}) => ({
@@ -207,6 +208,9 @@ const questionType = PropTypes.shape({
   type: PropTypes.string.isRequired,
   options: PropTypes.arrayOf(PropTypes.string),
   state: PropTypes.string.isRequired,
+  coverage: PropTypes.shape({
+    clarification: PropTypes.arrayOf(PropTypes.shape({ answered: PropTypes.bool })),
+  }),
   needsReview: PropTypes.bool,
   reason: PropTypes.string,
   conclusion: PropTypes.shape({ text: PropTypes.string }),
@@ -267,6 +271,8 @@ function FocusedQuestion({ question, skip, navigate }) {
   const yesNo = question.type === 'yesNo';
   const options = yesNo ? ['yes', 'no'] : question.options || [];
   const blocked = busy || uploading || saving;
+  const clarifications = question.coverage?.clarification;
+  const received = clarifications?.length && clarifications.every((slot) => slot.answered);
   const shared = mine && !revising && !dirty && !draft?.version && !draft?.buffer && !uploading;
   const valid = content && validResponse(content, draft.other, question.type, options);
   const cannotSubmit =
@@ -368,7 +374,9 @@ function FocusedQuestion({ question, skip, navigate }) {
         </p>
       )}
       {question.state === 'clarification' && (
-        <strong>{t('discovery.interviewClarification')}</strong>
+        <strong>
+          {t(received ? 'discovery.responseReceived' : 'discovery.interviewClarification')}
+        </strong>
       )}
       {question.needsReview && (
         <p>
@@ -376,6 +384,7 @@ function FocusedQuestion({ question, skip, navigate }) {
         </p>
       )}
       {question.reason && <p>{question.reason}</p>}
+      <ResponseCoverage question={question} />
       {!writable && <p>{t('discovery.interviewReadOnly')}</p>}
       {writable && (
         <>

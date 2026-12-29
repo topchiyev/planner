@@ -35,6 +35,8 @@
     min-width: 0;
   }
 
+  .outline :focus-visible,
+  .scopeNotice :focus-visible,
   .dialog :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
@@ -191,6 +193,45 @@
       border-radius: 8px;
     }
   }
+  .filters,
+  .scopeNotice {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
+  .scopeNotice,
+  .scopes {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .scopes {
+    margin-bottom: 6px;
+    align-items: stretch;
+    button {
+      flex: 1 1 auto;
+      max-width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--discovery-border);
+      background: var(--surface);
+      font: inherit;
+      color: var(--text);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+      &:hover,
+      &[aria-pressed="true"] {
+        background: var(--selection);
+        color: var(--selection-text);
+      }
+      &[aria-pressed="true"] {
+        font-weight: 700;
+        border-color: currentColor;
+      }
+    }
+  }
   .group + .group {
     margin-top: 12px;
   }
@@ -232,6 +273,11 @@
     }
     &[aria-current] svg:not(.flag) {
       stroke-width: 3;
+    }
+    .requested {
+      margin-inline-start: auto;
+      flex-shrink: 0;
+      color: var(--text-muted);
     }
     .flag {
       color: var(--warning-text);
@@ -459,7 +505,17 @@
       font-weight: 700;
     }
     .navigation {
+      flex-wrap: wrap;
       margin-bottom: 14px;
+    }
+    .step {
+      margin-left: auto;
+      max-width: 100%;
+    }
+    .search,
+    .scopes button,
+    .link {
+      min-height: 44px;
     }
     .step .icon,
     .icon {

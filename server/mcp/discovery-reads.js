@@ -28,7 +28,7 @@ const reader = (name, description, schema, load) => ({
   async run({ user }, { cursor, ...args }) {
     const codec = readCursor([name, user.id, args]);
     const { state = {}, offset = 0, digest } = cursor ? codec.decode(cursor) : {};
-    const { body, next, pinned = state, completed } = await load(user, args, state);
+    const { body, next, pinned = state, completed } = await load(user, args, state, offset);
     const json = JSON.stringify(body);
     const nextCursor = next ? codec.encode({ state: next }) : null;
     if (!offset && json.length <= 16384) return { ...body, nextCursor, ...completed };
@@ -47,13 +47,23 @@ const reader = (name, description, schema, load) => ({
   },
 });
 
-const records = async (user, { discoveryId, ...args }, { after }) => {
-  const { items, next } = await read(user, discoveryId, {
+const records = async (user, { discoveryId, ...args }, { after }, offset) => {
+  const pin =
+    args.section === 'members' ||
+    (!args.snapshotId && ['topics', 'questions'].includes(args.section));
+  // Pre-upgrade first fragments had no signed record position to validate.
+  if (pin && offset && !after) throw restart();
+  const { items, next, start } = await read(user, discoveryId, {
     view: 'records',
     ...args,
     after,
+    includeStart: pin,
   });
-  return { body: { items }, next: next != null && { after: next } };
+  return {
+    body: { items },
+    pinned: { after: start ?? after },
+    next: next != null && { after: next },
+  };
 };
 
 const changes = async (user, { discoveryId, checkpoint: previous, limit }, state) => {
@@ -107,15 +117,15 @@ const discoveryReads = [
   ),
   reader(
     'get_discovery',
-    'Read summary and progress. Live summaries include a checkpoint. Use list_discovery_records for detail.',
+    'Read summary and progress. Live summaries include a checkpoint and eligibilityToken for previewed assignments and publication. Use list_discovery_records for detail.',
     snapshot,
     async (user, { discoveryId, snapshotId }) => {
-      const { item, progress } = await read(user, discoveryId, {
+      const { item, progress, eligibilityToken } = await read(user, discoveryId, {
         view: 'summary',
         snapshotId,
       });
       return {
-        body: { item, progress },
+        body: { item, progress, ...(!snapshotId && { eligibilityToken }) },
         completed: !snapshotId && {
           checkpoint: checkpoint(user, discoveryId).encode(item.revision),
         },
@@ -124,7 +134,7 @@ const discoveryReads = [
   ),
   reader(
     'list_discovery_records',
-    'Read shared current or snapshot records. Filter questions by state/review, topic or parent (null for roots), answers by question, comments by answer.',
+    'Read shared records including live member eligibility, topic defaults, question respondents and coverage. Filter questions by global state/review, topic or parent (null for roots), answers by question, comments by answer.',
     {
       ...snapshot,
       section: z.enum(sections),
@@ -138,8 +148,29 @@ const discoveryReads = [
     records,
   ),
   reader(
+    'list_discovery_pending_responses',
+    'List live directed work by participant, optionally for one eligible user ID. Limit counts question/person pairs; groups may continue on the next page. Restart on content or eligibility changes.',
+    {
+      ...target,
+      participantId: id.optional(),
+      limit: z.int().min(1).max(100).default(20),
+    },
+    async (user, { discoveryId, ...args }, { after }) => {
+      const { items, next, start } = await read(user, discoveryId, {
+        view: 'pending',
+        ...args,
+        after,
+      });
+      return {
+        body: { items },
+        pinned: { after: start },
+        next: next && { after: next },
+      };
+    },
+  ),
+  reader(
     'get_discovery_history',
-    'Read permitted versions of one shared entity. For links, use the listed card ID.',
+    'Read permitted versions of one shared entity. Use the user ID for members and the card ID for links.',
     {
       ...target,
       kind: z.enum([
