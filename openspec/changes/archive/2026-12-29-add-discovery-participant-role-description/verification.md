@@ -20,4 +20,12 @@ Base: `49f4e46` (includes Directed Questions). The 32 changed or new files under
 - Server: 374 passing on isolated MongoDB. After a test-only formatting fix, reran the three affected history cases. Full server and client lint passed.
 - Client: 90 Jest tests in 15 suites and locale checks passed. Serialized Chromium run: 85 passed, no skips (Discovery and ProjectEntry). Includes keyboard, dirty navigation, denied saves, transient reconnects, simultaneous edits and replacement memberships.
 - Production build passed with existing dependency eval, CSS syntax, mixed import and chunk-size warnings. Chromium/Cucumber against a separate fresh database: 16 scenarios, 108 steps passed. Test-only increased sign-in budgets, 180ms action spacing and 20s timeout. Whitespace and strict OpenSpec checks passed.
-- No physical-device or screen-reader audit or instrumented contrast measurement. Local services stopped. Deployment, owner acceptance and archive remain separate. Refresh MCP tool discovery on rollout; retain the membership journal and do not roll directed data back to an unaware writer.
+- No physical-device or screen-reader audit or instrumented contrast measurement. Local services stopped.
+
+## Production verification — 2026-12-29
+
+Directed Questions and Participant Role Descriptions shipped together on `utils-vm` (Planner 1.3.0). Commit `dc36e9873695c25b080d407253276a2a2c2f1955` matches the deployed tree `6003b1c2c49cdc8487e4ba13805026f4c5abe3fd`. The owner accepted the result and requested finalization.
+
+- Traffic paused from 10:31:53 to 10:32:07 UTC. Verified the coordinated offline database, files and configuration backup and retained the previous release. No migration or backfill ran. The pre-start and post-start record digests and counts matched, including one Discovery, five memberships and seven questions. No questions were published by the deployment.
+- The public client entry `index-2Q8cXofz.js` matched the tested SHA-256 `43fa4ace5604274eff4e4248df5d28554a47b33c105d320605ea2c05028a4582`. Both services were active with zero automatic restarts. Public bootstrap, WebSocket, OAuth metadata, protected endpoints and an authenticated MCP read passed. Fresh MCP discovery exposed all 34 Discovery tools, including the three additions.
+- Refresh cached MCP tool lists. After new writes, do not start an older server against directed data. Prefer a forward fix or restore the coordinated backup with explicit reconciliation of later writes.

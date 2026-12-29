@@ -85,18 +85,66 @@ Members with access to both endpoints SHALL be able to link and unlink multiple 
 - **THEN** current and historical presentations suppress the invalid or inaccessible reference for that reader without removing Discovery evidence
 
 ### Requirement: Grouped human notifications
-Planner SHALL use its notification inbox and unread indicators for membership invitations, grouped publication and reopening, mentions and comments on one's answer. Notifications SHALL target eligible recipients, link to the relevant view and avoid routine answer or self-notifications.
+Planner SHALL use its notification inbox and unread indicators for membership invitations, grouped publication, assignment, directed clarification and reopening, mentions and comments on one's answer. Notifications SHALL target eligible recipients, link to the relevant view and avoid routine answer or self-notifications.
 
 #### Scenario: Publishing and catching up
-- **WHEN** an agent publishes twelve questions across three topics together
+- **WHEN** an agent publishes twelve Everyone questions across three topics together
 - **THEN** each other member receives one publication group with counts and a direct link rather than twelve alerts
 - **AND** marking the displayed group read does not mark a later change read
 
 #### Scenario: Targeted attention
-- **WHEN** a member joins, is mentioned, receives a comment on their answer or has a question they answered reopened
+- **WHEN** a member joins, is mentioned, receives a comment on their answer or has an Everyone question they answered reopened
 - **THEN** that member receives the corresponding notification with no duplicate for a retried event
 - **AND** another member answering without mentioning anyone does not notify the whole group
 
 #### Scenario: Ordinary collaborative updates
 - **WHEN** another member submits an answer while the interview is open
 - **THEN** the connected view reflects the committed answer using normal Planner updates and a disconnected client catches up after reconnection
+
+#### Scenario: Seven questions for one person
+- **WHEN** an investigator publishes the first seven synthetic registration questions together, all directed to Alex
+- **THEN** Alex receives one group counting seven questions linked to an included question, with the corresponding unread indicator
+- **AND** neither the investigator nor other members, including managers, receive an alert for those questions
+
+#### Scenario: Mixed publication
+- **WHEN** an investigator publishes one question for Alex, one for Alex and Sam and one for Everyone in a single submission
+- **THEN** Alex's publication group counts three, Sam's counts two and each other eligible non-sender's counts one
+- **AND** each group counts only its own distinct topics and links only to a question included for its recipient
+
+#### Scenario: Change a published audience
+- **WHEN** a member replaces a directed set or changes Everyone to selected people
+- **THEN** only newly selected eligible people who still need to answer receive a grouped assignment alert
+- **AND** removals, unchanged selections, switching to Everyone, draft edits and topic default edits do not send alerts
+
+#### Scenario: Clarify or reopen
+- **WHEN** a member requests clarification from Sam, also mentioning Sam in that action
+- **THEN** Sam receives one clarification alert linking to that question, not a second mention alert, and nobody else receives an implicit request
+- **AND** reopening a directed question with unchanged or revised wording notifies its eligible expected respondents, not unrelated volunteers; reopening an Everyone question continues to notify its eligible prior answerers
+
+#### Scenario: Membership and retries
+- **WHEN** a grouped request is retried or a participant loses membership and later rejoins
+- **THEN** no duplicate or previously dismissed event is created, and the new membership cannot read events from the previous membership
+- **AND** publication and request alerts exclude inactive accounts, nonmembers and the acting account
+
+### Requirement: Participant role description
+Each current Discovery membership SHALL have one optional plain-text Role description visible to all and only authorized Discovery readers. In Draft, Active and Completed, only the participant or any manager of the parent project SHALL be able to set, replace or clear it. Archived descriptions SHALL be read-only. The text SHALL NOT grant authority, change membership or direct questions.
+
+#### Scenario: Describe work in one investigation
+- **WHEN** Alex belongs to two Discoveries and writes “I confirm late registration rules” in one
+- **THEN** readers of that Discovery see the description, including full project readers who have not joined
+- **AND** the other Discovery, account profile and unrelated board views disclose no such change
+
+#### Scenario: Edit with existing authority
+- **WHEN** a project manager who has not joined and cannot invite edits Alex’s description
+- **THEN** the edit succeeds without joining and Alex can subsequently revise or clear it
+- **AND** another ordinary member, an administrator with read access alone and a manager of a different project cannot edit Alex’s text
+
+#### Scenario: Validate the target and text
+- **WHEN** a caller targets a nonparticipant, sends a missing or non-string value, exceeds 1,000 characters after trimming, or attempts an archived edit
+- **THEN** no change is committed and no membership is created
+- **AND** saving whitespace alone on an editable membership clears the text
+
+#### Scenario: Keep work and membership intact
+- **WHEN** a manager updates a selected respondent’s description to “Project manager”
+- **THEN** their authority, eligibility, questions, response coverage, pending work and unread notifications remain unchanged
+- **AND** no invitation, reassignment or notification is generated
