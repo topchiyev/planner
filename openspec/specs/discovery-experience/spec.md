@@ -7,7 +7,7 @@ Help contributors answer questions and investigators reach traceable decisions i
 ## Requirements
 
 ### Requirement: Three task destinations
-A Discovery SHALL present Answer, Review and Findings as its primary destinations within Planner. Changing task SHALL NOT change permissions. A compact switcher SHALL search only accessible investigations by project or Discovery title. Project navigation, My Discoveries, cards, invitations and notifications SHALL remain valid entry points.
+A Discovery SHALL present Answer, Review and Findings as its primary destinations within Planner. Changing task SHALL NOT change permissions. Individual project tabs SHALL provide primary navigation. A compact switcher under More options SHALL search only accessible investigations by project or Discovery title. The former My Discoveries URL SHALL redirect to the project list. Individual Discovery links, cards, invitations and notifications SHALL remain valid entry points.
 
 #### Scenario: Follow an existing link
 - **WHEN** a signed-out participant follows an existing interview notification for a particular question while a different question has a saved draft
@@ -22,6 +22,11 @@ A Discovery SHALL present Answer, Review and Findings as its primary destination
 #### Scenario: Switch investigations without a board
 - **WHEN** a member of two Discoveries without project-wide access searches for another investigation
 - **THEN** they can switch between those investigations without choosing a board or seeing other projects, boards, rosters or inaccessible results
+
+#### Scenario: Focus on one investigation
+- **WHEN** a contributor opens a Discovery from a project tab
+- **THEN** the project strip stays above Answer, Review and Findings, without a second header selector, global compass or aggregate tab
+- **AND** More options provides investigation search without a link to a separate list page
 
 ### Requirement: Personal starting point
 On untargeted entry to an Active Discovery, Answer SHALL prioritize the member's saved work, otherwise the first unresolved live question they have not answered for the current wording, in outline order. An explicit authorized target SHALL take precedence. Resume information SHALL be private to the member's browser sessions and unavailable to MCP, other readers and shared history.

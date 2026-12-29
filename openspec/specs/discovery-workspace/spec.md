@@ -15,11 +15,11 @@ Discovery SHALL follow Planner's active light or dark appearance and use visual 
 - **AND** corresponding controls retain familiar styling and readable hover, selection and keyboard focus states where applicable
 
 ### Requirement: Independent project investigations
-Planner SHALL list accessible discoveries alongside project boards and provide direct links and a personal My Discoveries view with progress and unread indicators. Each Discovery SHALL have a stable ID, title, description, objective and scope, with no ticket number, prefix or required card.
+Planner SHALL show each accessible Discovery as its own project tab alongside boards, provide direct links and retain progress in the workspace and unread indicators in project tabs without a My Discoveries page. Each Discovery SHALL have a stable ID, title, description, objective and scope, with no ticket number, prefix or required card.
 
 #### Scenario: Discovery before a first board
 - **WHEN** a project manager creates an investigation with a title and brief in a project without boards
-- **THEN** the creator is a member, the project opens without forcing board setup and the investigation is available through project navigation and My Discoveries
+- **THEN** the creator is a member, the project opens directly on the investigation without forcing board setup, and the same investigation remains available through its project tab and scoped search
 - **AND** renaming it preserves its link without creating a board, list, card or ticket
 
 ### Requirement: Administration and membership
@@ -36,11 +36,12 @@ Project managers SHALL administer Discovery creation, identity, configuration, l
 - **AND** a member without management rights can do that work but cannot change membership other than leaving, rename or delete the Discovery
 
 ### Requirement: Independent visibility
-Only current Discovery members or full project readers SHALL see shared investigation data. Full project read SHALL include project managers and administrators of shared projects, not unrelated administrators of private projects. Partial membership SHALL reveal only necessary project context, not unrelated project resources.
+Only current Discovery members or full project readers SHALL see shared investigation data. Full project read SHALL include project managers and all active administrators, without granting participation. Partial membership SHALL reveal only necessary project context, not unrelated project resources.
 
 #### Scenario: Two audiences in a private project
+- **GIVEN** a previously private project has been upgraded to the single project model
 - **WHEN** one user belongs only to a Discovery, another only to a board, and an administrator belongs to neither and does not manage the project
-- **THEN** the first can enter the Discovery without seeing the board, the second sees no Discovery information and the administrator cannot retrieve the investigation by ID
+- **THEN** the first can enter the Discovery without seeing the board, the second sees no Discovery information and the administrator can read shared investigation data but cannot contribute merely by being an administrator
 
 #### Scenario: Access changes while connected
 - **WHEN** a manager removes a member who has no independent read access, or that member leaves

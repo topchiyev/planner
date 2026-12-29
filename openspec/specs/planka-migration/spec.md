@@ -37,11 +37,17 @@ The script SHALL copy application data and stored files, preserving identities, 
 
 #### Scenario: An existing account signs in after migration
 - **WHEN** a local Planka account with a password and configured second factor is migrated
-- **THEN** the same password and second factor work in Planner and the account keeps its permissions; the script never asks for or prints the plaintext password
+- **THEN** the same password and second factor work in Planner and the account keeps its roles and memberships under Planner's single project policy; the script never asks for or prints the plaintext password
 
 #### Scenario: Source data belongs to a removed feature
 - **WHEN** the source contains records or assets with no active Planner feature
 - **THEN** the data is retained in protected destination migration storage and is not activated or exposed through the application
+
+#### Scenario: Source contains a former private project
+- **WHEN** a supported source contains a project with an owner-manager reference
+- **THEN** the operator is warned that all Planner administrators will have full project read access and import cannot publish without acknowledging that impact
+- **AND** the verified import preserves the project, manager and membership identities and retains the former owner relationship only in protected migration evidence, not as an active restriction
+- **AND** restart or resume cannot bypass the acknowledgement or reactivate the old policy
 
 ### Requirement: Verified import before starting both applications
 The script SHALL use a consistent source snapshot, verify the destination copy, and leave the source data intact. After a successful import it SHALL restore Planka through its detected installation method and start Planner from the bundle, verify both are healthy, and report where to reach them.
