@@ -50,6 +50,10 @@ const setup = async () => {
 };
 
 const expectRefresh = async (viewers, action) => {
+  const admins = viewers.length
+    ? await User.find({ role: User.Roles.ADMIN, isDeactivated: false })
+    : [];
+  const expected = [...new Set([...viewers, ...admins].map(({ id }) => `user:${id}`))];
   const original = sails.sockets.broadcast;
   const events = [];
   sails.sockets.broadcast = (room, event, data) => {
@@ -57,7 +61,7 @@ const expectRefresh = async (viewers, action) => {
   };
   try {
     const result = await action();
-    assert.deepEqual(events.sort(), viewers.map(({ id }) => [`user:${id}`, {}]).sort());
+    assert.deepEqual(events.sort(), expected.map((room) => [room, {}]).sort());
     return result;
   } finally {
     sails.sockets.broadcast = original;
@@ -122,7 +126,7 @@ describe('Discovery placement invalidation', function suite() {
   it('ignores normal edits, then refreshes on project exit and return only', async () => {
     const { inputs, card, list, board, project, manager, viewers, read } = await setup();
     const { project: other } = await Project.qm.createOne(
-      { name: 'Destination', type: Project.Types.PRIVATE },
+      { name: 'Destination' },
       { user: manager },
     );
     const destination = await placement(other, manager);

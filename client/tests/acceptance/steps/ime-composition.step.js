@@ -42,7 +42,6 @@ Given('a card with an empty task list exists', async () => {
 
   const project = await post('/projects', {
     name: `IME Composition Test ${Date.now()}`,
-    type: 'private',
   });
 
   const board = await post(`/projects/${project.id}/boards`, {

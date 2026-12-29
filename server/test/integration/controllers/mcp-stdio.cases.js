@@ -7,8 +7,12 @@ const { join } = require('node:path');
 /* eslint-disable import/no-unresolved, import/extensions -- SDK export-map subpaths */
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
+const {
+  StreamableHTTPClientTransport,
+} = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 /* eslint-enable import/no-unresolved, import/extensions */
 const bcrypt = require('bcrypt');
+const { checkScope } = require('./mcp-discovery.cases');
 
 const { hash } = require('../../../mcp/oauth-store');
 
@@ -83,6 +87,17 @@ module.exports = ({ call, grant, exchange, signIn, password, REDIRECT, session }
       sails.hooks.http.server.off('request', observe);
       await Promise.all(clients.map((local) => local.close()));
       await rm(folder, { recursive: true, force: true });
+    });
+
+    it('rechecks project roles and independent memberships over HTTP and stdio', async () => {
+      const http = new Client({ name: 'planner-read-test', version: '1' });
+      clients.push(http);
+      await http.connect(
+        new StreamableHTTPClientTransport(new URL(session().resource), {
+          requestInit: { headers: { authorization: `Bearer ${tokens.access_token}` } },
+        }),
+      );
+      await checkScope(http, await launch(), account);
     });
 
     it('rotates once across processes and concurrent calls after lock-holder death, then denies both on disconnect', async () => {

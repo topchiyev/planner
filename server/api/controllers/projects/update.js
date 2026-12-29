@@ -8,7 +8,7 @@
  * /projects/{id}:
  *   patch:
  *     summary: Update project
- *     description: Updates a project. Accessible fields depend on user permissions.
+ *     description: Managers can edit project settings. Administrators and managers may hide projects. Administrators, managers and board members may change their own favorite. Supply at least one field. Retired visibility or ownership fields, even null, reject the entire patch with 400; reload or upgrade the client.
  *     tags:
  *       - Projects
  *     operationId: updateProject
@@ -27,11 +27,6 @@
  *           schema:
  *             type: object
  *             properties:
- *               ownerProjectManagerId:
- *                 type: string
- *                 nullable: true
- *                 description: ID of the project manager who owns the project
- *                 example: "1357158568008091265"
  *               backgroundImageId:
  *                 type: string
  *                 nullable: true
@@ -88,8 +83,6 @@
  *         $ref: '#/components/responses/Forbidden'
  *       404:
  *         $ref: '#/components/responses/NotFound'
- *       409:
- *         $ref: '#/components/responses/Conflict'
  *       422:
  *         $ref: '#/components/responses/UnprocessableEntity'
  */
@@ -103,17 +96,8 @@ const Errors = {
   PROJECT_NOT_FOUND: {
     projectNotFound: 'Project not found',
   },
-  OWNER_PROJECT_MANAGER_NOT_FOUND: {
-    ownerProjectManagerNotFound: 'Owner project manager not found',
-  },
   BACKGROUND_IMAGE_NOT_FOUND: {
     backgroundImageNotFound: 'Background image not found',
-  },
-  PROJECT_ALREADY_HAS_OWNER_PROJECT_MANAGER: {
-    projectAlreadyHasOwnerProjectManager: 'Project already has owner project manager',
-  },
-  OWNER_PROJECT_MANAGER_MUST_BE_LAST_MANAGER: {
-    ownerProjectManagerMustBeLastManager: 'Owner project manager must be last manager',
   },
   BACKGROUND_IMAGE_MUST_BE_PRESENT: {
     backgroundImageMustBePresent: 'Background image must be present',
@@ -129,41 +113,6 @@ module.exports = {
       ...idInput,
       required: true,
     },
-    ownerProjectManagerId: {
-      ...idInput,
-      allowNull: true,
-    },
-    backgroundImageId: {
-      ...idInput,
-      allowNull: true,
-    },
-    name: {
-      type: 'string',
-      isNotEmptyString: true,
-      maxLength: 128,
-    },
-    description: {
-      type: 'string',
-      isNotEmptyString: true,
-      maxLength: 1024,
-      allowNull: true,
-    },
-    backgroundType: {
-      type: 'string',
-      isIn: Object.values(Project.BackgroundTypes),
-      allowNull: true,
-    },
-    backgroundGradient: {
-      type: 'string',
-      isIn: Project.BACKGROUND_GRADIENTS,
-      allowNull: true,
-    },
-    isHidden: {
-      type: 'boolean',
-    },
-    isFavorite: {
-      type: 'boolean',
-    },
   },
 
   exits: {
@@ -173,17 +122,9 @@ module.exports = {
     projectNotFound: {
       responseType: 'notFound',
     },
-    ownerProjectManagerNotFound: {
-      responseType: 'notFound',
-    },
+    invalidWrite: { statusCode: 400 },
     backgroundImageNotFound: {
       responseType: 'notFound',
-    },
-    projectAlreadyHasOwnerProjectManager: {
-      responseType: 'conflict',
-    },
-    ownerProjectManagerMustBeLastManager: {
-      responseType: 'unprocessableEntity',
     },
     backgroundImageMustBePresent: {
       responseType: 'unprocessableEntity',
@@ -207,103 +148,42 @@ module.exports = {
       currentUser.id,
     );
 
-    const availableInputKeys = ['id', 'isFavorite'];
-    if (project.ownerProjectManagerId) {
-      if (projectManager) {
-        if (!_.isNil(inputs.ownerProjectManagerId)) {
-          throw Errors.NOT_ENOUGH_RIGHTS;
-        }
-
-        availableInputKeys.push('ownerProjectManagerId', 'isHidden');
-      }
-    } else if (currentUser.role === User.Roles.ADMIN) {
-      availableInputKeys.push('ownerProjectManagerId', 'isHidden');
-    } else if (projectManager) {
-      availableInputKeys.push('isHidden');
+    const isAdmin = currentUser.role === User.Roles.ADMIN;
+    if (
+      !projectManager &&
+      !isAdmin &&
+      !(await sails.helpers.projects.getBoardMembershipsTotalByIdAndUserId(
+        project.id,
+        currentUser.id,
+      ))
+    ) {
+      throw Errors.PROJECT_NOT_FOUND;
     }
 
-    if (projectManager) {
-      availableInputKeys.push(
-        'backgroundImageId',
-        'name',
-        'description',
-        'backgroundType',
-        'backgroundGradient',
-      );
+    const { values, error } = sails.helpers.projects.parseWrite(this.req);
+    if (error) throw { invalidWrite: error };
+    if (!projectManager) {
+      const allowed = isAdmin ? ['isFavorite', 'isHidden'] : ['isFavorite'];
+      if (_.difference(Object.keys(values), allowed).length) throw Errors.NOT_ENOUGH_RIGHTS;
     }
 
-    if (_.difference(Object.keys(inputs), availableInputKeys).length > 0) {
-      throw Errors.NOT_ENOUGH_RIGHTS;
-    }
-
-    let nextOwnerProjectManager;
-    if (inputs.ownerProjectManagerId) {
-      nextOwnerProjectManager = await ProjectManager.qm.getOneById(inputs.ownerProjectManagerId, {
-        projectId: project.id,
-      });
-
-      if (!nextOwnerProjectManager) {
-        throw Errors.OWNER_PROJECT_MANAGER_NOT_FOUND;
-      }
-
-      delete inputs.ownerProjectManagerId; // eslint-disable-line no-param-reassign
-    }
-
-    let nextBackgroundImage;
-    if (inputs.backgroundImageId) {
-      nextBackgroundImage = await BackgroundImage.qm.getOneById(inputs.backgroundImageId, {
+    if (values.backgroundImageId) {
+      const nextBackgroundImage = await BackgroundImage.qm.getOneById(values.backgroundImageId, {
         projectId: project.id,
       });
 
       if (!nextBackgroundImage) {
         throw Errors.BACKGROUND_IMAGE_NOT_FOUND;
       }
-
-      delete inputs.backgroundImageId; // eslint-disable-line no-param-reassign
     }
-
-    if (!_.isUndefined(inputs.isFavorite)) {
-      if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-        if (!projectManager) {
-          const boardMembershipsTotal =
-            await sails.helpers.projects.getBoardMembershipsTotalByIdAndUserId(
-              project.id,
-              currentUser.id,
-            );
-
-          if (boardMembershipsTotal === 0) {
-            throw Errors.PROJECT_NOT_FOUND; // Forbidden
-          }
-        }
-      }
-    }
-
-    const values = _.pick(inputs, [
-      'ownerProjectManagerId',
-      'backgroundImageId',
-      'name',
-      'description',
-      'backgroundType',
-      'backgroundGradient',
-      'isHidden',
-      'isFavorite',
-    ]);
 
     project = await sails.helpers.projects.updateOne
       .with({
         record: project,
-        values: {
-          ...values,
-          ownerProjectManager: nextOwnerProjectManager,
-          backgroundImage: nextBackgroundImage,
-        },
+        values,
         actorUser: currentUser,
         request: this.req,
       })
-      .intercept(
-        'ownerProjectManagerInValuesMustBeLastManager',
-        () => Errors.OWNER_PROJECT_MANAGER_MUST_BE_LAST_MANAGER,
-      )
       .intercept(
         'backgroundImageInValuesMustBePresent',
         () => Errors.BACKGROUND_IMAGE_MUST_BE_PRESENT,
@@ -311,10 +191,6 @@ module.exports = {
       .intercept(
         'backgroundGradientInValuesMustBePresent',
         () => Errors.BACKGROUND_GRADIENT_MUST_BE_PRESENT,
-      )
-      .intercept(
-        'alreadyHasOwnerProjectManager',
-        () => Errors.PROJECT_ALREADY_HAS_OWNER_PROJECT_MANAGER,
       );
 
     if (!project) {

@@ -42,6 +42,25 @@ The runner creates MongoDB indexes and initial records, then starts Planner in t
 
 For development with hot reload, run `npm install`, `npm run server:db:init`, and `npm start` from the repo root once MongoDB and the environment are configured. To run server tests, set `MONGODB_TEST_URI` to a separate test replica set URI and run `npm run server:test`. The suite creates and drops its own isolated database, so use test credentials that can do both.
 
+### Upgrade an existing Planner MongoDB installation
+
+**Access changes:** All active administrators, including those using existing authorized MCP sessions, can read formerly private projects, boards, shared Discovery history and files. This does not grant editing, participation or access to another person's unsubmitted drafts or staged files. Former owners remain managers. Hiding a project is not a privacy control. Obtain approval before broadening access.
+
+Fresh installations need no conversion. This is **not** a Planka importer: finish any incomplete [Planka migration](docs/planka-migration.md) through its own recovery procedure. Both database initialization and direct Sails startup refuse unconverted or inconsistent data and unfinished upgrades before serving requests.
+
+1. Rehearse on an isolated copy with matching synthetic uploads. For an authorized rollout, stop every Planner instance and writer (including direct development processes, workers and MCP clients), disable automatic restarts and keep traffic closed. The bundle lock cannot stop another host. Take and verify a restorable, coordinated backup of MongoDB, `server/data/` or external object storage, configuration and secrets, and `server/.planner-migration/` if present. Retain the matching old release. Never mix old and new processes.
+2. Build the new release. From `server/`, with the intended service environment and database, run `node db/upgrade-projects.js --check`. It takes the same lifecycle lock as `run.sh` but writes no database records, indexes or uploads. Review the counts, `privateProjects`, warning, `problems` and `review` fingerprint. Missing initial ranks are expected; tied board positions use ID order. Any reported problem (e.g. broken manager, missing parent or partially ranked project) blocks conversion. Stop and investigate against the backup; never clear owner fields or invent memberships to bypass the gate.
+3. For `phase: required`, replace `REVIEW` below with the **exact** reviewed fingerprint. Use the acknowledgement flag only with approval; omit it if `privateProjects` is zero. Changes to the reviewed relationships, administrator roles, placements or affected set require a fresh review. `ready` needs no conversion (`oldOwnerIndex: true` permits optional index-only cleanup with the same command).
+
+   ```sh
+   node db/upgrade-projects.js --apply REVIEW --acknowledge-admin-read
+   node db/upgrade-projects.js --check
+   ```
+
+4. Expect `complete` after conversion and empty `problems`. Conversion removes the owner reference and its index, preserves managers and IDs, and initializes board position/ID order followed by Discovery ID order. Repeating it does not reset later moves. Start the matched server and client via `./run.sh` from the repository root behind closed ingress. Require a browser reload. Check administrator read versus editing, manager retention, restricted membership, drafts, historical downloads, ticket links, tab order and socket reconnect before reopening access.
+
+**Recovery:** Keep writers stopped on any error. If `server/.planner-lifecycle.lock` remains, remove it only after confirming the recorded PID, child processes and other operators are inactive. Rerun `--check`. Data conversion and the `planner_project_upgrade` verification marker commit together. Before commit, retry from the unchanged review; in `verifying`, repeat the original approved `--apply` command to finish index removal and verification. Never delete or edit the marker, import guard or migration journal. If verification differs, investigate offline. Before new writes, roll back only by restoring the entire matched backup and old release together. After writes, stop and reconcile or forward-fix; never run the old binary on converted data or silently discard newer work.
+
 ### Appearance
 
 Open the account menu and choose **Settings → Account → Appearance**. **System** (the default) follows the device as it changes. **Light** and **Dark** override the device for this account, including on other devices. The sign-in page follows the device until an account is loaded.

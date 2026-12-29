@@ -69,8 +69,6 @@ export default {
         'Är du säker på att du vill aktivera den här användaren?',
       areYouSureYouWantToArchiveCards: 'Är du säker på att du vill arkivera kort?',
       areYouSureYouWantToArchiveThisCard: 'Är du säker på att du vill arkivera det här kortet?',
-      areYouSureYouWantToAssignThisProjectManagerAsOwner:
-        'Är du säker på att du vill tilldela den här projektledaren som ägare?',
       areYouSureYouWantToDeactivateThisUser:
         'Är du säker på att du vill inaktivera den här användaren?',
       areYouSureYouWantToDeleteThisApiKey:
@@ -102,17 +100,12 @@ export default {
       areYouSureYouWantToEmptyTrash: 'Är du säker på att du vill tömma papperskorgen?',
       areYouSureYouWantToLeaveBoard: 'Är du säker på att du vill lämna tavlan?',
       areYouSureYouWantToLeaveProject: 'Är du säker på att du vill lämna projektet?',
-      areYouSureYouWantToMakeThisProjectPrivate:
-        'Är du säker på att du vill göra det här projektet privat?',
-      areYouSureYouWantToMakeThisProjectShared:
-        'Är du säker på att du vill dela det här projektet?',
       areYouSureYouWantToRegenerateThisApiKey:
         'Är du säker på att du vill regenerera denna API-nyckel? Den tidigare nyckeln kommer inte längre att fungera.',
       areYouSureYouWantToRemoveThisManagerFromProject:
         'Är du säker på att du vill ta bort den här projektledaren från projektet?',
       areYouSureYouWantToRemoveThisMemberFromBoard:
         'Är du säker på att du vill ta bort den här medlemmen från tavlan?',
-      assignAsOwner_title: 'Tilldela som ägare',
       atLeastOneListMustBePresent: 'Minst en lista måste finnas',
       attachment: 'Bilaga',
       attachments: 'Bilagor',
@@ -303,8 +296,6 @@ export default {
       filterByLists_title: 'Filtrera efter listor',
       filterByMembers_title: 'Filtrera efter medlemmar',
       filterName: 'Filternamn',
-      forPersonalProjects: 'För personliga projekt.',
-      forTeamBasedProjects: 'För teambaserade projekt.',
       fromComputer_title: 'Från dator',
       fullKeyIsHiddenForSecurityReasons:
         'Den fullständiga nyckeln är dold av säkerhetsskäl. Regenerera den för att skapa en ny.',
@@ -330,8 +321,6 @@ export default {
       list: 'Lista',
       listActions_title: 'Liståtgärder',
       lists: 'Listor',
-      makeProjectPrivate_title: 'Gör projekt privat',
-      makeProjectShared_title: 'Dela projekt',
       managers: 'Projektledare',
       memberActions_title: 'Medlemsåtgärder',
       members: 'Medlemmar',
@@ -340,7 +329,10 @@ export default {
       moreActions_title: 'Fler åtgärder',
       moveCard_title: 'Flytta kort',
       moveList_title: 'Flytta lista',
-      myOwn_title: 'Mina egna',
+      managedProjects_title: 'Projekt jag hanterar',
+      memberProjects_title: 'Projekt jag deltar i',
+      otherProjects_title: 'Övriga projekt',
+      projectCreationFailed: 'Det gick inte att skapa projektet. Försök igen.',
       name: 'Namn',
       newEmail: 'Ny e-postadress',
       newPassword: 'Nytt lösenord',
@@ -358,8 +350,6 @@ export default {
       noUnreadNotifications: 'Inga olästa aviseringar.',
       notifications: 'Aviseringar',
       oldestFirst: 'Äldsta först',
-      onlyOneManagerShouldRemainToMakeThisProjectPrivate:
-        'Endast en projektledare bör kvarstå för att göra detta projekt privat',
       openBoard_title: 'Öppna tavla',
       optional_inline: 'valfri',
       organization: 'Organisation',
@@ -370,7 +360,6 @@ export default {
       preferences: 'Preferenser',
       pressPasteShortcutToAddAttachmentFromClipboard:
         'Tips: tryck på Ctrl-V (Cmd-V på Mac) för att lägga till en bilaga från urklipp.',
-      private: 'Privat',
       project: 'Projekt',
       projectNotFound_title: 'Projekt hittades inte',
       projectOwner: 'Projektägare',
@@ -406,8 +395,6 @@ export default {
       selectType_title: 'Välj typ',
       sequentialDisplayOfCards: 'Sekventiell visning av kort.',
       settings: 'Inställningar',
-      shared: 'Delad',
-      sharedWithMe_title: 'Delad med mig',
       shortcutAddCard: 'Lägg till ett kort i listan under muspekaren',
       shortcutArchiveCard: 'Arkivera kortet',
       shortcutCopyCard: 'Kopiera kortet under muspekaren',
@@ -442,7 +429,6 @@ export default {
       taskAssignmentAndProjectCompletion: 'Uppgiftstilldelning och projektavslutning.',
       taskListActions_title: 'Åtgärder för uppgiftslista',
       taskList_title: 'Uppgiftslista',
-      team: 'Team',
       termsOfService_title: 'Användarvillkor',
       testLog_title: 'Testlogg',
       thereIsNoPreviewAvailableForThisAttachment:
@@ -523,7 +509,6 @@ export default {
       archiveCard_title: 'Arkivera kort',
       archiveCards: 'Arkivera kort',
       archiveCards_title: 'Arkivera kort',
-      assignAsOwner: 'Tilldela som ägare',
       back: 'Tillbaka',
       cancel: 'Avbryt',
       changePassword: 'Ändra lösenord',
@@ -604,10 +589,6 @@ export default {
       logOut_title: 'Logga ut',
       logOutNow: 'Logga ut nu',
       makeCover_title: 'Skapa omslagsbild',
-      makeProjectPrivate: 'Gör projekt privat',
-      makeProjectPrivate_title: 'Gör projekt privat',
-      makeProjectShared: 'Dela projekt',
-      makeProjectShared_title: 'Dela projekt',
       move: 'Flytta',
       moveCard_title: 'Flytta kort',
       moveList_title: 'Flytta lista',

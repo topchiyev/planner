@@ -46,7 +46,7 @@ export default class extends BaseModel {
     }),
   };
 
-  static reducer({ type, payload }, Notification) {
+  static reducer({ type, payload }, Notification, { Board, User }) {
     switch (type) {
       case ActionTypes.LOCATION_CHANGE_HANDLE:
       case ActionTypes.USER_UPDATE_HANDLE:
@@ -55,7 +55,7 @@ export default class extends BaseModel {
       case ActionTypes.BOARD_MEMBERSHIP_CREATE_HANDLE:
         if (payload.notificationsToDelete) {
           payload.notificationsToDelete.forEach((notification) => {
-            Notification.withId(notification.id).delete();
+            Notification.withId(notification.id)?.delete();
           });
         }
 
@@ -88,12 +88,16 @@ export default class extends BaseModel {
         });
 
         break;
-      case ActionTypes.NOTIFICATION_CREATE_HANDLE:
-        Notification.upsert(payload.notification);
+      case ActionTypes.NOTIFICATION_CREATE_HANDLE: {
+        const { boardId, userId } = payload.notification;
+        if (Board.withId(boardId)?.isAvailableForUser(User.withId(userId))) {
+          Notification.upsert(payload.notification);
+        }
 
         break;
+      }
       case ActionTypes.NOTIFICATION_DELETE:
-        Notification.withId(payload.id).delete();
+        Notification.withId(payload.id)?.delete();
 
         break;
       case ActionTypes.NOTIFICATION_DELETE__SUCCESS:

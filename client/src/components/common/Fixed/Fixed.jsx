@@ -24,8 +24,8 @@ const Fixed = React.memo(() => {
       <Header />
       <Favorites />
       {projectId === undefined && discoveryId === undefined && <HomeActions />}
-      {projectId && <Project />}
-      {board && !board.isFetching && <BoardActions />}
+      {projectId && <Project key={projectId} />}
+      {board && board.isFetching === false && <BoardActions />}
     </div>
   );
 });

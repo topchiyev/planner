@@ -11,17 +11,13 @@ import { useTranslation } from 'react-i18next';
 import { Grid, Icon } from 'semantic-ui-react';
 
 import selectors from '../../../selectors';
-import { isUserAdminOrProjectOwner } from '../../../utils/record-helpers';
 import ProjectCard from '../../projects/ProjectCard';
 import PlusIcon from '../../../assets/images/plus-icon.svg?react';
 
 import styles from './Projects.module.scss';
 
-const Projects = React.memo(({ ids, title, titleIcon, withTypeIndicator, onAdd }) => {
-  const canAdd = useSelector((state) => {
-    const user = selectors.selectCurrentUser(state);
-    return isUserAdminOrProjectOwner(user);
-  });
+const Projects = React.memo(({ ids, title, titleIcon, onAdd }) => {
+  const canAdd = useSelector(selectors.selectCanCreateProject);
 
   const [t] = useTranslation();
 
@@ -38,13 +34,7 @@ const Projects = React.memo(({ ids, title, titleIcon, withTypeIndicator, onAdd }
       <Grid>
         {ids.map((id) => (
           <Grid.Column key={id} className={styles.column}>
-            <ProjectCard
-              withDescription
-              withFavoriteButton
-              id={id}
-              withTypeIndicator={withTypeIndicator}
-              className={styles.card}
-            />
+            <ProjectCard withDescription withFavoriteButton id={id} className={styles.card} />
           </Grid.Column>
         ))}
         {onAdd && canAdd && (
@@ -72,14 +62,12 @@ Projects.propTypes = {
   ids: PropTypes.array.isRequired, // eslint-disable-line react/forbid-prop-types
   title: PropTypes.string,
   titleIcon: PropTypes.string,
-  withTypeIndicator: PropTypes.bool, // TODO: use plural form?
   onAdd: PropTypes.func,
 };
 
 Projects.defaultProps = {
   title: undefined,
   titleIcon: undefined,
-  withTypeIndicator: false,
   onAdd: undefined,
 };
 

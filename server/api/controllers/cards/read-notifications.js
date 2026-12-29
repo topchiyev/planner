@@ -51,6 +51,7 @@
  *         $ref: '#/components/responses/NotFound'
  */
 
+const { hasBoardRead } = require('../../../utils/workspace-access');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -80,22 +81,8 @@ module.exports = {
       .getPathToProjectById(inputs.id)
       .intercept('pathNotFound', () => Errors.CARD_NOT_FOUND);
 
-    if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-      const isProjectManager = await sails.helpers.users.isProjectManager(
-        currentUser.id,
-        project.id,
-      );
-
-      if (!isProjectManager) {
-        const boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
-          card.boardId,
-          currentUser.id,
-        );
-
-        if (!boardMembership) {
-          throw Errors.CARD_NOT_FOUND; // Forbidden
-        }
-      }
+    if (!(await hasBoardRead(currentUser, card.boardId, project))) {
+      throw Errors.CARD_NOT_FOUND;
     }
 
     const notifications = await sails.helpers.cards.readNotificationsForUser.with({

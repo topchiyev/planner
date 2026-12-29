@@ -4,87 +4,113 @@
  */
 
 :global(#app) {
-  .editButton {
-    background: transparent;
-    box-shadow: none;
-    color: var(--text);
-    line-height: 32px;
-    margin-right: 0;
-    opacity: 0;
-    padding: 0;
-    position: absolute;
-    right: 2px;
-    top: 2px;
-    width: 32px;
+  .wrapper {
+    display: flex;
+    flex: 0 0 auto;
+  }
 
-    &:hover {
+  .tab {
+    background: var(--toolbar);
+    border-radius: 3px 3px 0 0;
+    display: flex;
+    max-width: min(400px, calc(100vw - 100px));
+    max-width: min(400px, calc(100cqi - 56px));
+    min-width: 100px;
+
+    &:hover,
+    &:focus-within {
       background: var(--selection);
+
+      .link {
+        color: var(--text);
+      }
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
     }
   }
 
   .link {
+    align-items: center;
+    color: var(--text-muted);
     cursor: pointer;
-    display: block;
+    display: flex;
+    flex: 1 1 auto;
+    gap: 6px;
     line-height: 20px;
-    padding: 10px 34px 6px 14px;
-    text-overflow: ellipsis;
-    max-width: 400px;
-    overflow: hidden;
+    min-width: 0;
+    padding: 0 12px;
+
+    > :not(.name) {
+      flex-shrink: 0;
+    }
   }
 
   .name {
-    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fullName {
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: 4px;
+    box-shadow: var(--card-shadow);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: normal;
+    left: 0;
+    line-height: 18px;
+    max-height: 40vh;
+    max-width: 100%;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: 6px 10px;
+    position: absolute;
+    top: 100%;
+    white-space: normal;
+    z-index: 1;
   }
 
   .notifications {
     background: var(--danger-surface);
-    border: none;
     border-radius: 3px;
     color: var(--danger-text);
-    display: inline-block;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 18px;
-    margin-right: 6px;
-    outline: none;
-    padding: 0px 6px;
-    transition: background 0.3s ease;
-    vertical-align: text-bottom;
-  }
-
-  .tab {
-    border-radius: 3px 3px 0 0;
-    min-width: 100px;
-    position: relative;
-    transition: all 0.1s ease;
-
-    &:hover {
-      background: var(--selection);
-
-      .name {
-        color: var(--text);
-      }
-
-      .editButton {
-        opacity: 1;
-      }
-    }
+    padding: 0 6px;
   }
 
   .tabActive {
     background: var(--column);
+    box-shadow: inset 0 -3px var(--focus-ring);
 
-    &:hover {
-      background: var(--selection);
-    }
-
-    .name {
+    .link {
       color: var(--text);
       font-weight: bold;
     }
   }
 
-  .wrapper {
+  .handle,
+  .editButton {
+    align-items: center;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
     display: flex;
-    flex: 0 0 auto;
+    flex: 0 0 32px;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+
+    &:hover {
+      background: var(--column);
+    }
+  }
+
+  .handle + .link {
+    padding-left: 4px;
   }
 }

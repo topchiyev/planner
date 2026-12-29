@@ -3,6 +3,9 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { collection, sessionOptions } = require('../../../../db/mongo');
+const { getReadableBoardIds } = require('../../../../utils/workspace-access');
+
 const LIMIT = 50;
 
 /* Query methods */
@@ -25,10 +28,17 @@ const getByBoardId = (boardId, { beforeId } = {}) => {
   return Action.find(criteria).sort('id DESC').limit(LIMIT);
 };
 
-const getByCardId = (cardId, { beforeId } = {}) => {
-  const criteria = {
-    cardId,
-  };
+const getByCardId = async (cardId, { beforeId, user }) => {
+  // Transfers preserve old actions. Scope by their original boards before
+  // pagination so hidden rows cannot consume a page or disclose authors.
+  const origins = await collection('action').distinct(
+    'board_id',
+    { card_id: cardId },
+    sessionOptions(),
+  );
+  const boardIds = await getReadableBoardIds(user, origins.filter(Boolean));
+  if (!boardIds.length) return [];
+  const criteria = { cardId, boardId: boardIds };
 
   if (beforeId) {
     criteria.id = {

@@ -3,6 +3,7 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { hasBoardRead } = require('../../../utils/workspace-access');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -56,22 +57,8 @@ module.exports = {
       throw Errors.FILE_ATTACHMENT_NOT_FOUND;
     }
 
-    if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-      const isProjectManager = await sails.helpers.users.isProjectManager(
-        currentUser.id,
-        project.id,
-      );
-
-      if (!isProjectManager) {
-        const boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
-          board.id,
-          currentUser.id,
-        );
-
-        if (!boardMembership) {
-          throw Errors.FILE_ATTACHMENT_NOT_FOUND; // Forbidden
-        }
-      }
+    if (!(await hasBoardRead(currentUser, board.id, project))) {
+      throw Errors.FILE_ATTACHMENT_NOT_FOUND;
     }
 
     const fileManager = sails.hooks['file-manager'].getInstance();
@@ -93,7 +80,7 @@ module.exports = {
     this.res.set({
       ...headers,
       'Content-Type': attachment.data.mimeType,
-      'Cache-Control': 'private, max-age=86400, no-transform', // TODO: move to config
+      'Cache-Control': 'private, no-store, no-transform',
     });
 
     readStream.on('error', () => {

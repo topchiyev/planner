@@ -4,59 +4,83 @@
  */
 
 :global(#app) {
-  .addButton {
-    background: transparent;
-    color: var(--text);
-    margin-right: 0;
-    vertical-align: top;
+  .wrapper {
+    align-items: center;
+    border-bottom: 1px solid var(--divider);
+    container-type: inline-size;
+    display: flex;
+    height: 38px;
+    min-width: 0;
+    position: relative;
 
-    &:hover {
-      background: var(--selection);
+    > :not(.tabsWrapper) {
+      flex-shrink: 0;
+    }
+  }
+
+  .tabsWrapper {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+
+    // Position on the strip, not its scrolling contents. Unlike masking the
+    // scroller, this leaves full titles and keyboard drag previews unclipped.
+    &[data-before]::before,
+    &[data-after]::after {
+      content: '';
+      height: 100%;
+      pointer-events: none;
+      position: absolute;
+      top: 0;
+      width: 18px;
+      z-index: 1;
+    }
+
+    &[data-before]::before {
+      background: linear-gradient(to right, var(--surface), transparent);
+      inset-inline-start: 0;
+    }
+
+    &[data-after]::after {
+      background: linear-gradient(to left, var(--surface), transparent);
+      inset-inline-start: calc(var(--strip-width) - 18px);
+    }
+
+    &:dir(rtl)::before,
+    &:dir(rtl)::after {
+      transform: scaleX(-1);
+    }
+
+    &::-webkit-scrollbar {
+      display: none;
     }
   }
 
   .tabs {
     display: flex;
-    height: 38px;
-    flex: 0 0 auto;
+    height: 36px;
     white-space: nowrap;
+    width: max-content;
   }
 
-  .tabsWrapper {
-    display: flex;
-    flex: 0 0 auto;
-    height: 56px;
-    overflow-x: auto;
-    overflow-y: hidden;
-
-    @supports (-moz-appearance: none) {
-      scrollbar-color: rgba(0, 0, 0, 0.32) transparent;
-      scrollbar-width: thin;
-    }
-
-    &:hover {
-      height: 38px;
-    }
-
-    &::-webkit-scrollbar {
-      height: 5px;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      border-radius: 3px;
-    }
-  }
-
-  .wrapper {
-    border-bottom: 1px solid var(--divider);
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    height: 38px;
+  .retry {
+    background: var(--selection);
+    border: none;
+    border-radius: 3px;
+    color: var(--selection-text);
+    cursor: pointer;
+    font: inherit;
+    max-width: 40%;
     overflow: hidden;
+    padding: 6px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
+    }
   }
 }

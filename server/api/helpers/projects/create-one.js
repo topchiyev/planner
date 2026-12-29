@@ -21,9 +21,12 @@ module.exports = {
   async fn(inputs) {
     const { values } = inputs;
 
-    const { project, projectManager } = await Project.qm.createOne(values, {
+    const created = await Project.qm.createOne(values, {
       user: inputs.actorUser,
+      checkRole: true,
     });
+    if (!created) return null;
+    const { project, projectManager } = created;
 
     const scoper = sails.helpers.projects.makeScoper.with({
       record: project,

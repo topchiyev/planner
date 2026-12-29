@@ -109,7 +109,7 @@ export default class extends BaseModel {
         if (payload.board) {
           const boardModel = Board.withId(payload.board.id);
 
-          if (boardModel) {
+          if (boardModel && boardModel.isFetching === false) {
             boardModel.update(payload.board);
           } else {
             Board.upsert(prepareFetchedBoard(payload.board));
@@ -222,7 +222,7 @@ export default class extends BaseModel {
 
         break;
       case ActionTypes.BOARD_FETCH__FAILURE:
-        Board.withId(payload.id).update({
+        Board.withId(payload.id)?.update({
           isFetching: null,
         });
 
@@ -463,7 +463,7 @@ export default class extends BaseModel {
   }
 
   isAvailableForUser(userModel) {
-    if (!this.project) {
+    if (!userModel || userModel.isDeactivated || !this.project) {
       return false;
     }
 
@@ -508,7 +508,14 @@ export default class extends BaseModel {
   }
 
   deleteWithRelated(soft) {
+    // BaseModel disables automatic cascades. A later invitation must not
+    // reattach unread notifications or detail from the previous grant.
+    this.notifications.delete();
+    this.activities.delete();
+    this.customFieldGroups.toModelArray().forEach((group) => group.deleteWithRelated());
     this.deleteRelated(undefined, soft);
+    // Direct card links can populate the cache without a corresponding list.
+    this.cards.toModelArray().forEach((card) => card.deleteWithRelated(soft));
     this.delete();
   }
 }

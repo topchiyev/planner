@@ -420,10 +420,11 @@ module.exports = {
       if (isSubscribed !== wasSubscribed) {
         if (isSubscribed) {
           try {
-            await CardSubscription.qm.createOne({
+            const subscription = await CardSubscription.qm.createOne({
               cardId: card.id,
               userId: inputs.actorUser.id,
             });
+            if (!subscription) return null;
           } catch (error) {
             if (error.code !== 'E_UNIQUE') {
               throw error;

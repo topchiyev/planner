@@ -44,6 +44,7 @@ printf '%s\n' \
   "INSERT INTO project_manager (id,project_id,user_id) VALUES (1000000000000000233,1000000000000000232,1000000000000000231);" \
   "UPDATE project SET owner_project_manager_id=1000000000000000233 WHERE id=1000000000000000232;" \
   "INSERT INTO board (id,project_id,position,name,default_view,default_card_type,limit_card_types_to_default_one,always_display_card_creator,expand_task_lists_by_default,display_card_ages,show_card_counter) VALUES (1000000000000000234,1000000000000000232,1,'Fixture board','kanban','story',false,false,false,false,false);" \
+  "INSERT INTO board_membership (id,project_id,board_id,user_id,role,can_comment) VALUES (1000000000000000240,1000000000000000232,1000000000000000234,1000000000000000231,'viewer',false);" \
   "INSERT INTO list (id,board_id,type,position,name) VALUES (1000000000000000235,1000000000000000234,'active',1,'Fixture list');" \
   "INSERT INTO card (id,board_id,list_id,creator_user_id,type,position,name,comments_total,is_closed,is_due_completed) VALUES (1000000000000000236,1000000000000000234,1000000000000000235,1000000000000000231,'story',1,'Fixture card',0,false,false);" \
   "INSERT INTO uploaded_file (id,references_total,type,mime_type,size) VALUES ('fixture-media',1,'attachment','text/plain',12);" \
@@ -82,8 +83,18 @@ if missing=$(node scripts/migrate-planka.mjs --migrate --confirm-exclusive-sourc
 if ./run.sh; then exit 1; fi
 node scripts/migrate-planka.mjs --abort
 "${c[@]}" exec -T planka mv /tmp/planner-fixture-file /app/data/private/attachments/fixture-media/fixture.txt
-node -e 'const {MongoClient}=require("./server/node_modules/mongodb"); (async()=>{const c=new MongoClient(process.env.MONGODB_URI);try{await c.db("admin").command({configureFailPoint:"failCommand",mode:{times:1},data:{failCommands:["update"],errorCode:2}})}finally{await c.close()}})().catch(e=>{console.error(e);process.exitCode=1});'
-if node scripts/migrate-planka.mjs --migrate --confirm-exclusive-source; then exit 1; fi
+if warning=$(node scripts/migrate-planka.mjs --migrate --confirm-exclusive-source 2>&1); then exit 1; fi
+[[ "$warning" == *'Formerly private Planka projects: 1.'*'All Planner administrators will have full project read access.'* ]]
+[[ "$warning" != *'Fixture project'* && "$warning" != *'migration@example.invalid'* ]]
+[[ "$warning" =~ --acknowledge-admin-access\ ([0-9a-f]{64}) ]]
+approval=${BASH_REMATCH[1]}
+if node scripts/migrate-planka.mjs --resume; then exit 1; fi
+if node scripts/migrate-planka.mjs --resume --acknowledge-admin-access "$(printf '%064d' 0)"; then exit 1; fi
+if node scripts/migrate-planka.mjs --start-only; then exit 1; fi
+[[ $(jq -r .phase server/.planner-migration/state.json) == verified ]]
+[[ $(checksum) == "$original" ]]
+node -e 'const {MongoClient}=require("./server/node_modules/mongodb"); (async()=>{const c=new MongoClient(process.env.MONGODB_URI);try{require("node:assert/strict").deepEqual(await c.db().listCollections().toArray(),[]);await c.db("admin").command({configureFailPoint:"failCommand",mode:{times:1},data:{failCommands:["update"],errorCode:2}})}finally{await c.close()}})().catch(e=>{console.error(e);process.exitCode=1});'
+if node scripts/migrate-planka.mjs --resume --acknowledge-admin-access "$approval"; then exit 1; fi
 [[ $(jq -r .phase server/.planner-migration/state.json) == publishing ]]
 if ./run.sh; then exit 1; fi
 if init=$(node server/db/init.js 2>&1); then exit 1; fi
@@ -104,6 +115,28 @@ node scripts/migrate-planka.mjs --start-only
 [[ $(checksum) == "$original" ]]
 [[ $("${c[@]}" ps -q planka | xargs docker inspect --format "{{.State.StartedAt}}") == "$started_at" ]]
 [[ $(<server/.planner-migration/legacy-terms/en-US.md) == 'Fixture terms' ]]
+jq -ne 'any(inputs; .[0] == "project" and .[1].id == "1000000000000000232" and .[1].owner_project_manager_id == "1000000000000000233")' server/.planner-migration/planka-snapshot.ndjson >/dev/null
+node <<'NODE'
+const assert = require('node:assert/strict');
+const { MongoClient } = require('./server/node_modules/mongodb');
+(async () => {
+  const client = new MongoClient(process.env.MONGODB_URI);
+  try {
+    const db = client.db();
+    const project_id = '1000000000000000232';
+    const user_id = '1000000000000000231';
+    const board_id = '1000000000000000234';
+    const project = await db.collection('project').findOne({ _id: project_id });
+    assert.equal(Object.hasOwn(project, 'owner_project_manager_id'), false);
+    assert.equal(project.tabs_revision, 0);
+    assert.ok(await db.collection('project_manager').findOne({ _id: '1000000000000000233', project_id, user_id }));
+    assert.ok(await db.collection('board').findOne({ _id: board_id, project_id, navigation_rank: 65536 }));
+    assert.ok(await db.collection('board_membership').findOne({ _id: '1000000000000000240', board_id, project_id, user_id, role: 'viewer' }));
+  } finally {
+    await client.close();
+  }
+})();
+NODE
 [[ $(curl -fsS "$BASE_URL/api/bootstrap" | jq -r '.item.termsLanguages | length') == 0 ]]
 [[ $(<server/data/protected/user-avatars/fixture-avatar/original.png) == avatar ]]
 [[ $(<server/data/protected/background-images/fixture-background/original.png) == background ]]

@@ -70,8 +70,6 @@ export default {
       areYouSureYouWantToArchiveCards: 'Είστε σίγουροι ότι θέλετε να αρχειοθετήσετε τις κάρτες;',
       areYouSureYouWantToArchiveThisCard:
         'Είστε σίγουροι ότι θέλετε να αρχειοθετήσετε αυτήν την κάρτα;',
-      areYouSureYouWantToAssignThisProjectManagerAsOwner:
-        'Είστε σίγουροι ότι θέλετε να ορίσετε αυτόν τον διαχειριστή έργου ως ιδιοκτήτη;',
       areYouSureYouWantToDeactivateThisUser:
         'Είστε σίγουροι ότι θέλετε να απενεργοποιήσετε αυτόν τον χρήστη;',
       areYouSureYouWantToDeleteThisApiKey:
@@ -109,17 +107,12 @@ export default {
       areYouSureYouWantToEmptyTrash: 'Είστε σίγουροι ότι θέλετε να αδειάσετε τον κάδο;',
       areYouSureYouWantToLeaveBoard: 'Είστε σίγουροι ότι θέλετε να αποχωρήσετε από τον πίνακα;',
       areYouSureYouWantToLeaveProject: 'Είστε σίγουροι ότι θέλετε να αποχωρήσετε από το έργο;',
-      areYouSureYouWantToMakeThisProjectPrivate:
-        'Είστε σίγουροι ότι θέλετε να κάνετε αυτό το έργο ιδιωτικό;',
-      areYouSureYouWantToMakeThisProjectShared:
-        'Είστε σίγουροι ότι θέλετε να κάνετε αυτό το έργο κοινόχρηστο;',
       areYouSureYouWantToRegenerateThisApiKey:
         'Είστε βέβαιοι ότι θέλετε να αναδημιουργήσετε αυτό το κλειδί API; Το προηγούμενο κλειδί δεν θα λειτουργεί πλέον.',
       areYouSureYouWantToRemoveThisManagerFromProject:
         'Είστε σίγουροι ότι θέλετε να αφαιρέσετε αυτόν τον διαχειριστή από το έργο;',
       areYouSureYouWantToRemoveThisMemberFromBoard:
         'Είστε σίγουροι ότι θέλετε να αφαιρέσετε αυτό το μέλος από τον πίνακα;',
-      assignAsOwner_title: 'Ορισμός ως ιδιοκτήτης',
       atLeastOneListMustBePresent: 'Πρέπει να υπάρχει τουλάχιστον μία λίστα',
       attachment: 'Συνημμένο',
       attachments: 'Συνημμένα',
@@ -304,8 +297,6 @@ export default {
       filterByLists_title: 'Φιλτράρισμα κατά λίστες',
       filterByMembers_title: 'Φιλτράρισμα κατά μέλη',
       filterName: 'Όνομα φίλτρου',
-      forPersonalProjects: 'Για προσωπικά έργα.',
-      forTeamBasedProjects: 'Για έργα βασισμένα σε ομάδες.',
       fromComputer_title: 'Από υπολογιστή',
       fullKeyIsHiddenForSecurityReasons:
         'Το πλήρες κλειδί είναι κρυφό για λόγους ασφαλείας. Αναδημιουργήστε το για να δημιουργήσετε ένα νέο.',
@@ -331,8 +322,6 @@ export default {
       list: 'Λίστα',
       listActions_title: 'Ενέργειες λίστας',
       lists: 'Λίστες',
-      makeProjectPrivate_title: 'Κάντε το έργο ιδιωτικό',
-      makeProjectShared_title: 'Κάντε το έργο κοινόχρηστο',
       managers: 'Διαχειριστές',
       memberActions_title: 'Ενέργειες μέλους',
       members: 'Μέλη',
@@ -341,7 +330,10 @@ export default {
       moreActions_title: 'Περισσότερες ενέργειες',
       moveCard_title: 'Μετακίνηση κάρτας',
       moveList_title: 'Μετακίνηση λίστας',
-      myOwn_title: 'Δικά μου',
+      managedProjects_title: 'Έργα που διαχειρίζομαι',
+      memberProjects_title: 'Έργα στα οποία συμμετέχω',
+      otherProjects_title: 'Άλλα έργα',
+      projectCreationFailed: 'Η δημιουργία του έργου απέτυχε. Δοκιμάστε ξανά.',
       name: 'Όνομα',
       newEmail: 'Νέο e-mail',
       newPassword: 'Νέος κωδικός',
@@ -359,8 +351,6 @@ export default {
       noUnreadNotifications: 'Δεν υπάρχουν μη αναγνωσμένες ειδοποιήσεις.',
       notifications: 'Ειδοποιήσεις',
       oldestFirst: 'Παλαιότερα πρώτα',
-      onlyOneManagerShouldRemainToMakeThisProjectPrivate:
-        'Μόνο ένας διαχειριστής πρέπει να παραμείνει για να γίνει αυτό το έργο ιδιωτικό',
       openBoardActions: 'Άνοιγμα ενεργειών πίνακα',
       openBoard_title: 'Άνοιγμα πίνακα',
       openCardActions: 'Άνοιγμα ενεργειών κάρτας',
@@ -377,7 +367,6 @@ export default {
       preferences: 'Προτιμήσεις',
       pressPasteShortcutToAddAttachmentFromClipboard:
         'Συμβουλή: πατήστε Ctrl-V (Cmd-V σε Mac) για να προσθέσετε συνημμένο από το πρόχειρο.',
-      private: 'Ιδιωτικό',
       project: 'Έργο',
       projectNotFound_title: 'Το έργο δεν βρέθηκε',
       projectOwner: 'Ιδιοκτήτης έργου',
@@ -413,8 +402,6 @@ export default {
       selectType_title: 'Επιλογή τύπου',
       sequentialDisplayOfCards: 'Διαδοχική εμφάνιση καρτών.',
       settings: 'Ρυθμίσεις',
-      shared: 'Κοινόχρηστο',
-      sharedWithMe_title: 'Κοινόχρηστο με εμένα',
       shortcutAddCard: 'Προσθήκη κάρτας στη λίστα κάτω από τον δείκτη',
       shortcutArchiveCard: 'Αρχειοθέτηση της κάρτας',
       shortcutCopyCard: 'Αντιγραφή της κάρτας κάτω από τον δείκτη',
@@ -450,7 +437,6 @@ export default {
       taskAssignmentAndProjectCompletion: 'Ανάθεση εργασίας και ολοκλήρωση έργου.',
       taskListActions_title: 'Ενέργειες λίστας εργασιών',
       taskList_title: 'Λίστα εργασιών',
-      team: 'Ομάδα',
       termsOfService_title: 'Όροι χρήσης',
       testLog_title: 'Αρχείο καταγραφής δοκιμών',
       thereIsNoPreviewAvailableForThisAttachment:
@@ -537,7 +523,6 @@ export default {
       archiveCard_title: 'Αρχειοθέτηση κάρτας',
       archiveCards: 'Αρχειοθέτηση καρτών',
       archiveCards_title: 'Αρχειοθέτηση καρτών',
-      assignAsOwner: 'Ορισμός ως ιδιοκτήτης',
       back: 'Πίσω',
       cancel: 'Ακύρωση',
       changePassword: 'Αλλαγή κωδικού',
@@ -618,10 +603,6 @@ export default {
       logOut_title: 'Αποσύνδεση',
       logOutNow: 'Αποσύνδεση τώρα',
       makeCover_title: 'Ορισμός ως εξώφυλλο',
-      makeProjectPrivate: 'Κάντε το έργο ιδιωτικό',
-      makeProjectPrivate_title: 'Κάντε το έργο ιδιωτικό',
-      makeProjectShared: 'Κάντε το έργο κοινόχρηστο',
-      makeProjectShared_title: 'Κάντε το έργο κοινόχρηστο',
       move: 'Μετακίνηση',
       moveCard_title: 'Μετακίνηση κάρτας',
       moveList_title: 'Μετακίνηση λίστας',

@@ -1,4 +1,5 @@
 const { Long } = require('mongodb');
+const { assertProjectsReady } = require('./project-upgrade');
 
 const index = (...fields) => ({ key: Object.fromEntries(fields.map((field) => [field, 1])) });
 const unique = (...fields) => ({ ...index(...fields), unique: true });
@@ -21,7 +22,8 @@ const indexes = {
     index('remote_address'),
   ],
   trusted_device: [index('user_id', 'expires_at')],
-  project: [index('owner_project_manager_id')],
+  project: [index('is_hidden')],
+  browser_create_receipt: [{ ...index('expiresAt'), expireAfterSeconds: 0 }],
   project_manager: [unique('project_id', 'user_id'), index('user_id')],
   project_favorite: [unique('project_id', 'user_id'), index('user_id')],
   background_image: [index('project_id')],
@@ -158,17 +160,8 @@ const getUniqueFields = (table, name) =>
     )
     .flatMap((spec) => Object.keys(spec.key));
 
-const assertStartupAllowed = async (db) => {
-  const guard = await db.collection('planner_import_guard').findOne({ _id: 'main' });
-  if (guard && guard.committed !== true) {
-    throw new Error(
-      'Planner has an incomplete database import. Resume the migration before starting Planner.',
-    );
-  }
-};
-
 module.exports = {
-  assertStartupAllowed,
+  assertStartupAllowed: assertProjectsReady,
   ensureSchema,
   getUniqueFields,
   seedDefaults,

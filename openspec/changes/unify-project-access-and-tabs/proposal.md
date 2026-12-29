@@ -10,7 +10,7 @@ Planner is a collaborative tool. People should choose the board or investigation
 - **BREAKING** Administrators gain full project read access even to formerly private projects, including their boards and shared investigation history. This does **not** make projects public to other accounts, confer editor or participant rights, or expose unsubmitted drafts. Preserve existing managers, memberships, data and links. Retire the ownership fields and reject obsolete visibility writes rather than silently accepting a request for privacy.
 - Show a single project strip on boards and Discoveries. Each accessible board and each accessible Discovery gets its own named tab, in project order. Keep the compact compass **on Discovery tabs only** as a type indicator. Remove the aggregate Discoveries tab and global My Discoveries compass. No replacement global shortcut.
 - Turn the existing **+** into a menu: **Create board** or **Create discovery**. Reuse the two forms and open the result. Support the first item in an empty project without a separate Create board button.
-- Make Discovery-only projects reachable from Home. Preserve scoped search, progress, unread indicators, direct links and the existing cross-project URL without making a list the project landing page. Leave Answer, Review and Findings intact.
+- Make Discovery-only projects reachable from Home. Keep scoped search, progress, unread indicators and direct links. Remove My Discoveries, redirect its old URL to Home and return to the parent project after successful deletion. Leave Answer, Review and Findings intact.
 
 ## Capabilities
 

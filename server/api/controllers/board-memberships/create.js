@@ -161,6 +161,8 @@ module.exports = {
         actorUser: currentUser,
         request: this.req,
       })
+      .intercept('boardNotFound', () => Errors.BOARD_NOT_FOUND)
+      .intercept('userNotFound', () => Errors.USER_NOT_FOUND)
       .intercept('userAlreadyBoardMember', () => Errors.USER_ALREADY_BOARD_MEMBER);
 
     return {

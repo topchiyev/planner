@@ -46,7 +46,7 @@ const DEFAULT_API_KEY_STATE = {
 
 const filterProjectModels = (projectModels, search, isHidden) => {
   let filteredProjectModels = projectModels.filter(
-    (projectModel) => projectModel.isHidden === isHidden,
+    (projectModel) => !!projectModel.isHidden === isHidden,
   );
 
   if (filteredProjectModels.length > 0 && search) {
@@ -368,10 +368,7 @@ export default class extends BaseModel {
 
         break;
       }
-      case ActionTypes.USER_DELETE:
-        User.withId(payload.id).deleteWithRelated();
-
-        break;
+      // Account deletion may be refused if manager replacement fails.
       case ActionTypes.USER_DELETE__SUCCESS:
       case ActionTypes.USER_DELETE_HANDLE: {
         const userModel = User.withId(payload.user.id);
@@ -591,42 +588,41 @@ export default class extends BaseModel {
       });
   }
 
-  getSeparatedProjectsModelArray() {
-    const projectIds = [];
+  getSeparatedProjectsModelArray(discoveryProjects = new Map()) {
+    if (this.isDeactivated) {
+      return { managerProjectModels: [], membershipProjectModels: [], adminProjectModels: [] };
+    }
 
-    const managerProjectModels = this.getManagerProjectsModelArray().map((projectModel) => {
-      projectIds.push(projectModel.id);
-      return projectModel;
-    });
+    const seen = new Set();
+    const unseen = ({ id }) => {
+      if (seen.has(id)) {
+        return false;
+      }
+      seen.add(id);
+      return true;
+    };
+    const managerProjectModels = this.getManagerProjectsModelArray().filter(unseen);
+    const membershipProjectModels = this.getMembershipProjectsModelArray().filter(unseen);
+    const adminProjectModels = [];
 
-    const membershipProjectModels = this.getMembershipProjectsModelArray().flatMap(
-      (projectModel) => {
-        if (projectIds.includes(projectModel.id)) {
-          return [];
-        }
-
-        projectIds.push(projectModel.id);
-        return projectModel;
-      },
-    );
-
-    let adminProjectModels = [];
+    // Only Home supplies Discovery identities. Never treat one as a board or roster grant.
     if (this.role === UserRoles.ADMIN) {
-      const {
-        session: { Project },
-      } = this.getClass();
-
-      adminProjectModels = Project.getSharedQuerySet()
+      const { Project } = this.getClass().session;
+      Project.getAllQuerySet()
         .toModelArray()
-        .flatMap((projectModel) => {
-          if (projectIds.includes(projectModel.id)) {
-            return [];
-          }
-
-          projectIds.push(projectModel.id);
-          return projectModel;
+        .filter(unseen)
+        .forEach((project) => {
+          const group = discoveryProjects.has(project.id)
+            ? membershipProjectModels
+            : adminProjectModels;
+          group.push(project);
         });
     }
+    discoveryProjects.forEach((project) => {
+      if (unseen(project)) {
+        membershipProjectModels.push(project);
+      }
+    });
 
     return {
       managerProjectModels,
@@ -635,9 +631,9 @@ export default class extends BaseModel {
     };
   }
 
-  getProjectsModelArray() {
+  getProjectsModelArray(discoveryProjects) {
     const { managerProjectModels, membershipProjectModels, adminProjectModels } =
-      this.getSeparatedProjectsModelArray();
+      this.getSeparatedProjectsModelArray(discoveryProjects);
 
     return [...managerProjectModels, ...membershipProjectModels, ...adminProjectModels];
   }
@@ -656,8 +652,8 @@ export default class extends BaseModel {
     return projectModels;
   }
 
-  getFilteredSeparatedProjectsModelArray(search, isHidden, orderByArgs) {
-    const separatedProjectModels = this.getSeparatedProjectsModelArray();
+  getFilteredSeparatedProjectsModelArray(search, isHidden, orderByArgs, discoveryProjects) {
+    const separatedProjectModels = this.getSeparatedProjectsModelArray(discoveryProjects);
 
     return Object.entries(separatedProjectModels).reduce((result, [key, projectModels]) => {
       let filteredProjectModels = filterProjectModels(projectModels, search, isHidden);
@@ -673,8 +669,8 @@ export default class extends BaseModel {
     }, {});
   }
 
-  getFilteredProjectsModelArray(search, isHidden, orderByArgs) {
-    let projectModels = this.getProjectsModelArray();
+  getFilteredProjectsModelArray(search, isHidden, orderByArgs, discoveryProjects) {
+    let projectModels = this.getProjectsModelArray(discoveryProjects);
     projectModels = filterProjectModels(projectModels, search, isHidden);
 
     if (orderByArgs) {
@@ -685,13 +681,7 @@ export default class extends BaseModel {
   }
 
   deleteRelated() {
-    this.projectManagers.toModelArray().forEach((projectManagerModel) => {
-      if (projectManagerModel.ownedProject) {
-        projectManagerModel.ownedProject.deleteWithRelated();
-      } else {
-        projectManagerModel.delete();
-      }
-    });
+    this.projectManagers.delete();
 
     this.boardMemberships.toModelArray().forEach((boardMembershipModel) => {
       boardMembershipModel.deleteWithRelated();

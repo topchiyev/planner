@@ -84,11 +84,9 @@ const changeLink = async (ctx, cardId, adding) => {
   const card = await Card.findOne(cardId).select(['boardId', 'listId']);
   check(card, 404, 'Record not found');
   const { boardId, listId } = card;
-  const project = await Project.qm.getOneById(projectId);
-  check(project, 404, 'Card not found');
-  if (!ctx.isManager && !project.ownerProjectManagerId && ctx.user.role === User.Roles.ADMIN) {
-    await lock('project', { _id: projectId, owner_project_manager_id: null });
-  } else if (!ctx.isManager) {
+  // withAuthority locks the current role and any manager grant.
+  await lock('project', { _id: projectId });
+  if (!ctx.isManager && ctx.user.role !== User.Roles.ADMIN) {
     await lock('board_membership', {
       project_id: projectId,
       board_id: boardId,

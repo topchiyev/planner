@@ -35,8 +35,11 @@ const fixtures = {
   'entry-actions': 'export default {};',
   SelectPermissionsStep: 'export default () => null;',
   Config: 'export default { BASE_PATH: "/planner" };',
-  discoveries:
-    'export const deleteDiscovery = async item => window.calls.push(["delete", item.id]);',
+  discoveries: `export const deleteDiscovery = async item => {
+      window.calls.push(['delete', item.id]);
+      if (window.fail) throw new Error();
+      if (window.delay) await new Promise(resolve => { window.complete = resolve });
+    };`,
   useDiscovery: 'export const useDiscovery = () => window.provider;',
   useLeaveGuard: 'export default options => { window.guard = options; };',
 };
@@ -57,6 +60,7 @@ before(async () => {
         import { initReactI18next } from 'react-i18next';
         import i18n from 'i18next';
         import Overview from './Overview';
+        import DiscoveryDeletion from './DiscoveryDeletion';
         import shell from './shellStrings';
         import overview from './overviewStrings';
         i18n.use(initReactI18next).init({ lng: 'en', resources: {
@@ -66,7 +70,7 @@ before(async () => {
         window.calls = [];
         window.provider = {
           state: {
-            item: { id: 'd', title: 'Field study', objective: 'Check the route', revision: 1,
+            item: { id: 'd', projectId: 'p', title: 'Field study', objective: 'Check the route', revision: 1,
               status: 'active', isManager: true, isMember: false },
             members: [{ id: 'p', name: 'Pat' }],
             links: [{ id: 'c', name: 'Survey', ticketCode: 'T-1' }],
@@ -81,7 +85,9 @@ before(async () => {
         window.show = (panel, item, state) => {
           window.provider.state = { ...window.provider.state, ...state,
             item: { ...window.provider.state.item, ...item } };
-          root.render(<MemoryRouter><Overview workspace={{panel}} /><Location /></MemoryRouter>);
+          root.render(<MemoryRouter initialEntries={['/planner/discoveries/d']}>
+            <DiscoveryDeletion>{panel === 'removed' ? <p>Unavailable</p> : <Overview workspace={{panel}} />}</DiscoveryDeletion>
+            <Location /></MemoryRouter>);
         };`,
     },
     plugins: [
@@ -224,6 +230,33 @@ test('card visibility follows fresh reads; only Draft and Active members can cha
   await expect(input).toHaveCount(0);
 });
 
+test('only confirmed deletion returns to the project even if the socket removes Settings first', async () => {
+  await show('settings');
+  const confirm = async () => {
+    await button('Delete Discovery').click();
+    const input = page.getByPlaceholder('Field study');
+    await input.fill('Field study');
+    await input.press('Enter');
+  };
+  await page.evaluate(() => {
+    window.fail = true;
+  });
+  await confirm();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('output')).toHaveText('/planner/discoveries/d');
+  await page.evaluate(() => {
+    window.fail = false;
+    window.delay = true;
+  });
+  await confirm();
+  await page.waitForFunction(() => window.complete);
+  await show('removed');
+  await expect(page.getByText('Unavailable')).toBeVisible();
+  await expect(page.locator('output')).toHaveText('/planner/discoveries/d');
+  await page.evaluate(() => window.complete());
+  await expect(page.locator('output')).toHaveText('/planner/projects/p');
+});
+
 test('manager lifecycle and typed deletion survive without membership', async () => {
   await show('settings', { status: 'draft' });
   await button('Activate').click();
@@ -244,7 +277,7 @@ test('manager lifecycle and typed deletion survive without membership', async ()
   await button('Delete Discovery').click();
   await confirmation.fill('Field study');
   await confirmation.press('Enter');
-  await expect(page.locator('output')).toHaveText('/planner/discoveries');
+  await expect(page.locator('output')).toHaveText('/planner/projects/p');
   assert.deepEqual(await calls(), [
     ...['active', 'completed', 'active', 'archived'].map((status) => ['settings', { status }]),
     ['delete', 'd'],

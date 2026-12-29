@@ -5,6 +5,7 @@
 
 import { call, put, select } from 'redux-saga/effects';
 
+import { publishGrant } from './access-snapshot';
 import { goToProject } from './router';
 import request from '../request';
 import requests from '../requests';
@@ -42,7 +43,7 @@ export function* createMembershipInCurrentBoard(data) {
   yield call(createBoardMembership, boardId, data);
 }
 
-export function* handleBoardMembershipCreate(boardMembership, users) {
+function* applyMembershipGrant(boardMembership, users) {
   const currentUserId = yield select(selectors.selectCurrentUserId);
   const isCurrentUser = boardMembership.userId === currentUserId;
 
@@ -94,6 +95,8 @@ export function* handleBoardMembershipCreate(boardMembership, users) {
     } catch {
       return;
     }
+
+    if (!boardMemberships1.some(({ id }) => id === boardMembership.id)) return;
 
     if (boardId === null) {
       let body;
@@ -160,6 +163,10 @@ export function* handleBoardMembershipCreate(boardMembership, users) {
       notificationsToDelete,
     ),
   );
+}
+
+export function* handleBoardMembershipCreate(boardMembership, users) {
+  yield call(publishGrant, applyMembershipGrant, boardMembership, users);
 }
 
 export function* updateBoardMembership(id, data) {

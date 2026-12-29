@@ -43,11 +43,16 @@
  *         $ref: '#/components/responses/Unauthorized'
  */
 
+const { visibleNotifications } = require('../../../utils/workspace-access');
+
 module.exports = {
   async fn() {
     const { currentUser } = this.req;
 
-    const notifications = await Notification.qm.getUnreadByUserId(currentUser.id);
+    const notifications = await visibleNotifications(
+      currentUser,
+      await Notification.qm.getUnreadByUserId(currentUser.id),
+    );
 
     const userIds = sails.helpers.utils.mapRecords(notifications, 'creatorUserId', true, true);
     const users = await User.qm.getByIds(userIds);

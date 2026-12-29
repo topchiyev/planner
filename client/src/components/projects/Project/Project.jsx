@@ -16,9 +16,10 @@ import styles from './Project.module.scss';
 
 const Project = React.memo(() => {
   const modal = useSelector(selectors.selectCurrentModal);
+  const allowed = useSelector(selectors.isCurrentModalAvailableForCurrentUser);
 
   let modalNode = null;
-  if (modal) {
+  if (modal && allowed) {
     switch (modal.type) {
       case ModalTypes.PROJECT_SETTINGS:
         modalNode = <ProjectSettingsModal />;

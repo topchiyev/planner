@@ -27,23 +27,25 @@
  *           schema:
  *             type: object
  *             required:
- *               - position
  *               - name
  *             properties:
  *               position:
  *                 type: number
  *                 minimum: 0
- *                 description: Position of the board within the project
+ *                 description: Optional explicit board-only position. Omit to append after all tabs at commit time.
  *                 example: 65536
  *               name:
  *                 type: string
  *                 maxLength: 128
  *                 description: Name/title of the board
  *                 example: Development Board
+ *               creationKey:
+ *                 type: string
+ *                 description: Optional timestampMilliseconds-randomUUID for a single submission. Retry with the identical name and position within 24 hours to return the same board without repeating side effects. Scoped to actor, project and board creation. Do not retry expired or deleted results as new submissions without reconciliation.
  *               requestId:
  *                 type: string
  *                 maxLength: 128
- *                 description: Request ID for tracking
+ *                 description: Event correlation only; does not deduplicate submissions
  *                 example: req_123456
  *     responses:
  *       200:
@@ -73,6 +75,10 @@
  *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
+ *       403:
+ *         $ref: '#/components/responses/Forbidden'
+ *       409:
+ *         $ref: '#/components/responses/Conflict'
  */
 
 const { idInput } = require('../../../utils/inputs');
@@ -95,12 +101,16 @@ module.exports = {
     position: {
       type: 'number',
       min: 0,
-      required: true,
     },
     name: {
       type: 'string',
       maxLength: 128,
       required: true,
+    },
+    creationKey: {
+      type: 'string',
+      isNotEmptyString: true,
+      maxLength: 128,
     },
     requestId: {
       type: 'string',
@@ -113,6 +123,8 @@ module.exports = {
     projectNotFound: {
       responseType: 'notFound',
     },
+    forbidden: { responseType: 'forbidden' },
+    conflict: { responseType: 'conflict' },
     badRequest: {
       responseType: 'badRequest',
     },
@@ -137,23 +149,28 @@ module.exports = {
       throw Errors.PROJECT_NOT_FOUND; // Forbidden
     }
 
-    const values = _.pick(inputs, ['position', 'name']);
+    const values = _.pick(inputs, ['position', 'name', 'creationKey']);
+    try {
+      const { board, boardMembership } = await sails.helpers.boards.createOne.with({
+        values: { ...values, project },
+        actorUser: currentUser,
+        requestId: inputs.requestId,
+        request: this.req,
+      });
 
-    const { board, boardMembership } = await sails.helpers.boards.createOne.with({
-      values: {
-        ...values,
-        project,
-      },
-      actorUser: currentUser,
-      requestId: inputs.requestId,
-      request: this.req,
-    });
-
-    return {
-      item: board,
-      included: {
-        boardMemberships: [boardMembership],
-      },
-    };
+      return {
+        item: board,
+        included: {
+          boardMemberships: boardMembership ? [boardMembership] : [],
+        },
+      };
+    } catch (error) {
+      if (error.status === 400) throw { badRequest: 'Invalid creation key' };
+      if (error.status === 403) throw { forbidden: 'Not enough rights' };
+      if (error.status === 404) throw Errors.PROJECT_NOT_FOUND;
+      if (error.status === 409)
+        throw { conflict: 'Check the project before creating another board' };
+      throw error;
+    }
   },
 };

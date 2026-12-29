@@ -2,6 +2,7 @@ const { z } = require('zod');
 
 const {
   getWorkspaceReadScope,
+  getReadableBoardIds,
   getProjectReadScope,
   hasBoardRead,
 } = require('../utils/workspace-access');
@@ -51,7 +52,7 @@ const authorizeRead = async (type, row, user) => {
       if (row.userId !== user.id) return null;
       const card = row.cardId && (await findRecord('card', row.cardId));
       const scope = await authorizeRead('card', card, user);
-      return scope ? { url: scope.url, cardId: card.id } : {};
+      return scope && card.boardId === row.boardId ? { url: scope.url, cardId: card.id } : null;
     }
     case 'card': {
       const list = await findRecord('list', row.listId);
@@ -124,7 +125,9 @@ const listCriteria = async (user, type, parent) => {
       id: [...new Set([...fullProjectIds, ...memberOrManagedProjectIds, ...discoveryProjectIds])],
     };
   }
-  if (type === 'notification') return { userId: user.id };
+  if (type === 'notification') {
+    return { userId: user.id, boardId: await getReadableBoardIds(user) };
+  }
 
   const field = parent && records[type].parents[parent.type];
   if (!field) throw fail('A compatible parent record is required.');

@@ -17,6 +17,7 @@ export default (state = initialState, { type }) => {
         ...state,
         isDisconnected: true,
       };
+    case ActionTypes.CORE_INITIALIZE:
     case ActionTypes.SOCKET_RECONNECT_HANDLE:
       return {
         ...state,

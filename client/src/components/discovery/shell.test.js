@@ -91,7 +91,7 @@ describe('Discovery shell', () => {
     expect(workspaceSearch(panel, 'interview', null)).toBe('?tab=interview');
   });
 
-  test('restores personal and interview links exactly once, respecting base path', () => {
+  test('restores individual links once but not the retired list, respecting base path', () => {
     const storage = new Map();
     global.window = {
       sessionStorage: {
@@ -106,7 +106,9 @@ describe('Discovery shell', () => {
     expect(takeLoginRedirect()).toBe(target);
     expect(takeLoginRedirect()).toBeNull();
     setLoginRedirect(Paths.DISCOVERIES);
-    expect(takeLoginRedirect()).toBe('/planner/discoveries');
+    expect(takeLoginRedirect()).toBeNull();
+    storage.set('planner:loginRedirect', Paths.DISCOVERIES);
+    expect(takeLoginRedirect()).toBeNull();
     setLoginRedirect('//host/planner/discoveries/a');
     expect(takeLoginRedirect()).toBeNull();
     delete global.window;

@@ -8,6 +8,23 @@ import { getAccessToken } from '../../utils/access-token-storage';
 const editors = new Set();
 let stopBlocking;
 
+// Opening a creation form must not discard the current editor (even if the
+// manager later cancels). Recheck before writing, excluding the form itself.
+export function canStartCreation(form) {
+  const active = Array.from(editors).filter((editor) => editor !== form);
+  if (!active.length) return true;
+  const { t } = active[0].current;
+  // eslint-disable-next-line no-alert
+  window.alert(
+    active.some((editor) => editor.current.busy)
+      ? t('discovery.guardBusy')
+      : t('discovery.finishBeforeCreate', {
+          defaultValue: 'Save or discard your changes before creating a board or discovery.',
+        }),
+  );
+  return false;
+}
+
 function canLeave() {
   const active = Array.from(editors, (editor) => editor.current);
   const { t } = active[0];
@@ -82,4 +99,6 @@ export default function useLeaveGuard({ busy = false, dirty = false, onDiscard }
       if (!editors.size) stopBlocking?.();
     };
   }, [active]);
+
+  return editor;
 }

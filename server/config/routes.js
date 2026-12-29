@@ -9,7 +9,7 @@
  */
 
 const path = require('path');
-const sails = require('sails');
+const { getProjectReadScope } = require('../utils/workspace-access');
 
 // Remove prefix from urlPath, assuming completely matches a subpath of
 // urlPath. The result preserves query params and fragment if present
@@ -77,7 +77,7 @@ const resolveStaticPathSegment = (baseSegment, urlPath) => {
   return { segment };
 };
 
-const serveStatic = async (prefix, getPathSegment, req, res) => {
+const serveStatic = async (prefix, getPathSegment, req, res, user) => {
   // Custom config properties are not available when the routes config is
   // loaded, so resolve the target value just before serving the request.
   const pathSegment = getPathSegment();
@@ -89,6 +89,16 @@ const serveStatic = async (prefix, getPathSegment, req, res) => {
 
   if (!resolved.segment) {
     return res.sendStatus(resolved.status);
+  }
+
+  const scoped = prefix === '/background-images';
+  if (scoped) {
+    const [uploadedFileId] = path.posix.relative(pathSegment, resolved.segment).split('/');
+    const image = await BackgroundImage.findOne({ uploadedFileId });
+    const project = image && (await Project.qm.getOneById(image.projectId));
+    if (!project || !(await getProjectReadScope(user, project)).allowed) {
+      return res.sendStatus(404);
+    }
   }
 
   const fileManager = sails.hooks['file-manager'].getInstance();
@@ -114,7 +124,9 @@ const serveStatic = async (prefix, getPathSegment, req, res) => {
     // takes, while max-age in the header is in seconds. Sent unconverted it
     // read as roughly a thousand years, and Firefox answers an out-of-range
     // max-age by discarding the whole directive - immutable with it.
-    'Cache-Control': `private, max-age=${Math.floor((sails.config.http.cache || 0) / 1000)}, immutable`,
+    'Cache-Control': scoped
+      ? 'private, no-store'
+      : `private, max-age=${Math.floor((sails.config.http.cache || 0) / 1000)}, immutable`,
   });
 
   readStream.on('error', () => {
@@ -146,7 +158,8 @@ const protectedStaticDirServer = (prefix, getPathSegment) => async (req, res, ne
     return next();
   }
 
-  const { accessToken, httpOnlyToken } = req.cookies;
+  const accessToken = req.cookies[sails.config.custom.accessTokenCookieName];
+  const httpOnlyToken = req.cookies[sails.config.custom.httpOnlyTokenCookieName];
 
   if (!accessToken) {
     return res.sendStatus(401);
@@ -161,7 +174,7 @@ const protectedStaticDirServer = (prefix, getPathSegment) => async (req, res, ne
     return res.sendStatus(401);
   }
 
-  return serveStatic(prefix, getPathSegment, req, res);
+  return serveStatic(prefix, getPathSegment, req, res, sessionAndUser.user);
 };
 
 module.exports.routes = {
@@ -218,6 +231,8 @@ module.exports.routes = {
   'GET /api/projects': 'projects/index',
   'POST /api/projects': 'projects/create',
   'GET /api/projects/:id': 'projects/show',
+  'GET /api/projects/:id/tabs': 'projects/list-tabs',
+  'POST /api/projects/:id/tabs/move': 'projects/move-tab',
   'PATCH /api/projects/:id': 'projects/update',
   'DELETE /api/projects/:id': 'projects/delete',
 

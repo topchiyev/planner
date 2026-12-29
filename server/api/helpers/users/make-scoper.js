@@ -8,6 +8,7 @@ class Scoper {
     this.user = user;
 
     this.projectManagers = null;
+    this.boardMemberships = null;
 
     this.separatedUserIds = null;
     this.userRelatedProjectManagerAndBoardMemberUserIds = null;
@@ -72,9 +73,13 @@ class Scoper {
         'userId',
       );
 
-      const boardMemberships = await BoardMembership.qm.getByUserId(this.user.id, {
-        exceptProjectIdOrIds: projectIds,
-      });
+      // Account deletion supplies the memberships removed by its transaction.
+      // Querying them again after commit would omit ordinary board peers.
+      const boardMemberships =
+        this.boardMemberships ||
+        (await BoardMembership.qm.getByUserId(this.user.id, {
+          exceptProjectIdOrIds: projectIds,
+        }));
 
       const boardIds = sails.helpers.utils.mapRecords(boardMemberships, 'boardId');
 

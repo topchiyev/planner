@@ -5,10 +5,31 @@
 
 /**
  * @swagger
+ * components:
+ *   schemas:
+ *     ReadableProject:
+ *       oneOf:
+ *         - type: object
+ *           description: Project identity for a Discovery-only reader
+ *           additionalProperties: false
+ *           required: [id, name]
+ *           properties:
+ *             id:
+ *               type: string
+ *             name:
+ *               type: string
+ *         - allOf:
+ *             - $ref: '#/components/schemas/Project'
+ *             - type: object
+ *               properties:
+ *                 isFavorite:
+ *                   type: boolean
+ *                   description: Whether the project is marked as favorite for the current user
+ *                   example: true
  * /projects:
  *   get:
  *     summary: Get all accessible projects
- *     description: Retrieves all projects the current user has access to, including managed projects, membership projects, shared projects (for admins), and identity-only shells for Discovery members.
+ *     description: Returns all projects for administrators, managed or joined projects for others, and only id and name for Discovery-only access.
  *     tags:
  *       - Projects
  *     operationId: getProjects
@@ -26,14 +47,7 @@
  *                 items:
  *                   type: array
  *                   items:
- *                     allOf:
- *                       - $ref: '#/components/schemas/Project'
- *                       - type: object
- *                         properties:
- *                           isFavorite:
- *                             type: boolean
- *                             description: Whether the project is marked as favorite by the current user
- *                             example: true
+ *                     $ref: '#/components/schemas/ReadableProject'
  *                 included:
  *                   type: object
  *                   required:
@@ -95,12 +109,15 @@ module.exports = {
     const {
       fullProjectIds,
       memberOrManagedProjectIds,
-      sharedProjects,
+      additionalProjects,
       discoveryProjectIds = [],
       partialBoards,
       memberships: boardMemberships,
     } = await getWorkspaceReadScope(currentUser);
-    const projects = [...(await Project.qm.getByIds(memberOrManagedProjectIds)), ...sharedProjects];
+    const projects = [
+      ...(await Project.qm.getByIds(memberOrManagedProjectIds)),
+      ...additionalProjects,
+    ];
     const existingProjectIds = sails.helpers.utils.mapRecords(projects);
     // Discovery-only projects have no project-level includes or board subscriptions.
     const shellIds = _.difference(discoveryProjectIds, existingProjectIds);

@@ -3,6 +3,39 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../db/mongo');
+
+// Lock both the account (against newly assigned projects) and each roster
+// (against concurrent resignations). Never publish a grant on an aborted retry.
+const removeAccount = (userId, actorId) =>
+  transaction(async () => {
+    const actor = await Project.qm.lockAccount(actorId);
+    if (actor?.role !== User.Roles.ADMIN) return null;
+    const deleted = await User.qm.deleteOne(userId);
+    if (!deleted.user) return null;
+
+    const projectManagers = await ProjectManager.qm.getByUserId(userId);
+    const replacements = [];
+    // A MongoDB session cannot execute parallel operations.
+    /* eslint-disable no-restricted-syntax, no-await-in-loop */
+    for (const manager of projectManagers) {
+      const { projectId } = manager;
+      if (!(await Project.qm.lockRoster(projectId, actor))) {
+        throw new Error('replacementUnavailable');
+      }
+      if (!(await sails.helpers.projects.getProjectManagersTotalById(projectId, manager.id))) {
+        if (actorId === userId) throw new Error('replacementUnavailable');
+        const project = await Project.qm.getOneById(projectId);
+        const projectManager = await ProjectManager.qm.createOne({ projectId, userId: actorId });
+        replacements.push({ project, projectManager });
+      }
+    }
+    /* eslint-enable no-restricted-syntax, no-await-in-loop */
+    await ProjectManager.qm.delete({ userId });
+    const related = await sails.helpers.users.deleteRelated(deleted.user);
+    return { ...deleted, ...related, actor, projectManagers, replacements };
+  });
+
 module.exports = {
   inputs: {
     record: {
@@ -19,15 +52,19 @@ module.exports = {
   },
 
   exits: {
-    mustNotHaveDiscoveries: {},
+    replacementUnavailable: {},
   },
 
   async fn(inputs) {
-    const { projectManagers, boardMemberships } = await sails.helpers.users.deleteRelated
-      .with({ recordOrRecords: inputs.record })
-      .intercept('mustNotHaveDiscoveries', () => 'mustNotHaveDiscoveries');
-
-    const { user, uploadedFile } = await User.qm.deleteOne(inputs.record.id);
+    let result;
+    try {
+      result = await removeAccount(inputs.record.id, inputs.actorUser.id);
+    } catch (error) {
+      if (error.message === 'replacementUnavailable') throw 'replacementUnavailable';
+      throw error;
+    }
+    if (!result) return null;
+    const { user, uploadedFile, actor, projectManagers, boardMemberships, replacements } = result;
 
     if (user) {
       sails.sockets.broadcast(`user:${user.id}`, 'discoveryUpdate', {});
@@ -36,6 +73,7 @@ module.exports = {
       }
 
       const scoper = sails.helpers.users.makeScoper(user);
+      scoper.projectManagers = projectManagers;
       scoper.boardMemberships = boardMemberships;
 
       const privateUserRelatedUserIds = await scoper.getPrivateUserRelatedUserIds();
@@ -84,19 +122,13 @@ module.exports = {
 
       sails.sockets.leaveAll(`@user:${user.id}`);
 
-      const projectIds = await sails.helpers.utils.mapRecords(projectManagers, 'projectId', true);
-      const lonelyProjects = await sails.helpers.projects.getLonelyByIds(projectIds);
-
       await Promise.all(
-        lonelyProjects.map((project) =>
-          // TODO: optimize with scoper
-          sails.helpers.projectManagers.createOne.with({
+        replacements.map((grant) =>
+          sails.helpers.projectManagers.publishCreation.with({
+            ...grant,
             webhooks,
-            values: {
-              project,
-              user: inputs.actorUser,
-            },
-            actorUser: inputs.actorUser,
+            user: actor,
+            actorUser: actor,
           }),
         ),
       );

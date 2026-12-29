@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../db/mongo');
+
 module.exports = {
   inputs: {
     record: {
@@ -31,26 +33,24 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const projectManagersLeft = await sails.helpers.projects.getProjectManagersTotalById(
-      inputs.project.id,
-      inputs.record.id,
-    );
-
-    if (projectManagersLeft === 0) {
-      throw 'mustNotBeLast';
-    }
-
-    const scoper = await sails.helpers.projects.makeScoper.with({
-      record: inputs.project,
+    const projectId = inputs.project.id;
+    const projectManager = await transaction(async () => {
+      const actor = await Project.qm.lockAccount(inputs.actorUser.id);
+      if (!(await Project.qm.lockRoster(projectId, actor))) return null;
+      const record = await ProjectManager.qm.getOneById(inputs.record.id, { projectId });
+      if (!record) return null;
+      if (!(await sails.helpers.projects.getProjectManagersTotalById(projectId, record.id))) {
+        return false;
+      }
+      return ProjectManager.qm.deleteOne(record.id);
     });
-
-    await scoper.getProjectManagerUserIds();
-
-    const projectManager = await ProjectManager.qm.deleteOne(inputs.record.id);
+    if (projectManager === false) throw 'mustNotBeLast';
 
     if (projectManager) {
       sails.sockets.broadcast(`user:${projectManager.userId}`, 'discoveryUpdate', {});
-      if (inputs.user.role !== User.Roles.ADMIN || inputs.project.ownerProjectManagerId) {
+      const scoper = sails.helpers.projects.makeScoper.with({ record: inputs.project });
+      const fullReaders = await scoper.getUserIdsWithFullProjectVisibility();
+      if (!fullReaders.includes(projectManager.userId)) {
         const boardIds = await sails.helpers.projects.getBoardIdsById(projectManager.projectId);
         const boardMemberships = await scoper.getBoardMembershipsForWholeProject();
 
@@ -75,7 +75,7 @@ module.exports = {
 
       const projectRelatedUserIds = await scoper.getProjectRelatedUserIds();
 
-      projectRelatedUserIds.forEach((userId) => {
+      _.union(projectRelatedUserIds, [projectManager.userId]).forEach((userId) => {
         sails.sockets.broadcast(
           `user:${userId}`,
           'projectManagerDelete',

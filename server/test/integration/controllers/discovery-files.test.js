@@ -5,7 +5,7 @@ const path = require('node:path');
 const { buffer } = require('node:stream/consumers');
 const { setTimeout: delay } = require('node:timers/promises');
 const sharp = require('sharp');
-const { fixture } = require('../../helpers/discovery');
+const { account, fixture } = require('../../helpers/discovery');
 const { collection, transaction } = require('../../../db/mongo');
 const { updateReferences } = require('../../../db/file-references');
 const { storageId } = require('../../../discovery/file-storage');
@@ -47,6 +47,7 @@ describe('Discovery files', function suite() {
 
   it('isolates stages by user, question, channel and grant; promotes only on submission', async () => {
     const { discoveryId, member, manager, read, run } = workspace;
+    const admin = await account('Uninvited administrator', User.Roles.ADMIN);
     const questionId = await publish();
     const before = await read();
     const staged = await files.uploadPath(member, discoveryId, file, questionId);
@@ -54,6 +55,7 @@ describe('Discovery files', function suite() {
     assert.equal((await read()).item.revision, before.item.revision);
     assert.deepEqual((await read()).sources, before.sources);
     await assert.rejects(files.download(manager, discoveryId, staged.id));
+    await assert.rejects(files.download(admin, discoveryId, staged.id));
     await assert.rejects(files.download(member, discoveryId, staged.id, grant));
     await assert.rejects(files.download(member, discoveryId, mcp.id));
     await assert.rejects(files.download(member, discoveryId, mcp.id, { ...grant, grantId: 'b' }));
@@ -76,6 +78,12 @@ describe('Discovery files', function suite() {
     await run('answer', answer, member);
     assert.equal(await references(staged.id), 1);
     assert.equal(await references(mcp.id), 1);
+    assert.deepEqual(
+      await buffer((await files.download(admin, discoveryId, mcp.id)).stream),
+      bytes,
+    );
+    await User.qm.updateOne(admin.id, { role: User.Roles.PROJECT_OWNER });
+    await assert.rejects(files.download(admin, discoveryId, mcp.id), { status: 404 });
     assert.deepEqual(
       await buffer((await files.download(manager, discoveryId, mcp.id)).stream),
       bytes,

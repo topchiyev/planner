@@ -88,7 +88,7 @@ export default class extends BaseModel {
 
         break;
       case ActionTypes.BOARD_MEMBERSHIP_DELETE:
-        BoardMembership.withId(payload.id).deleteWithRelated(payload.isCurrentUser);
+        BoardMembership.withId(payload.id)?.deleteWithRelated(payload.isCurrentUser);
 
         break;
       case ActionTypes.BOARD_MEMBERSHIP_DELETE__SUCCESS:
@@ -142,7 +142,14 @@ export default class extends BaseModel {
   }
 
   deleteWithRelated(isCurrentUser) {
-    this.deleteRelated(isCurrentUser);
+    const { board, user } = this;
+    if (board) {
+      this.deleteRelated(isCurrentUser);
+    }
     this.delete();
+
+    if (isCurrentUser && board && !board.isAvailableForUser(user)) {
+      board.deleteWithRelated(true);
+    }
   }
 }

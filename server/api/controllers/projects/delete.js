@@ -8,7 +8,7 @@
  * /projects/{id}:
  *   delete:
  *     summary: Delete project
- *     description: Deletes a project. The project must not have any boards or discoveries. Requires project manager permissions.
+ *     description: Deletes a project. The project must not have any boards or Discoveries, including archived ones. Requires project manager permissions.
  *     tags:
  *       - Projects
  *     operationId: deleteProject

@@ -1,16 +1,31 @@
 # Discoveries in Planner
 
 A Discovery is a project investigation, not a ticket. It needs no board or card.
-Use the compass in the header (**My Discoveries**) to see investigations you
-can read, including ones you can administer without joining. An entry shows
-the project, lifecycle state, resolved questions and unread count when supplied.
-A dash means progress is unavailable, not zero.
+Each board and Discovery you can read has a named tab in its project. A small
+compass distinguishes a Discovery from a board, even with identical names.
 
 ## Find your work
 
-Use the title in the header to search by project or Discovery. On a narrow
-screen, **Questions** opens the same searchable outline as the desktop rail.
-The tabs are different tasks, not roles:
+Open a project from Home, Favorites or `/projects/<id>`. Planner checks access
+and opens the first tab you can read in project order. If the check fails,
+retry it. A direct board, card, Discovery or question link takes priority;
+Back and Forward return to the addressed item, not the current first tab.
+If you lose access, return to Home rather than entering another investigation
+by mistake.
+
+Use the project tabs to switch items. Managers can enable edit mode in the
+header to reorder the tabs for everyone. Moving a tab does not edit a
+Discovery or change its address. If an order change conflicts, check the
+refreshed order before moving again.
+
+Inside a Discovery, open **More options → Switch Discovery** to search by
+project or investigation title across projects. Select a result to open it
+directly. Old `/discoveries` bookmarks now open the project list. Individual
+Discovery links still open the investigation. Check progress in the workspace
+and unread counts on project tabs.
+
+On a narrow screen, **Questions** opens the same searchable outline as the
+desktop rail. The three tabs below the project strip are tasks, not roles:
 
 | Previous view | Where to go |
 | --- | --- |
@@ -28,10 +43,10 @@ start in Review. Completed and Archived investigations open on Findings.
 
 ## Start an investigation
 
-1. As a project manager, open a project and choose **Discoveries** alongside
-   the board tabs. With no boards, the project opens here directly. **Create
-   board** is optional.
-2. Choose **New Discovery**, give it a title, describe the problem, and set an
+1. As a project manager, open the project and choose **+ → Create discovery**.
+   The same **+** offers **Create board**. Neither action requires an existing
+   board or edit mode.
+2. Give the Discovery a title, describe the problem, and set an
    objective and scope. Save. The investigation starts in Draft and you join
    automatically. Copy the address to share a stable link; renaming does not
    change it. Sending the link alone does not grant access.
@@ -51,7 +66,7 @@ start in Review. Completed and Archived investigations open on Findings.
 
 ## Participate without board access
 
-Open the invitation or **My Discoveries** and select the title. No board setup
+Open the invitation or select the project from Home. No board setup
 or board invitation is needed. Open **Answer** to participate. A link
 such as `/discoveries/<id>?tab=interview&questionId=<questionId>` returns to
 the question after login. Drafts are personal; submitted answers, shared files
@@ -62,9 +77,10 @@ to join the board. Linking never shares card attachments. Do not copy private
 board details into a shared answer or file.
 
 **Leave** stops participation. Submitted contributions stay attributed.
-Managers and administrators of shared projects can retain read access without
-membership, but must be members to contribute. Admin status alone does not
-open private projects. If you have no remaining read access, the investigation
+Project managers and all administrators retain shared read access without
+membership, including in formerly private projects. They must be members to
+contribute and cannot read someone else's private drafts. If you have no
+remaining read access, the investigation
 disappears; ask a manager about access rather than resubmitting edits.
 
 ## Conflicts and removal

@@ -7,8 +7,8 @@ const {
   getWorkspaceReadScope,
 } = require('../../../utils/workspace-access');
 
-describe('Shared workspace visibility', () => {
-  it('uses the same private-project and board membership checks as REST', async () => {
+describe('Workspace visibility', () => {
+  it('uses the same project and board membership checks as REST', async () => {
     const [owner, viewer] = await Promise.all([
       User.qm.createOne({ email: 'mcp-owner@example.test', name: 'Owner', role: User.Roles.ADMIN }),
       User.qm.createOne({
@@ -17,10 +17,7 @@ describe('Shared workspace visibility', () => {
         role: User.Roles.BOARD_USER,
       }),
     ]);
-    const { project } = await Project.qm.createOne(
-      { name: 'Private project', type: Project.Types.PRIVATE },
-      { user: owner },
-    );
+    const { project } = await Project.qm.createOne({ name: 'Workspace' }, { user: owner });
     const allowed = await Board.create({
       projectId: project.id,
       name: 'Visible board',

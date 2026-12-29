@@ -68,8 +68,6 @@ export default {
       areYouSureYouWantToActivateThisUser: 'Tem a certeza de que pretende ativar este utilizador?',
       areYouSureYouWantToArchiveCards: 'Tem a certeza de que pretende arquivar estes cartões?',
       areYouSureYouWantToArchiveThisCard: 'Tem a certeza de que pretende arquivar este cartão?',
-      areYouSureYouWantToAssignThisProjectManagerAsOwner:
-        'Tem a certeza de que pretende atribuir este gestor de projeto como proprietário?',
       areYouSureYouWantToDeactivateThisUser:
         'Tem a certeza de que pretende desativar este utilizador?',
       areYouSureYouWantToDeleteThisApiKey: 'Tem a certeza de que pretende eliminar esta chave API?',
@@ -99,17 +97,12 @@ export default {
       areYouSureYouWantToEmptyTrash: 'Tem a certeza de que pretende esvaziar o lixo?',
       areYouSureYouWantToLeaveBoard: 'Tem a certeza de que pretende sair do quadro?',
       areYouSureYouWantToLeaveProject: 'Tem a certeza de que pretende sair do projeto?',
-      areYouSureYouWantToMakeThisProjectPrivate:
-        'Tem a certeza de que pretende tornar este projeto privado?',
-      areYouSureYouWantToMakeThisProjectShared:
-        'Tem a certeza de que pretende tornar este projeto partilhado?',
       areYouSureYouWantToRegenerateThisApiKey:
         'Tem a certeza de que pretende regenerar esta chave API? A chave anterior deixará de funcionar.',
       areYouSureYouWantToRemoveThisManagerFromProject:
         'Tem a certeza de que pretende remover este gestor do projeto?',
       areYouSureYouWantToRemoveThisMemberFromBoard:
         'Tem a certeza de que pretende remover este membro do quadro?',
-      assignAsOwner_title: 'Atribuir como proprietário',
       atLeastOneListMustBePresent: 'Pelo menos uma lista deve estar presente',
       attachment: 'Anexo',
       attachments: 'Anexos',
@@ -255,8 +248,6 @@ export default {
       filterByLists_title: 'Filtrar por listas',
       filterByMembers_title: 'Filtrar por membros',
       filterName: 'Nome do filtro',
-      forPersonalProjects: 'Para projetos pessoais.',
-      forTeamBasedProjects: 'Para projetos baseados em equipa.',
       fromComputer_title: 'Do computador',
       fullKeyIsHiddenForSecurityReasons:
         'A chave completa está oculta por razões de segurança. Regenere-a para criar uma nova.',
@@ -284,8 +275,6 @@ export default {
       list: 'Lista',
       listActions_title: 'Ações da lista',
       lists: 'Listas',
-      makeProjectPrivate_title: 'Tornar projeto privado',
-      makeProjectShared_title: 'Tornar projeto partilhado',
       managers: 'Gestores',
       memberActions_title: 'Ações do membro',
       members: 'Membros',
@@ -294,7 +283,10 @@ export default {
       moreActions_title: 'Mais ações',
       moveCard_title: 'Mover cartão',
       moveList_title: 'Mover lista',
-      myOwn_title: 'Os meus',
+      managedProjects_title: 'Projetos que giro',
+      memberProjects_title: 'Projetos em que participo',
+      otherProjects_title: 'Outros projetos',
+      projectCreationFailed: 'Não foi possível criar o projeto. Tente novamente.',
       name: 'Nome',
       never: 'Nunca',
       newEmail: 'Novo e-mail',
@@ -314,8 +306,6 @@ export default {
       noUnreadNotifications: 'Nenhuma notificação por ler.',
       notifications: 'Notificações',
       oldestFirst: 'Mais antigos primeiro',
-      onlyOneManagerShouldRemainToMakeThisProjectPrivate:
-        'Apenas um gestor deve permanecer para tornar este projeto privado',
       openBoardActions: 'Abrir ações do quadro',
       openBoard_title: 'Abrir quadro',
       openCardActions: 'Abrir ações do cartão',
@@ -333,7 +323,6 @@ export default {
       preferences: 'Preferências',
       pressPasteShortcutToAddAttachmentFromClipboard:
         'Dica: prima Ctrl-V (Cmd-V no Mac) para adicionar um anexo da área de transferência.',
-      private: 'Privado',
       proFeatureDashboard: '✨ Um painel único para todos os seus projetos',
       proFeatureExport: '✨ Cartões em PDF para os seus relatórios',
       proFeatureMobile: '✨ O PLANNER em telemóveis e tablets',
@@ -395,8 +384,6 @@ export default {
       selectType_title: 'Selecionar tipo',
       sequentialDisplayOfCards: 'Exibição sequencial de cartões.',
       settings: 'Configurações',
-      shared: 'Partilhado',
-      sharedWithMe_title: 'Partilhados comigo',
       shortcutAddCard: 'Adicionar um cartão à lista sob o cursor',
       shortcutArchiveCard: 'Arquivar o cartão',
       shortcutCopyCard: 'Copiar o cartão sob o cursor',
@@ -432,7 +419,6 @@ export default {
       taskAssignmentAndProjectCompletion: 'Atribuição de tarefas e conclusão de projeto.',
       taskListActions_title: 'Ações da lista de tarefas',
       taskList_title: 'Lista de tarefas',
-      team: 'Equipa',
       termsOfService_title: 'Termos de serviço',
       testLog_title: 'Registo de teste',
       thereIsNoPreviewAvailableForThisAttachment:
@@ -523,7 +509,6 @@ export default {
       archiveCard_title: 'Arquivar cartão',
       archiveCards: 'Arquivar cartões',
       archiveCards_title: 'Arquivar cartões',
-      assignAsOwner: 'Atribuir como proprietário',
       back: 'Voltar',
       cancel: 'Cancelar',
       changePassword: 'Alterar palavra-passe',
@@ -604,10 +589,6 @@ export default {
       logOut_title: 'Terminar sessão',
       logOutNow: 'Terminar sessão agora',
       makeCover_title: 'Definir como capa',
-      makeProjectPrivate: 'Tornar projeto privado',
-      makeProjectPrivate_title: 'Tornar projeto privado',
-      makeProjectShared: 'Tornar projeto partilhado',
-      makeProjectShared_title: 'Tornar projeto partilhado',
       move: 'Mover',
       moveCard_title: 'Mover cartão',
       moveList_title: 'Mover lista',

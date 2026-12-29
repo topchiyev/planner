@@ -6,7 +6,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Provider } from 'react-redux';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { ToasterProvider } from '@gravity-ui/uikit';
 // eslint-disable-next-line import/no-unresolved
 import { toaster } from '@gravity-ui/uikit/toaster-singleton';
@@ -39,7 +39,7 @@ function Root({ store, history }) {
             <Routes>
               <Route path={Paths.LOGIN} element={<Login />} />
               <Route path={Paths.ROOT} element={<Core />} />
-              <Route path={Paths.DISCOVERIES} element={<Core />} />
+              <Route path={Paths.DISCOVERIES} element={<Navigate to={Paths.ROOT} replace />} />
               <Route path={Paths.DISCOVERY} element={<Core />} />
               <Route path={Paths.PROJECTS} element={<Core />} />
               <Route path={Paths.BOARDS} element={<Core />} />

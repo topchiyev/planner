@@ -25,6 +25,10 @@ export function* goToRoot() {
 }
 
 export function* goToProject(projectId) {
+  // Board deletion and membership loss also call this after the reducer has
+  // removed the board. Keep the explicit URL and its safe exit in that case.
+  const { boardId } = yield select(selectors.selectPath);
+  if (boardId === null) return;
   yield call(goTo, Paths.PROJECTS.replace(':id', projectId));
 }
 
@@ -99,20 +103,16 @@ export function* handleLocationChange() {
 
   switch (pathsMatch.pattern.path) {
     case Paths.DISCOVERIES:
-    case Paths.DISCOVERY:
     case Paths.ROOT:
       isEditModeEnabled = false;
 
       break;
-    case Paths.PROJECTS: {
-      const boardIds = yield select(selectors.selectBoardIdsForCurrentProject);
-
-      if (boardIds && boardIds.length === 0) {
-        isEditModeEnabled = false;
-      }
-
+    case Paths.DISCOVERY:
+    case Paths.PROJECTS:
+      // A manager can organize the strip even with no boards. Query-only
+      // Discovery task changes must not turn off an already enabled mode.
+      isEditModeEnabled = yield select((state) => Boolean(state.core?.isEditModeEnabled));
       break;
-    }
     case Paths.BOARDS:
       if (currentBoard) {
         ({ id: currentBoardId } = currentBoard);

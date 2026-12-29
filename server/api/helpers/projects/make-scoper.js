@@ -97,13 +97,8 @@ class Scoper {
     if (!this.userIdsWithFullProjectVisibility) {
       const projectManagerUserIds = await this.getProjectManagerUserIds();
 
-      if (this.project.ownerProjectManagerId) {
-        this.userIdsWithFullProjectVisibility = projectManagerUserIds;
-      } else {
-        const adminUserIds = await this.getAdminUserIds();
-
-        this.userIdsWithFullProjectVisibility = _.union(adminUserIds, projectManagerUserIds);
-      }
+      const adminUserIds = await this.getAdminUserIds();
+      this.userIdsWithFullProjectVisibility = _.union(adminUserIds, projectManagerUserIds);
     }
 
     return this.userIdsWithFullProjectVisibility;
@@ -144,15 +139,14 @@ class Scoper {
   }
 
   // Separate audience: project-related broadcasts also carry board and roster data.
-  async getDiscoveryRelatedUserIds(includePreviousAdmins = false) {
+  async getDiscoveryRelatedUserIds() {
     const members = await collection('discovery_member').distinct(
       'userId',
       { projectId: this.project.id },
       sessionOptions(),
     );
     const full = await this.getUserIdsWithFullProjectVisibility();
-    const previous = includePreviousAdmins ? await this.getAdminUserIds() : [];
-    const ids = _.union(members, full, previous);
+    const ids = _.union(members, full);
     if (!ids.length) return [];
     const active = await User.find({ id: ids, isDeactivated: false }).select(['id']);
     return active.map(({ id }) => id);

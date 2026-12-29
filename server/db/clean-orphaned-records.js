@@ -36,12 +36,6 @@ const REPORTABLE = [
   check('list', 'board_id', 'board', 'lists of a missing board'),
   check('card', 'list_id', 'list', 'cards of a missing list'),
   check(
-    'project',
-    'owner_project_manager_id',
-    'project_manager',
-    'projects owned by a missing project manager',
-  ),
-  check(
     'board_membership',
     'board_id',
     'board',

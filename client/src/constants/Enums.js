@@ -40,15 +40,9 @@ export const ProjectOrders = {
 };
 
 export const ProjectGroups = {
-  MY_OWN: 'myOwn',
-  TEAM: 'team',
-  SHARED_WITH_ME: 'sharedWithMe',
-  OTHERS: 'others',
-};
-
-export const ProjectTypes = {
-  PRIVATE: 'private',
-  SHARED: 'shared',
+  MANAGED: 'managed',
+  MEMBER: 'member',
+  OTHER: 'other',
 };
 
 export const ProjectBackgroundTypes = {

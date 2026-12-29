@@ -8,7 +8,7 @@
  * /cards/{cardId}/actions:
  *   get:
  *     summary: Get card actions
- *     description: Retrieves a list of actions (activity history) for a specific card, with pagination support.
+ *     description: Retrieves paginated card activity from boards the caller can still read.
  *     tags:
  *       - Actions
  *     operationId: getCardActions
@@ -60,6 +60,7 @@
  *         $ref: '#/components/responses/NotFound'
  */
 
+const { hasBoardRead } = require('../../../utils/workspace-access');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -90,26 +91,13 @@ module.exports = {
       .getPathToProjectById(inputs.cardId)
       .intercept('pathNotFound', () => Errors.CARD_NOT_FOUND);
 
-    const boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
-      card.boardId,
-      currentUser.id,
-    );
-
-    if (!boardMembership) {
-      if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-        const isProjectManager = await sails.helpers.users.isProjectManager(
-          currentUser.id,
-          project.id,
-        );
-
-        if (!isProjectManager) {
-          throw Errors.CARD_NOT_FOUND; // Forbidden
-        }
-      }
+    if (!(await hasBoardRead(currentUser, card.boardId, project))) {
+      throw Errors.CARD_NOT_FOUND;
     }
 
     const actions = await Action.qm.getByCardId(card.id, {
       beforeId: inputs.beforeId,
+      user: currentUser,
     });
 
     const userIds = sails.helpers.utils.mapRecords(actions, 'userId', true, true);

@@ -40,13 +40,15 @@
  *         $ref: '#/components/responses/Forbidden'
  *       404:
  *         $ref: '#/components/responses/NotFound'
+ *       422:
+ *         description: Cannot replace the last project manager
  */
 
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
-  MUST_NOT_HAVE_DISCOVERIES: {
-    mustNotHaveDiscoveries: 'Must not have discoveries',
+  REPLACEMENT_UNAVAILABLE: {
+    replacementUnavailable: 'Cannot replace the last project manager',
   },
   NOT_ENOUGH_RIGHTS: {
     notEnoughRights: 'Not enough rights',
@@ -65,7 +67,7 @@ module.exports = {
   },
 
   exits: {
-    mustNotHaveDiscoveries: {
+    replacementUnavailable: {
       responseType: 'unprocessableEntity',
     },
     notEnoughRights: {
@@ -95,7 +97,7 @@ module.exports = {
         actorUser: currentUser,
         request: this.req,
       })
-      .intercept('mustNotHaveDiscoveries', () => Errors.MUST_NOT_HAVE_DISCOVERIES);
+      .intercept('replacementUnavailable', () => Errors.REPLACEMENT_UNAVAILABLE);
 
     if (!user) {
       throw Errors.USER_NOT_FOUND;

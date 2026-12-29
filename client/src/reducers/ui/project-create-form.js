@@ -4,15 +4,14 @@
  */
 
 import ActionTypes from '../../constants/ActionTypes';
-import { ProjectTypes } from '../../constants/Enums';
 
 const initialState = {
   data: {
     name: '',
     description: '',
-    type: ProjectTypes.PRIVATE,
   },
   isSubmitting: false,
+  failed: false,
 };
 
 // eslint-disable-next-line default-param-last
@@ -22,17 +21,20 @@ export default (state = initialState, { type, payload }) => {
       return {
         ...state,
         data: {
-          ...state.data,
-          ...payload.data,
+          name: payload.data.name,
+          description: payload.data.description || '',
         },
         isSubmitting: true,
+        failed: false,
       };
+    case ActionTypes.LOGOUT:
     case ActionTypes.PROJECT_CREATE__SUCCESS:
       return initialState;
     case ActionTypes.PROJECT_CREATE__FAILURE:
       return {
         ...state,
         isSubmitting: false,
+        failed: true,
       };
     default:
       return state;

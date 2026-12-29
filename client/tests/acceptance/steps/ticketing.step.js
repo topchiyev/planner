@@ -20,11 +20,7 @@ Given('a fresh board with ticket prefix WS is open', async () => {
     return (await response.json()).item;
   };
   const token = await send('/access-tokens', { emailOrUsername: 'demo', password: 'demo' });
-  const project = await send(
-    '/projects',
-    { name: `Tickets ${Date.now()}`, type: 'private' },
-    token,
-  );
+  const project = await send('/projects', { name: `Tickets ${Date.now()}` }, token);
   const board = await send(
     `/projects/${project.id}/boards`,
     { name: 'Requests', position: 100 },

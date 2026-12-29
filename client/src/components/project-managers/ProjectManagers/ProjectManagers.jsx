@@ -11,7 +11,7 @@ import { Tooltip } from '../../../lib/custom-ui';
 
 import selectors from '../../../selectors';
 import { usePopupInClosableContext } from '../../../hooks';
-import { isUserAdminOrProjectOwner } from '../../../utils/record-helpers';
+import { UserRoles } from '../../../constants/Enums';
 import AddStep from './AddStep';
 import ActionsStep from './ActionsStep';
 import UserAvatar from '../../users/UserAvatar';
@@ -22,18 +22,24 @@ const ProjectManagers = React.memo(() => {
   const projectManagers = useSelector(selectors.selectManagersForCurrentProject);
   const [t] = useTranslation();
 
-  const canAdd = useSelector((state) => {
+  const canManage = useSelector((state) => {
     const user = selectors.selectCurrentUser(state);
 
-    if (!isUserAdminOrProjectOwner(user)) {
-      return false;
-    }
-
-    return !selectors.selectCurrentProject(state).ownerProjectManagerId;
+    return (
+      !!user &&
+      !user.isDeactivated &&
+      (user.role === UserRoles.ADMIN ||
+        selectors.selectIsCurrentUserManagerForCurrentProject(state))
+    );
   });
 
   const AddPopup = usePopupInClosableContext(AddStep);
   const ActionsPopup = usePopupInClosableContext(ActionsStep);
+
+  if (!projectManagers || !canManage) {
+    return null;
+  }
+  const addLabel = t('common.addManager', { context: 'title' });
 
   return (
     <div className={styles.wrapper}>
@@ -48,13 +54,11 @@ const ProjectManagers = React.memo(() => {
           </ActionsPopup>
         </span>
       ))}
-      {canAdd && (
-        <AddPopup>
-          <Tooltip content={t('action.addMember')}>
-            <Button icon="add user" className={styles.addButton} />
-          </Tooltip>
-        </AddPopup>
-      )}
+      <AddPopup>
+        <Tooltip content={addLabel}>
+          <Button icon="add user" aria-label={addLabel} className={styles.addButton} />
+        </Tooltip>
+      </AddPopup>
     </div>
   );
 });

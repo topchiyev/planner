@@ -4,6 +4,7 @@
  */
 
 const { invalidate } = require('../../../discovery/placement');
+const tabs = require('../../../project-tabs');
 
 module.exports = {
   inputs: {
@@ -40,53 +41,19 @@ module.exports = {
       });
 
       if (!_.isUndefined(values.position)) {
-        const boards = await Board.qm.getByProjectId(inputs.record.projectId, {
-          exceptIdOrIds: inputs.record.id,
-        });
-
-        const { position, repositions } = sails.helpers.utils.insertToPositionables(
-          values.position,
-          boards,
+        const result = await Board.qm.updateWithPosition(
+          { id: inputs.record.id, projectId: inputs.project.id },
+          values,
+          inputs.actorUser.id,
         );
-
-        values.position = position;
-
-        if (repositions.length > 0) {
-          await scoper.getUserIdsWithFullProjectVisibility();
-          const clonedScoper = scoper.clone();
-
-          // eslint-disable-next-line no-restricted-syntax
-          for (const reposition of repositions) {
-            // eslint-disable-next-line no-await-in-loop
-            await Board.qm.updateOne(
-              {
-                id: reposition.record.id,
-                projectId: reposition.record.projectId,
-              },
-              {
-                position: reposition.position,
-              },
-            );
-
-            clonedScoper.replaceBoard(reposition.record);
-            // eslint-disable-next-line no-await-in-loop
-            const boardRelatedUserIds = await clonedScoper.getBoardRelatedUserIds();
-
-            boardRelatedUserIds.forEach((userId) => {
-              sails.sockets.broadcast(`user:${userId}`, 'boardUpdate', {
-                item: {
-                  id: reposition.record.id,
-                  position: reposition.position,
-                },
-              });
-            });
-
-            // TODO: send webhooks
-          }
+        board = result.board;
+        if (board) {
+          await sails.helpers.boards.broadcastRepositions(scoper, result.repositions);
+          await tabs.notify(board.projectId, { type: 'board', id: board.id });
         }
+      } else {
+        board = await Board.qm.updateOne(inputs.record.id, values);
       }
-
-      board = await Board.qm.updateOne(inputs.record.id, values);
 
       if (!board) {
         return board;
@@ -137,10 +104,11 @@ module.exports = {
       if (isSubscribed !== wasSubscribed) {
         if (isSubscribed) {
           try {
-            await BoardSubscription.qm.createOne({
+            const subscription = await BoardSubscription.qm.createOne({
               boardId: board.id,
               userId: inputs.actorUser.id,
             });
+            if (!subscription) return null;
           } catch (error) {
             if (error.code !== 'E_UNIQUE') {
               throw error;

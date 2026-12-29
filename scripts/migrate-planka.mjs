@@ -8,16 +8,22 @@ import { preflight } from './planka-preflight.mjs';
 import { migrate } from './planka-migrate.mjs';
 
 const usage =
-  'Usage: node scripts/migrate-planka.mjs --detect|--preflight|--resume|--abort|--start-only\n       node scripts/migrate-planka.mjs --migrate --confirm-exclusive-source';
+  'Usage: node scripts/migrate-planka.mjs --detect|--preflight|--abort|--start-only\n       node scripts/migrate-planka.mjs --migrate --confirm-exclusive-source\n       node scripts/migrate-planka.mjs --resume [--acknowledge-admin-access <capture-token>]';
 const args = process.argv.slice(2);
-const [mode] = args;
+const [mode, option, acknowledgement] = args;
+const approvedResume =
+  mode === '--resume' &&
+  args.length === 3 &&
+  option === '--acknowledge-admin-access' &&
+  /^[a-f0-9]{64}$/u.test(acknowledgement);
 const operational = ['--migrate', '--resume', '--abort', '--start-only'].includes(mode);
 if (args.length === 1 && ['--help', '-h'].includes(mode)) {
   console.log(usage);
 } else if (
   mode === '--migrate'
     ? args.length !== 2 || args[1] !== '--confirm-exclusive-source'
-    : args.length !== 1 || (!operational && !['--detect', '--preflight'].includes(mode))
+    : !approvedResume &&
+      (args.length !== 1 || (!operational && !['--detect', '--preflight'].includes(mode)))
 ) {
   console.error(usage);
   process.exitCode = 2;
@@ -37,7 +43,13 @@ if (args.length === 1 && ['--help', '-h'].includes(mode)) {
       process.on('SIGTERM', stop);
       process.on('SIGINT', stop);
       try {
-        const result = await migrate(bundle, source, mode.slice(2), controller.signal);
+        const result = await migrate(
+          bundle,
+          source,
+          mode.slice(2),
+          controller.signal,
+          acknowledgement,
+        );
         if (result)
           console.log(
             `Verified independent deployments: Planka ${result.source} | Planner ${result.planner}`,

@@ -15,6 +15,7 @@ import Message from './Message';
 import Toaster from '../Toaster';
 import Fixed from '../Fixed';
 import Static from '../Static';
+import { ProjectTabsProvider } from '../../boards/Boards/useProjectTabs';
 import AdministrationModal from '../AdministrationModal';
 import KeyboardShortcutsModal from '../KeyboardShortcutsModal';
 import AboutModal from '../AboutModal';
@@ -28,7 +29,14 @@ const Core = React.memo(() => {
   const isSocketDisconnected = useSelector(selectors.selectIsSocketDisconnected);
   const modal = useSelector(selectors.selectCurrentModal);
   const project = useSelector(selectors.selectCurrentProject);
+  const withBackground = useSelector((state) =>
+    Boolean(
+      project?.backgroundType &&
+      selectors.selectIsProjectWithIdAvailableForCurrentUser(state, project.id),
+    ),
+  );
   const board = useSelector(selectors.selectCurrentBoard);
+  const identityName = useSelector(selectors.selectDiscoveryProjectName);
   const currentUserId = useSelector(selectors.selectCurrentUserId);
 
   // TODO: move to selector?
@@ -47,16 +55,16 @@ const Core = React.memo(() => {
 
   useEffect(() => {
     const titleParts = [];
-    if (project) {
+    if (identityName || project) {
       if (board) {
         titleParts.push(board.name);
       }
 
-      titleParts.push(project.name);
+      titleParts.push(identityName || project.name);
     }
 
     document.title = titleParts.length === 0 ? defaultTitleRef.current : titleParts.join(' | ');
-  }, [project, board]);
+  }, [project, board, identityName]);
 
   let modalNode = null;
   if (modal) {
@@ -124,9 +132,11 @@ const Core = React.memo(() => {
       ) : (
         <>
           <Toaster />
-          {project && project.backgroundType && <ProjectBackground />}
-          <Fixed />
-          <Static />
+          {withBackground && <ProjectBackground />}
+          <ProjectTabsProvider key={currentUserId}>
+            <Fixed />
+            <Static />
+          </ProjectTabsProvider>
           {modalNode}
           <AutoLogoutWarningModal />
         </>

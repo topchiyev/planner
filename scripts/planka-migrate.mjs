@@ -217,7 +217,63 @@ async function startPublished(bundle, source, state, directory, signal) {
   return { source: source.url.href, planner: plannerUrl.href };
 }
 
-async function publish(bundle, source, directory, stateFile, state, signal) {
+// The receipt binds this policy to one verified capture, not to a reusable flag.
+export function projectPolicy(state, privateProjects, acknowledgement) {
+  const receipt = hash(
+    JSON.stringify([
+      'unified-projects-v1',
+      state.run,
+      state.fingerprint,
+      state.snapshot,
+      privateProjects,
+    ]),
+  );
+  if (state.phase !== 'verified') {
+    if (
+      !Number.isSafeInteger(privateProjects) ||
+      privateProjects < 0 ||
+      state.privateProjects !== privateProjects ||
+      state.projectPolicy !== receipt
+    )
+      fail(
+        'Missing or incompatible project access approval. Do not start Planner; follow the legacy journal recovery procedure.',
+      );
+  } else if (privateProjects && acknowledgement !== receipt) {
+    fail(
+      `Formerly private Planka projects: ${privateProjects}. All Planner administrators will have full project read access. No publication has begun. After review, use --resume --acknowledge-admin-access ${receipt} or --abort.`,
+    );
+  }
+  if (acknowledgement !== undefined && (!privateProjects || acknowledgement !== receipt))
+    fail('The administrator access acknowledgement does not match this capture.');
+  return receipt;
+}
+
+async function confirmCommitted(bundle, directory, state, acknowledgement) {
+  const receipt = projectPolicy(state, state.privateProjects, acknowledgement);
+  const { client, db } = await openTarget(bundle);
+  try {
+    const guard = await db.collection('planner_import_guard').findOne({
+      _id: 'main',
+      run: state.run,
+      committed: true,
+      projectPolicy: receipt,
+    });
+    if (!guard) fail('No matching committed Planner database import.');
+    await writeState(path.join(directory, 'committed'), { run: state.run });
+  } finally {
+    await client.close();
+  }
+}
+
+export async function publish(
+  bundle,
+  source,
+  directory,
+  stateFile,
+  state,
+  signal,
+  acknowledgement,
+) {
   const snapshotFile = path.join(directory, 'planka-snapshot.ndjson');
   const mediaFile = path.join(directory, 'media-inventory.json');
   if (
@@ -226,6 +282,7 @@ async function publish(bundle, source, directory, stateFile, state, signal) {
   )
     fail('Verified staging files changed; do not start Planner.');
   const snapshot = await analyze(records(snapshotFile));
+  const receipt = projectPolicy(state, snapshot.privateProjects, acknowledgement);
   const items = JSON.parse(await readFile(mediaFile, 'utf8'));
   const target = s3Storage(bundle.config) || {
     type: 'bind',
@@ -236,24 +293,29 @@ async function publish(bundle, source, directory, stateFile, state, signal) {
     if (state.phase === 'verified') {
       await checkStorage(bundle, source);
       await checkCleanDatabase(db);
+      state.privateProjects = snapshot.privateProjects;
+      state.projectPolicy = receipt;
       state.phase = 'publishing';
       await writeState(stateFile, state);
     }
-    await reserveDestination(db, state.run, checkCleanDatabase);
+    await reserveDestination(db, state, checkCleanDatabase);
     signal.throwIfAborted();
     await publishRows(db, snapshotFile, snapshot, signal);
     await publishMedia(bundle, target, directory, items, signal);
+    // Both projection passes read the file again. Do not commit if the approved
+    // source was replaced during publication, even if those passes agreed.
+    if ((await hashFile(snapshotFile)).sha256 !== state.snapshot)
+      fail('Verified staging files changed; do not start Planner.');
     signal.throwIfAborted();
-    await commitDestination(db, state.run);
+    await commitDestination(db, state);
     state.phase = 'committed';
     await writeState(stateFile, state);
-    await writeState(path.join(directory, 'committed'), { run: state.run });
   } finally {
     await client.close();
   }
 }
 
-export async function migrate(bundle, source, action, signal) {
+export async function migrate(bundle, source, action, signal, acknowledgement) {
   const directory = path.join(bundle.server, '.planner-migration');
   const stateFile = path.join(directory, 'state.json');
   const lock = path.join(bundle.server, '.planner-lifecycle.lock');
@@ -269,18 +331,7 @@ export async function migrate(bundle, source, action, signal) {
       fail('Source or destination settings differ from the committed journal.');
     if (journal.sourceId !== sourceState(source).id)
       fail('The declared Planka service differs from the committed journal.');
-    const { client, db } = await openTarget(bundle);
-    try {
-      if (
-        !(await db
-          .collection('planner_import_guard')
-          .findOne({ _id: 'main', run: journal.run, committed: true }))
-      )
-        fail('No matching committed Planner database import.');
-      await writeState(path.join(directory, 'committed'), { run: journal.run });
-    } finally {
-      await client.close();
-    }
+    await confirmCommitted(bundle, directory, journal);
     return startPublished(bundle, source, journal, directory, signal);
   }
   const release = await acquire(lock);
@@ -359,21 +410,10 @@ export async function migrate(bundle, source, action, signal) {
         'Capture did not finish. Use --abort to recover the source and discard the incomplete staging run.',
       );
     if (state.phase !== 'committed')
-      await publish(bundle, source, directory, stateFile, state, signal);
+      await publish(bundle, source, directory, stateFile, state, signal, acknowledgement);
     // A crash between committing MongoDB and publishing the local sentinel is
     // recoverable from the committed, fingerprint-bound journal, without recopy.
-    const { client, db } = await openTarget(bundle);
-    try {
-      if (
-        !(await db
-          .collection('planner_import_guard')
-          .findOne({ _id: 'main', run: state.run, committed: true }))
-      )
-        fail('No matching committed Planner database import.');
-      await writeState(path.join(directory, 'committed'), { run: state.run });
-    } finally {
-      await client.close();
-    }
+    await confirmCommitted(bundle, directory, state, acknowledgement);
     await release();
     released = true;
     return await startPublished(bundle, source, state, directory, signal);

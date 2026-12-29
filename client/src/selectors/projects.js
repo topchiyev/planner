@@ -4,10 +4,14 @@
  */
 
 import { createSelector } from 'redux-orm';
+import { createSelector as createReselectSelector } from 'reselect';
 
 import orm from '../orm';
 import { selectPath } from './router';
-import { selectCurrentUserId } from './users';
+import { ORDER_BY_ARGS_BY_PROJECTS_ORDER, selectCurrentUserId } from './users';
+import { selectDiscoveryIndex } from './discoveries';
+import { selectIsHiddenProjectsVisible, selectProjectsOrder, selectProjectsSearch } from './core';
+import { ProjectGroups } from '../constants/Enums';
 import { isLocalId } from '../utils/local-id';
 
 export const selectProjects = createSelector(orm, ({ Project }) => Project.all().toRefArray());
@@ -55,26 +59,77 @@ export const makeSelectBoardIdsByProjectId = () =>
 
 export const selectBoardIdsByProjectId = makeSelectBoardIdsByProjectId();
 
-export const makeSelectFirstBoardIdByProjectId = () =>
+// The project index can lag an invitation or retain a revoked shell. Use only
+// current membership summaries and never merge stale ORM detail into an identity.
+const selectDiscoveryProjects = createReselectSelector(selectDiscoveryIndex, (index) => {
+  const projects = new Map();
+  index?.items?.forEach(({ projectId, projectName, isMember }) => {
+    if (isMember) {
+      projects.set(projectId, { id: projectId, name: projectName });
+    }
+  });
+  return projects;
+});
+
+const homeInputs = [
+  orm,
+  selectCurrentUserId,
+  selectProjectsSearch,
+  selectIsHiddenProjectsVisible,
+  selectProjectsOrder,
+  selectDiscoveryProjects,
+];
+
+const projectId = ({ id }) => id;
+
+export const selectFilteredProjectIdsForCurrentUser = createSelector(
+  ...homeInputs,
+  ({ User }, id, search, hidden, order, discoveries) =>
+    User.withId(id)
+      ?.getFilteredProjectsModelArray(
+        search,
+        hidden,
+        ORDER_BY_ARGS_BY_PROJECTS_ORDER[order],
+        discoveries,
+      )
+      .map(projectId) || [],
+);
+
+export const selectFilteredProjectIdsByGroupForCurrentUser = createSelector(
+  ...homeInputs,
+  ({ User }, id, search, hidden, order, discoveries) => {
+    const groups = User.withId(id)?.getFilteredSeparatedProjectsModelArray(
+      search,
+      hidden,
+      ORDER_BY_ARGS_BY_PROJECTS_ORDER[order],
+      discoveries,
+    );
+    return {
+      [ProjectGroups.MANAGED]: groups?.managerProjectModels.map(projectId) || [],
+      [ProjectGroups.MEMBER]: groups?.membershipProjectModels.map(projectId) || [],
+      [ProjectGroups.OTHER]: groups?.adminProjectModels.map(projectId) || [],
+    };
+  },
+);
+
+export const makeSelectProjectCardById = () =>
   createSelector(
     orm,
     (_, id) => id,
-    (state) => selectCurrentUserId(state),
-    ({ Project, User }, id, currentUserId) => {
-      const projectModel = Project.withId(id);
-
-      if (!projectModel) {
-        return projectModel;
+    selectCurrentUserId,
+    selectDiscoveryProjects,
+    ({ Project, User }, id, userId, discoveries) => {
+      const user = User.withId(userId);
+      if (!user || user.isDeactivated) {
+        return null;
       }
-
-      const currentUserModel = User.withId(currentUserId);
-      const boardsModels = projectModel.getBoardsModelArrayAvailableForUser(currentUserModel);
-
-      return boardsModels[0] && boardsModels[0].id;
+      const project = Project.withId(id);
+      if (project?.isAvailableForUser(user)) {
+        return project.ref;
+      }
+      return discoveries.get(id);
     },
   );
-
-export const selectFirstBoardIdByProjectId = makeSelectFirstBoardIdByProjectId();
 
 export const makeSelectNotificationsTotalByProjectId = () =>
   createSelector(
@@ -297,18 +352,13 @@ export const selectIsCurrentUserManagerForCurrentProject = createSelector(
   orm,
   (state) => selectPath(state).projectId,
   (state) => selectCurrentUserId(state),
-  ({ Project }, id, currentUserId) => {
-    if (!id) {
+  ({ Project, User }, id, currentUserId) => {
+    const user = currentUserId && User.withId(currentUserId);
+    if (!id || !user || user.isDeactivated) {
       return false;
     }
 
-    const projectModel = Project.withId(id);
-
-    if (!projectModel) {
-      return false;
-    }
-
-    return projectModel.hasManagerWithUserId(currentUserId);
+    return !!Project.withId(id)?.hasManagerWithUserId(currentUserId);
   },
 );
 
@@ -318,8 +368,9 @@ export default {
   selectProjectById,
   makeSelectBoardIdsByProjectId,
   selectBoardIdsByProjectId,
-  makeSelectFirstBoardIdByProjectId,
-  selectFirstBoardIdByProjectId,
+  selectFilteredProjectIdsForCurrentUser,
+  selectFilteredProjectIdsByGroupForCurrentUser,
+  makeSelectProjectCardById,
   makeSelectNotificationsTotalByProjectId,
   selectNotificationsTotalByProjectId,
   makeSelectIsProjectWithIdAvailableForCurrentUser,

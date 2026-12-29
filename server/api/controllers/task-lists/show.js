@@ -51,6 +51,7 @@
  *         $ref: '#/components/responses/NotFound'
  */
 
+const { hasBoardRead } = require('../../../utils/workspace-access');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -80,22 +81,8 @@ module.exports = {
       .getPathToProjectById(inputs.id)
       .intercept('pathNotFound', () => Errors.TASK_LIST_NOT_FOUND);
 
-    if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-      const isProjectManager = await sails.helpers.users.isProjectManager(
-        currentUser.id,
-        project.id,
-      );
-
-      if (!isProjectManager) {
-        const boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
-          board.id,
-          currentUser.id,
-        );
-
-        if (!boardMembership) {
-          throw Errors.TASK_LIST_NOT_FOUND; // Forbidden
-        }
-      }
+    if (!(await hasBoardRead(currentUser, board.id, project))) {
+      throw Errors.TASK_LIST_NOT_FOUND;
     }
 
     const tasks = await Task.qm.getByTaskListId(taskList.id);

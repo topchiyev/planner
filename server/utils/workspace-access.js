@@ -1,8 +1,8 @@
 const { collection, sessionOptions } = require('../db/mongo');
 
-const hasFullProjectRead = async (user, project) =>
-  (user.role === User.Roles.ADMIN && !project.ownerProjectManagerId) ||
-  sails.helpers.users.isProjectManager(user.id, project.id);
+const hasFullProjectRead = async (user, project, isManager) =>
+  user.role === User.Roles.ADMIN ||
+  (isManager ?? sails.helpers.users.isProjectManager(user.id, project.id));
 
 const hasBoardRead = async (user, boardId, project) =>
   (await hasFullProjectRead(user, project)) ||
@@ -24,10 +24,10 @@ const getWorkspaceReadScope = async (user) => {
   const managedProjectIds = await sails.helpers.users.getManagerProjectIds(user.id);
   const memberships = await BoardMembership.qm.getByUserId(user.id);
   const fullProjectIds = [...managedProjectIds];
-  let sharedProjects = [];
+  let additionalProjects = [];
   if (user.role === User.Roles.ADMIN) {
-    sharedProjects = await Project.qm.getShared({ exceptIdOrIds: managedProjectIds });
-    fullProjectIds.push(...sharedProjects.map(({ id }) => id));
+    additionalProjects = await Project.find({ id: { '!=': managedProjectIds } }).sort('id');
+    fullProjectIds.push(...additionalProjects.map(({ id }) => id));
   }
 
   const partialBoards = await Board.qm.getByIds(
@@ -45,11 +45,56 @@ const getWorkspaceReadScope = async (user) => {
   return {
     fullProjectIds,
     memberOrManagedProjectIds,
-    sharedProjects,
+    additionalProjects,
     partialBoards,
     memberships,
     discoveryProjectIds,
   };
 };
 
-module.exports = { hasBoardRead, getProjectReadScope, getWorkspaceReadScope };
+const getReadableBoardIds = async (user, ids) => {
+  const criteria = ids ? { id: ids } : {};
+  if (user.role !== User.Roles.ADMIN) {
+    const managed = await sails.helpers.users.getManagerProjectIds(user.id);
+    const memberships = ids
+      ? await BoardMembership.qm.getByBoardIdsAndUserId(ids, user.id)
+      : await BoardMembership.qm.getByUserId(user.id);
+    criteria.or = [{ projectId: managed }, { id: memberships.map(({ boardId }) => boardId) }];
+  }
+  const boards = await Board.find(criteria).select(['id']);
+  return boards.map(({ id }) => id);
+};
+
+// Notification data can contain historical names and comments. Both the original
+// board and the current card placement must still match the reader's access.
+const visibleNotifications = async (user, rows) => {
+  if (!rows.length) return [];
+  const boardIds = [...new Set(rows.map(({ boardId }) => boardId))];
+  const cards = await Card.find({
+    id: rows.map(({ cardId }) => cardId),
+    boardId: await getReadableBoardIds(user, boardIds),
+  }).select(['boardId']);
+  const placement = new Map(cards.map(({ id, boardId }) => [id, boardId]));
+  return rows.filter(({ cardId, boardId }) => placement.get(cardId) === boardId);
+};
+
+const leaveBoardRooms = async (userId, boardIds) => {
+  if (!boardIds.length) return;
+  await new Promise((resolve, reject) => {
+    sails.sockets.removeRoomMembersFromRooms(
+      `@user:${userId}`,
+      boardIds.map((id) => `board:${id}`),
+      (error) => (error ? reject(error) : resolve()),
+    );
+  });
+};
+
+module.exports = {
+  hasFullProjectRead,
+  hasBoardRead,
+  getProjectReadScope,
+  getWorkspaceReadScope,
+  getReadableBoardIds,
+  visibleNotifications,
+  leaveBoardRooms,
+};

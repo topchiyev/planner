@@ -24,6 +24,7 @@ module.exports = {
       {
         userId: inputs.user.id,
         cardId: inputs.record.id,
+        boardId: inputs.record.boardId,
         isRead: false,
       },
       {

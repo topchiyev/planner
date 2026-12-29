@@ -8,7 +8,7 @@
  * /projects:
  *   post:
  *     summary: Create project
- *     description: Creates a project. The current user automatically becomes a project manager.
+ *     description: Administrators and Project Owners can create projects. The creator becomes a manager. All administrators have full project read access. Retired visibility or ownership fields, even null, cause a 400 response; reload or upgrade the client.
  *     tags:
  *       - Projects
  *     operationId: createProject
@@ -19,14 +19,8 @@
  *           schema:
  *             type: object
  *             required:
- *               - type
  *               - name
  *             properties:
- *               type:
- *                 type: string
- *                 enum: [private, shared]
- *                 description: Type of the project
- *                 example: private
  *               name:
  *                 type: string
  *                 maxLength: 128
@@ -65,39 +59,30 @@
  *         $ref: '#/components/responses/ValidationError'
  *       401:
  *         $ref: '#/components/responses/Unauthorized'
+ *       404:
+ *         $ref: '#/components/responses/NotFound'
  */
 
 module.exports = {
-  inputs: {
-    type: {
-      type: 'string',
-      isIn: Object.values(Project.Types),
-      required: true,
-    },
-    name: {
-      type: 'string',
-      maxLength: 128,
-      required: true,
-    },
-    description: {
-      type: 'string',
-      isNotEmptyString: true,
-      maxLength: 1024,
-      allowNull: true,
-    },
+  exits: {
+    invalidWrite: { statusCode: 400 },
+    unavailable: { responseType: 'notFound' },
   },
 
-  async fn(inputs) {
+  async fn() {
     const { currentUser } = this.req;
 
-    const values = _.pick(inputs, ['type', 'name', 'description']);
+    const { values, error } = sails.helpers.projects.parseWrite(this.req, true);
+    if (error) throw { invalidWrite: error };
 
-    const { project, projectManager } = await sails.helpers.projects.createOne.with({
+    const created = await sails.helpers.projects.createOne.with({
       values,
       actorUser: currentUser,
       request: this.req,
     });
 
+    if (!created) throw 'unavailable';
+    const { project, projectManager } = created;
     return {
       item: project,
       included: {

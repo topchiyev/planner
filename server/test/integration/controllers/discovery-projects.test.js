@@ -15,10 +15,7 @@ const authorize = async (user) => {
 
 const setup = async () => {
   const owner = await account(User.Roles.ADMIN);
-  const { project } = await Project.qm.createOne(
-    { name: 'Private project', type: Project.Types.PRIVATE },
-    { user: owner },
-  );
+  const { project } = await Project.qm.createOne({ name: 'Project' }, { user: owner });
   const [discoveryId] = await generateIds(1);
   const discovery = {
     _id: discoveryId,
@@ -33,7 +30,7 @@ const setup = async () => {
 describe('Discovery project boundaries', function suite() {
   this.timeout(30000);
 
-  it('refuses archived-only project and private owner deletion without collateral cleanup', async () => {
+  it('refuses archived-only project deletion and self-deletion without a replacement', async () => {
     const { owner, project, discovery, discoveryId, api } = await setup();
     await collection('discovery').insertOne(discovery);
     const auth = await authorize(owner);
@@ -92,10 +89,7 @@ describe('Discovery project boundaries', function suite() {
     const owner = await account(User.Roles.ADMIN);
     const manager = await account(User.Roles.PROJECT_OWNER);
     const member = await account(User.Roles.BOARD_USER);
-    const { project } = await Project.qm.createOne(
-      { name: 'Shared', type: Project.Types.SHARED },
-      { user: owner },
-    );
+    const { project } = await Project.qm.createOne({ name: 'Team' }, { user: owner });
     const record = await ProjectManager.qm.createOne({ projectId: project.id, userId: manager.id });
     const [discoveryId, id] = await generateIds(2);
     await collection('discovery').insertOne({

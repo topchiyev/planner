@@ -5,6 +5,7 @@
 
 const bcrypt = require('bcrypt');
 const { v4: uuid } = require('uuid');
+const { leaveBoardRooms } = require('../../../utils/workspace-access');
 
 module.exports = {
   inputs: {
@@ -105,6 +106,19 @@ module.exports = {
     }
 
     if (user) {
+      // Evict before publishing the new role. Keep independently readable boards subscribed.
+      if (inputs.record.role === User.Roles.ADMIN && user.role !== User.Roles.ADMIN) {
+        const managed = await sails.helpers.users.getManagerProjectIds(user.id);
+        const memberships = await BoardMembership.qm.getByUserId(user.id);
+        const lost = await Board.find({
+          projectId: { '!=': managed },
+          id: { '!=': memberships.map(({ boardId }) => boardId) },
+        }).select(['id']);
+        await leaveBoardRooms(
+          user.id,
+          lost.map(({ id }) => id),
+        );
+      }
       if (user.role !== inputs.record.role || isDeactivatedChangeToTrue) {
         sails.sockets.broadcast(`user:${user.id}`, 'discoveryUpdate', {});
       }
@@ -163,33 +177,6 @@ module.exports = {
           });
 
           if (!isOnlyPrivateFieldsChange) {
-            if (inputs.record.role === User.Roles.ADMIN && user.role !== User.Roles.ADMIN) {
-              const managerProjectIds = await sails.helpers.users.getManagerProjectIds(user.id);
-
-              const sharedProjects = await Project.qm.getShared({
-                exceptIdOrIds: managerProjectIds,
-              });
-
-              const projectIds = sails.helpers.utils.mapRecords(sharedProjects);
-
-              const boards = await Board.qm.getByProjectIds(projectIds);
-              const boardIds = sails.helpers.utils.mapRecords(boards);
-
-              const boardMemberships = await BoardMembership.qm.getByBoardIdsAndUserId(
-                boardIds,
-                user.id,
-              );
-
-              const missingBoardIds = _.difference(
-                boardIds,
-                sails.helpers.utils.mapRecords(boardMemberships, 'boardId'),
-              );
-
-              missingBoardIds.forEach((boardId) => {
-                sails.sockets.removeRoomMembersFromRooms(`@user:${user.id}`, `board:${boardId}`);
-              });
-            }
-
             const publicUserRelatedUserIds = await scoper.getPublicUserRelatedUserIds();
 
             publicUserRelatedUserIds.forEach((userId) => {

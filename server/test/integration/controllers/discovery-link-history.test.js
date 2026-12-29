@@ -158,7 +158,7 @@ describe('Discovery historical card permissions', function suite() {
     await Card.updateOne(card.id).set(await placement(project.id, List.Types.TRASH));
     assert.deepEqual((await read(manager, snap)).links, []);
     const { project: destination } = await Project.qm.createOne(
-      { name: 'Other', type: Project.Types.PRIVATE },
+      { name: 'Other' },
       { user: manager },
     );
     await Card.updateOne(card.id).set(await placement(destination.id));

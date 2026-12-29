@@ -43,11 +43,9 @@ const sendFull = async (project, send) => {
   for await (const managers of batches('project_manager', { project_id: project.id }, 'user_id')) {
     await send(managers);
   }
-  if (!project.ownerProjectManagerId) {
-    const admins = { role: User.Roles.ADMIN, is_deactivated: false };
-    for await (const ids of batches('user_account', admins)) {
-      await send(ids);
-    }
+  const admins = { role: User.Roles.ADMIN, is_deactivated: false };
+  for await (const ids of batches('user_account', admins)) {
+    await send(ids);
   }
 };
 

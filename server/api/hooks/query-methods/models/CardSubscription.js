@@ -3,11 +3,14 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const subscribe = require('../../../../utils/subscription-access');
+
 const defaultFind = (criteria) => CardSubscription.find(criteria).sort('id');
 
 /* Query methods */
 
-const createOne = (values) => CardSubscription.create({ ...values }).fetch();
+const createOne = (values) =>
+  subscribe(values, () => CardSubscription.create({ ...values }).fetch());
 
 const getByIds = (ids) => defaultFind(ids);
 

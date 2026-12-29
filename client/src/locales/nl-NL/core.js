@@ -68,8 +68,6 @@ export default {
       areYouSureYouWantToActivateThisUser: 'Weet u zeker dat u deze gebruiker wilt activeren?',
       areYouSureYouWantToArchiveCards: 'Weet u zeker dat u deze kaarten wilt archiveren?',
       areYouSureYouWantToArchiveThisCard: 'Weet u zeker dat u deze kaart wilt archiveren?',
-      areYouSureYouWantToAssignThisProjectManagerAsOwner:
-        'Weet u zeker dat u deze projectmanager als eigenaar wilt toewijzen?',
       areYouSureYouWantToDeactivateThisUser: 'Weet u zeker dat u deze gebruiker wilt deactiveren?',
       areYouSureYouWantToDeleteThisApiKey:
         'Weet je zeker dat je deze API-sleutel wilt verwijderen?',
@@ -97,16 +95,12 @@ export default {
       areYouSureYouWantToEmptyTrash: 'Weet u zeker dat u de prullenbak wilt legen?',
       areYouSureYouWantToLeaveBoard: 'Weet u zeker dat u het bord wilt verlaten?',
       areYouSureYouWantToLeaveProject: 'Weet u zeker dat u het project wilt verlaten?',
-      areYouSureYouWantToMakeThisProjectPrivate: 'Weet u zeker dat u dit project privé wilt maken?',
-      areYouSureYouWantToMakeThisProjectShared:
-        'Weet u zeker dat u dit project gedeeld wilt maken?',
       areYouSureYouWantToRegenerateThisApiKey:
         'Weet je zeker dat je deze API-sleutel opnieuw wilt genereren? De vorige sleutel werkt niet meer.',
       areYouSureYouWantToRemoveThisManagerFromProject:
         'Weet u zeker dat u deze manager uit het project wilt verwijderen?',
       areYouSureYouWantToRemoveThisMemberFromBoard:
         'Weet u zeker dat u dit lid uit het bord wilt verwijderen?',
-      assignAsOwner_title: 'Toewijzen als eigenaar',
       atLeastOneListMustBePresent: 'Er moet ten minste één lijst aanwezig zijn',
       attachment: 'Bijlage',
       attachments: 'Bijlagen',
@@ -291,8 +285,6 @@ export default {
       filterByLists_title: 'Filteren op lijsten',
       filterByMembers_title: 'Filteren op leden',
       filterName: 'Filternaam',
-      forPersonalProjects: 'Voor persoonlijke projecten.',
-      forTeamBasedProjects: 'Voor teamgebaseerde projecten.',
       fromComputer_title: 'Van computer',
       fullKeyIsHiddenForSecurityReasons:
         'De volledige sleutel is om veiligheidsredenen verborgen. Genereer deze opnieuw om een nieuwe te maken.',
@@ -318,8 +310,6 @@ export default {
       list: 'Lijst',
       listActions_title: 'Lijstacties',
       lists: 'Lijsten',
-      makeProjectPrivate_title: 'Project privé maken',
-      makeProjectShared_title: 'Project gedeeld maken',
       managers: 'Managers',
       memberActions_title: 'Lidacties',
       members: 'Leden',
@@ -328,7 +318,10 @@ export default {
       moreActions_title: 'Meer acties',
       moveCard_title: 'Kaart verplaatsen',
       moveList_title: 'Lijst verplaatsen',
-      myOwn_title: 'Mijn eigen',
+      managedProjects_title: 'Door mij beheerd',
+      memberProjects_title: 'Lid',
+      otherProjects_title: 'Andere projecten',
+      projectCreationFailed: 'Het project kon niet worden gemaakt. Probeer het opnieuw.',
       name: 'Naam',
       newEmail: 'Nieuwe e-mail',
       newPassword: 'Nieuw wachtwoord',
@@ -346,8 +339,6 @@ export default {
       noUnreadNotifications: 'Geen ongelezen meldingen.',
       notifications: 'Meldingen',
       oldestFirst: 'Oudste eerst',
-      onlyOneManagerShouldRemainToMakeThisProjectPrivate:
-        'Slechts één manager moet overblijven om dit project privé te maken',
       openBoard_title: 'Bord openen',
       optional_inline: 'optioneel',
       organization: 'Organisatie',
@@ -358,7 +349,6 @@ export default {
       preferences: 'Voorkeuren',
       pressPasteShortcutToAddAttachmentFromClipboard:
         'Tip: druk op Ctrl-V (Cmd-V op Mac) om een bijlage van het klembord toe te voegen.',
-      private: 'Privé',
       proFeatureDashboard: '✨ Eén dashboard voor al uw projecten',
       proFeatureExport: '✨ Kaarten als PDF voor uw rapportages',
       proFeatureMobile: '✨ PLANNER op telefoon en tablet',
@@ -400,8 +390,6 @@ export default {
       selectType_title: 'Type selecteren',
       sequentialDisplayOfCards: 'Opeenvolgende weergave van kaarten.',
       settings: 'Instellingen',
-      shared: 'Gedeeld',
-      sharedWithMe_title: 'Met mij gedeeld',
       shortcutAddCard: 'Kaart toevoegen aan de lijst onder de muisaanwijzer',
       shortcutArchiveCard: 'Kaart archiveren',
       shortcutCopyCard: 'Kaart onder de muisaanwijzer kopiëren',
@@ -435,7 +423,6 @@ export default {
       taskAssignmentAndProjectCompletion: 'Taaktoewijzing en projectvoltooiing.',
       taskListActions_title: 'Takenlijstacties',
       taskList_title: 'Takenlijst',
-      team: 'Team',
       termsOfService_title: 'Servicevoorwaarden',
       testLog_title: 'Testlog',
       thereIsNoPreviewAvailableForThisAttachment:
@@ -518,7 +505,6 @@ export default {
       archiveCard_title: 'Kaart archiveren',
       archiveCards: 'Kaarten archiveren',
       archiveCards_title: 'Kaarten archiveren',
-      assignAsOwner: 'Toewijzen als eigenaar',
       back: 'Terug',
       cancel: 'Annuleren',
       changePassword: 'Wachtwoord wijzigen',
@@ -599,10 +585,6 @@ export default {
       logOut_title: 'Uitloggen',
       logOutNow: 'Nu uitloggen',
       makeCover_title: 'Omslag maken',
-      makeProjectPrivate: 'Project privé maken',
-      makeProjectPrivate_title: 'Project privé maken',
-      makeProjectShared: 'Project delen',
-      makeProjectShared_title: 'Project delen',
       move: 'Verplaatsen',
       moveCard_title: 'Kaart verplaatsen',
       moveList_title: 'Lijst verplaatsen',

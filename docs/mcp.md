@@ -61,7 +61,7 @@ This opt-in suite uses Planner's real authorization and token endpoints. It inte
 
 Use a provider-reachable HTTPS test instance with fixture data. Planner accepts HTTPS OAuth callback URIs through dynamic client registration; preserve the published Host and scheme through the reverse proxy. Use the provider's [ChatGPT connection guide](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/) or [Claude custom connector guide](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp) to register the `BASE_URL/mcp` URL and complete Planner consent. The plan, product mode, and organization policy must allow custom connectors and, for write testing, write tools. A root-mounted Planner deployment also serves protected-resource metadata at `/.well-known/oauth-protected-resource` and accepts its exact site origin as an OAuth resource alias for compatibility with hosted clients. Grants and tokens remain scoped to `BASE_URL/mcp`.
 
-For each client, record the surface, plan/policy prerequisites, and results: connect and approve access; verify read and write tool discovery; run `search` and `fetch`; create/edit/move one fixture card, then remove the board membership and confirm reads and writes fail. Check that permanent deletion requires Planner approval and cannot be replayed. Do not record credentials, approval URLs, or private card data in verification reports.
+For each client, record the surface, plan/policy prerequisites, and results: connect and approve access; verify read and write tool discovery; run `search` and `fetch`; create/edit/move one fixture card as a nonadministrator who does not manage the project, then remove the board membership and confirm reads and writes fail. Check that permanent deletion requires Planner approval and cannot be replayed. Do not record credentials, approval URLs, or private card data in verification reports.
 
 ## Read tools
 
@@ -87,6 +87,10 @@ The opt-in MCP endpoint exposes only the workspace data allowed by the connected
 | `task` | `checklist` |
 | `custom_field_group`, `activity` | `board` or `card` |
 | `custom_field` | `base_custom_field_group` or `custom_field_group` |
+
+Both HTTP and stdio check current Planner rights on each call, including on existing grants. Administrators read every project (including formerly private ones); managers read their managed projects. Neither gets automatic card editing or Discovery participation. Other users, including Project Owners, need a membership: board membership exposes only authorized boards and normal project context; Discovery membership alone exposes only joined investigations and project identity (`id`, `name`, `url`). Rights combine. No MCP tool changes a project, its managers or tab order.
+
+For example, after demoting an administrator who belongs only to Discovery `20` in project `10`, `get_record {"type":"project","id":"10"}` returns only that identity. `get_discovery {"discoveryId":"20"}` still works, but fetching a sibling board or downloading its attachments fails. Neither full readers nor members can retrieve someone else’s unsubmitted answers or staged files.
 
 Member records include workspace membership IDs and display names, not private account profiles. Notifications link to their card only while it is visible to the caller. Generic record reads return attachment metadata, not file content. Use `read_attachment_chunk` for bytes or `download_attachment` for a streaming URL. Private accounts, raw administrative settings, and credentials are not exposed. Missing or inaccessible record IDs return the same not-found error. Long text fields can be shortened (listed as `truncated`); use `read_record_text` for the whole field.
 

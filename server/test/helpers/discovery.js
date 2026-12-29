@@ -13,10 +13,7 @@ const fixture = async () => {
   const manager = await account('Manager', User.Roles.ADMIN);
   const member = await account('Member');
   const other = await account('Other');
-  const { project } = await Project.qm.createOne(
-    { name: 'Registration', type: Project.Types.PRIVATE },
-    { user: manager },
-  );
+  const { project } = await Project.qm.createOne({ name: 'Registration' }, { user: manager });
   const { id: discoveryId } = await execute(manager, null, 'create', {
     projectId: project.id,
     title: 'Discovery',

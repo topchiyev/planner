@@ -15,7 +15,7 @@ const auth = async (user) => {
 describe('Discovery permissions and transaction boundaries', function suite() {
   this.timeout(30000);
 
-  it('distinguishes partial scopes, private admins, shared admins and nonmember managers', async () => {
+  it('distinguishes partial scopes, administrators and nonmember managers', async () => {
     const { member, other, project, discoveryId, read, run } = await fixture();
     const admin = await account('Administrator', User.Roles.ADMIN);
     const { board } = await Board.qm.createOne(
@@ -33,8 +33,9 @@ describe('Discovery permissions and transaction boundaries', function suite() {
       true,
     );
     await assert.rejects(read(other), { status: 404 });
-    await assert.rejects(read(admin), { status: 404 });
-    await Project.qm.updateOne(project.id, { ownerProjectManagerId: null });
+    const outsider = await account('Not a manager', User.Roles.PROJECT_OWNER);
+    await assert.rejects(read(outsider), { status: 404 });
+    assert.equal((await read(admin)).item.isManager, false);
     assert.equal((await read(admin)).item.isMember, false);
     await assert.rejects(run('saveTopic', { title: 'No membership' }, admin), { status: 403 });
     await ProjectManager.qm.createOne({ userId: other.id, projectId: project.id });

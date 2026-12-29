@@ -98,10 +98,7 @@ module.exports = ({ call, rpc, toolNames, grant, exchange, signIn, password, ses
       owner = await newUser('bulk-owner', User.Roles.ADMIN);
       await signIn(owner); // Initialize an otherwise empty test instance.
       account = await newUser('bulk-editor', User.Roles.BOARD_USER);
-      ({ project } = await Project.qm.createOne(
-        { name: 'Bulk', type: Project.Types.PRIVATE },
-        { user: owner },
-      ));
+      ({ project } = await Project.qm.createOne({ name: 'Bulk' }, { user: owner }));
       const { code, verifier } = await grant(await signIn(account), 'workspace:read');
       token = (await exchange(code, verifier).expect(200)).body.access_token;
       assert.ok((await toolNames(token)).includes('bulk_card_commands'));

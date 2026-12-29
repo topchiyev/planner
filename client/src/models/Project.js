@@ -22,11 +22,6 @@ export default class extends BaseModel {
     isFavorite: attr({
       getDefault: () => false,
     }),
-    ownerProjectManagerId: oneToOne({
-      to: 'ProjectManager',
-      as: 'ownerProjectManager',
-      relatedName: 'ownedProject',
-    }),
     backgroundImageId: oneToOne({
       to: 'BackgroundImage',
       as: 'backgroundImage',
@@ -83,6 +78,7 @@ export default class extends BaseModel {
       case ActionTypes.PROJECT_CREATE__SUCCESS:
       case ActionTypes.PROJECT_CREATE_HANDLE:
       case ActionTypes.PROJECT_UPDATE__SUCCESS:
+      case ActionTypes.PROJECT_UPDATE_HANDLE:
         Project.upsert(payload.project);
 
         break;
@@ -90,25 +86,6 @@ export default class extends BaseModel {
         Project.withId(payload.id).update(payload.data);
 
         break;
-      case ActionTypes.PROJECT_UPDATE_HANDLE: {
-        const projectModel = Project.withId(payload.project.id);
-
-        if (projectModel) {
-          if (payload.isAvailable) {
-            projectModel.boards.toModelArray().forEach((boardModel) => {
-              if (!payload.boardIds.includes(boardModel.id)) {
-                boardModel.deleteWithRelated(true);
-              }
-            });
-          } else {
-            projectModel.deleteWithRelated(true);
-          }
-        }
-
-        Project.upsert(payload.project);
-
-        break;
-      }
       case ActionTypes.PROJECT_DELETE:
         Project.withId(payload.id).deleteWithRelated();
 
@@ -162,10 +139,8 @@ export default class extends BaseModel {
     }
   }
 
-  static getSharedQuerySet() {
-    return this.filter({
-      ownerProjectManagerId: null,
-    }).orderBy(['id.length', 'id']);
+  static getAllQuerySet() {
+    return this.orderBy(['id.length', 'id']);
   }
 
   getManagersQuerySet() {
@@ -213,17 +188,17 @@ export default class extends BaseModel {
   }
 
   isExternalAccessibleForUser(userModel) {
-    if (!this.ownerProjectManagerId && userModel.role === UserRoles.ADMIN) {
-      return true;
-    }
-
-    return this.hasManagerWithUserId(userModel.id);
+    return (
+      !userModel.isDeactivated &&
+      (userModel.role === UserRoles.ADMIN || this.hasManagerWithUserId(userModel.id))
+    );
   }
 
   isAvailableForUser(userModel) {
     return (
-      this.isExternalAccessibleForUser(userModel) ||
-      this.hasMembershipWithUserIdInAnyBoard(userModel.id)
+      !userModel.isDeactivated &&
+      (this.isExternalAccessibleForUser(userModel) ||
+        this.hasMembershipWithUserIdInAnyBoard(userModel.id))
     );
   }
 

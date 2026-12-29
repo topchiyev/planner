@@ -18,7 +18,6 @@
  *       type: object
  *       required:
  *         - id
- *         - ownerProjectManagerId
  *         - backgroundImageId
  *         - name
  *         - description
@@ -32,11 +31,6 @@
  *           type: string
  *           description: Unique identifier for the project
  *           example: "1357158568008091264"
- *         ownerProjectManagerId:
- *           type: string
- *           nullable: true
- *           description: ID of the project manager who owns the project
- *           example: "1357158568008091265"
  *         backgroundImageId:
  *           type: string
  *           nullable: true
@@ -82,11 +76,6 @@
  *           example: 2024-01-01T00:00:00.000Z
  */
 
-const Types = {
-  PRIVATE: 'private',
-  SHARED: 'shared',
-};
-
 const BackgroundTypes = {
   GRADIENT: 'gradient',
   IMAGE: 'image',
@@ -121,7 +110,6 @@ const BACKGROUND_GRADIENTS = [
 ];
 
 module.exports = {
-  Types,
   BackgroundTypes,
   BACKGROUND_GRADIENTS,
 
@@ -165,10 +153,6 @@ module.exports = {
     //  ╠═╣╚═╗╚═╗║ ║║  ║╠═╣ ║ ║║ ║║║║╚═╗
     //  ╩ ╩╚═╝╚═╝╚═╝╚═╝╩╩ ╩ ╩ ╩╚═╝╝╚╝╚═╝
 
-    ownerProjectManagerId: {
-      model: 'ProjectManager',
-      columnName: 'owner_project_manager_id',
-    },
     backgroundImageId: {
       model: 'BackgroundImage',
       columnName: 'background_image_id',

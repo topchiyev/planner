@@ -71,8 +71,6 @@ export default {
       areYouSureYouWantToActivateThisUser: 'Etes-vous sûr de vouloir activer cet utilisateur ?',
       areYouSureYouWantToArchiveCards: 'Etes-vous sûr de vouloir archiver les cartes ?',
       areYouSureYouWantToArchiveThisCard: 'Etes-vous sûr de vouloir archiver cette carte ?',
-      areYouSureYouWantToAssignThisProjectManagerAsOwner:
-        'Êtes-vous sûr de vouloir attribuer ce responsable de projet comme propriétaire ?',
       areYouSureYouWantToDeactivateThisUser:
         'Etes-vous sûr de vouloir désactiver cet utilisateur ?',
       areYouSureYouWantToDeleteThisApiKey: 'Êtes-vous sûr de vouloir supprimer cette clé API ?',
@@ -102,17 +100,12 @@ export default {
       areYouSureYouWantToEmptyTrash: 'Etes-vous sûr de vouloir vider la corbeille ?',
       areYouSureYouWantToLeaveBoard: 'Etes-vous sûr de vouloir quitter ce tableau ?',
       areYouSureYouWantToLeaveProject: 'Êtes-vous sûr de vouloir quitter ce projet ?',
-      areYouSureYouWantToMakeThisProjectPrivate:
-        'Êtes-vous sûr de vouloir rendre ce projet privé ?',
-      areYouSureYouWantToMakeThisProjectShared:
-        "Etes-vous sûr de vouloir transformer ce projet en projet d'équipe ?",
       areYouSureYouWantToRegenerateThisApiKey:
         'Êtes-vous sûr de vouloir régénérer cette clé API ? La clé précédente ne fonctionnera plus.',
       areYouSureYouWantToRemoveThisManagerFromProject:
         'Êtes-vous sûr de vouloir supprimer ce responsable du projet ?',
       areYouSureYouWantToRemoveThisMemberFromBoard:
         'Êtes-vous sûr de vouloir supprimer ce membre du tableau ?',
-      assignAsOwner_title: 'Assigner comme propriétaire',
       atLeastOneListMustBePresent: 'Au moins une liste doit être présente',
       attachment: 'Pièce jointe',
       attachments: 'Pièces jointes',
@@ -306,8 +299,6 @@ export default {
       filterByLists_title: 'Filtrer par listes',
       filterByMembers_title: 'Filtrer par membres',
       filterName: 'Nom du filtre',
-      forPersonalProjects: 'Pour les projets personnels.',
-      forTeamBasedProjects: 'Pour les projets basés sur une équipe.',
       fromComputer_title: "Depuis l'ordinateur",
       fullKeyIsHiddenForSecurityReasons:
         'La clé complète est masquée pour des raisons de sécurité. Régénérez-la pour en créer une nouvelle.',
@@ -333,8 +324,6 @@ export default {
       list: 'Liste',
       listActions_title: 'Actions de la liste',
       lists: 'Listes',
-      makeProjectPrivate_title: 'Rendre le projet privé',
-      makeProjectShared_title: 'Transformer le projet en projet partagé',
       managers: 'Responsables',
       memberActions_title: 'Actions des membres',
       members: 'Membres',
@@ -343,7 +332,10 @@ export default {
       moreActions_title: "Plus d'actions",
       moveCard_title: 'Déplacer la carte',
       moveList_title: 'Déplacer la liste',
-      myOwn_title: 'Mes projets privés',
+      managedProjects_title: 'Projets que je gère',
+      memberProjects_title: 'Projets auxquels je participe',
+      otherProjects_title: 'Autres projets',
+      projectCreationFailed: 'Impossible de créer le projet. Veuillez réessayer.',
       name: 'Nom',
       newEmail: 'Nouvel e-mail',
       newPassword: 'Nouveau mot de passe',
@@ -361,8 +353,6 @@ export default {
       noUnreadNotifications: 'Aucune notification non lue.',
       notifications: 'Notifications',
       oldestFirst: 'Le plus ancien en premier',
-      onlyOneManagerShouldRemainToMakeThisProjectPrivate:
-        'Un seul responsable doit rester pour rendre ce projet privé',
       openBoard_title: 'Ouvrir le tableau',
       optional_inline: 'optionnel',
       organization: 'Organisation',
@@ -373,7 +363,6 @@ export default {
       preferences: 'Préférences',
       pressPasteShortcutToAddAttachmentFromClipboard:
         'Conseil: appuyer sur Ctrl-V (Cmd-V sur Mac) pour ajouter une pièce jointe depuis le presse-papiers',
-      private: 'Privé',
       project: 'Projet',
       projectNotFound_title: 'Projet introuvable',
       projectOwner: 'Propriétaire de projet',
@@ -409,8 +398,6 @@ export default {
       selectType_title: 'Sélectionner un type',
       sequentialDisplayOfCards: 'Affichage séquentiel des cartes.',
       settings: 'Réglages',
-      shared: 'Partagé',
-      sharedWithMe_title: 'Partagé avec moi',
       shortcutAddCard: 'Ajouter une carte à la liste survolée',
       shortcutArchiveCard: 'Archiver la carte',
       shortcutCopyCard: 'Copier la carte survolée',
@@ -445,7 +432,6 @@ export default {
       taskAssignmentAndProjectCompletion: 'Completion de tâches et d’un projet.',
       taskListActions_title: 'Actions de la liste de tâches',
       taskList_title: 'Liste de tâches',
-      team: "Mes projets d'équipe",
       termsOfService_title: 'Conditions de service',
       testLog_title: 'Journal de test',
       thereIsNoPreviewAvailableForThisAttachment:
@@ -525,7 +511,6 @@ export default {
       archiveCard_title: 'Archiver la carte',
       archiveCards: 'Archiver les cartes',
       archiveCards_title: 'Archiver les cartes',
-      assignAsOwner: 'Assigner comme propriétaire',
       back: 'Retour',
       cancel: 'Annuler',
       changePassword: 'Changer le mot de passe',
@@ -606,10 +591,6 @@ export default {
       logOut_title: 'Se déconnecter',
       logOutNow: 'Se déconnecter maintenant',
       makeCover_title: 'Faire la couverture',
-      makeProjectPrivate: 'Rendre le projet privé',
-      makeProjectPrivate_title: 'Rendre le projet privé',
-      makeProjectShared: "Transformer le projet en projet d'équipe",
-      makeProjectShared_title: "Transformer le projet en projet d'équipe",
       move: 'Déplacer',
       moveCard_title: 'Déplacer la carte',
       moveList_title: 'Déplacer la liste',

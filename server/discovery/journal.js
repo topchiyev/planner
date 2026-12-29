@@ -1,6 +1,7 @@
 const { collection, generateIds, sessionOptions } = require('../db/mongo');
 const { validId, present } = require('./access');
 const { check } = require('./errors');
+const { content } = require('./head');
 
 const kinds = [
   'topic',
@@ -87,11 +88,13 @@ const journal = (access, user, options, reason) => {
   };
 
   const commit = async () => {
-    const { id, ...head } = discovery;
+    const { id, ...head } = content(discovery);
     const updated = { ...head, revision, updatedAt: now };
-    const result = await collection('discovery').replaceOne(
+    // A settings change clears values explicitly (empty strings/arrays).
+    // Never overwrite the strip rank when advancing the content revision.
+    const result = await collection('discovery').updateOne(
       { _id: id, revision: revision - 1 },
-      updated,
+      { $set: updated },
       sessionOptions(),
     );
     check(result.matchedCount, 409, 'Discovery changed; refresh');

@@ -30,7 +30,7 @@
  *               position:
  *                 type: number
  *                 minimum: 0
- *                 description: Position of the board within the project
+ *                 description: Board-only position. Moving after the last board also moves to the end of the project tabs.
  *                 example: 65536
  *               name:
  *                 type: string
@@ -96,6 +96,8 @@
  *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
+ *       409:
+ *         $ref: '#/components/responses/Conflict'
  */
 
 const { idInput } = require('../../../utils/inputs');
@@ -155,6 +157,7 @@ module.exports = {
   exits: {
     notEnoughRights: { responseType: 'forbidden' },
     invalidPrefix: { responseType: 'badRequest' },
+    conflict: { responseType: 'conflict' },
     boardNotFound: {
       responseType: 'notFound',
     },
@@ -210,13 +213,19 @@ module.exports = {
       if (values.ticketPrefix !== undefined) values.ticketPrefix = prefix.toUpperCase();
     }
 
-    board = await sails.helpers.boards.updateOne.with({
-      values,
-      project,
-      record: board,
-      actorUser: currentUser,
-      request: this.req,
-    });
+    try {
+      board = await sails.helpers.boards.updateOne.with({
+        values,
+        project,
+        record: board,
+        actorUser: currentUser,
+        request: this.req,
+      });
+    } catch (error) {
+      if (error.status === 403 || error.status === 404) throw Errors.BOARD_NOT_FOUND;
+      if (error.status === 409) throw { conflict: 'Refresh the project before moving the board' };
+      throw error;
+    }
 
     if (!board) {
       throw Errors.BOARD_NOT_FOUND;

@@ -3,17 +3,13 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import omit from 'lodash/omit';
 import { call, put, select } from 'redux-saga/effects';
 
 import { goToProject, goToRoot } from './router';
 import request from '../request';
-import requests from '../requests';
 import selectors from '../../../selectors';
 import actions from '../../../actions';
 import api from '../../../api';
-import mergeRecords from '../../../utils/merge-records';
-import { UserRoles } from '../../../constants/Enums';
 
 export function* searchProjects(value) {
   yield put(actions.searchProjects(value));
@@ -37,8 +33,9 @@ export function* toggleHiddenProjects(isVisible) {
   yield put(actions.toggleHiddenProjects(isVisible));
 }
 
-export function* createProject(data) {
-  yield put(actions.createProject(omit(data, 'type')));
+export function* createProject({ name, description }) {
+  const data = { name, description };
+  yield put(actions.createProject(data));
 
   let project;
   let projectManagers;
@@ -101,12 +98,6 @@ export function* handleProjectCreate({ id }) {
 export function* updateProject(id, data) {
   yield put(actions.updateProject(id, data));
 
-  const isAvailableForCurrentUser = yield select(selectors.isCurrentModalAvailableForCurrentUser);
-
-  if (!isAvailableForCurrentUser) {
-    yield put(actions.closeModal());
-  }
-
   let project;
   try {
     ({ item: project } = yield call(request, api.updateProject, id, data));
@@ -125,134 +116,7 @@ export function* updateCurrentProject(data) {
 }
 
 export function* handleProjectUpdate(project) {
-  const prevProject = yield select(selectors.selectProjectById, project.id);
-
-  const isChangedToShared =
-    (!prevProject || !!prevProject.ownerProjectManagerId) && !project.ownerProjectManagerId;
-
-  const currentUser = yield select(selectors.selectCurrentUser);
-  const isCurrentUserAdmin = currentUser.role === UserRoles.ADMIN;
-
-  const isExternalAccessibleForCurrentUser = yield select(
-    selectors.selectIsProjectWithIdExternalAccessibleForCurrentUser,
-    project.id,
-  );
-
-  let board;
-  let users1;
-  let users2;
-  let projectManagers;
-  let backgroundImages;
-  let baseCustomFieldGroups;
-  let boards;
-  let boardMemberships1;
-  let boardMemberships2;
-  let labels;
-  let lists;
-  let cards;
-  let cardMemberships;
-  let cardLabels;
-  let taskLists;
-  let tasks;
-  let attachments;
-  let customFieldGroups;
-  let customFields1;
-  let customFields2;
-  let customFieldValues;
-  let notificationsToDelete;
-
-  if (isCurrentUserAdmin && isChangedToShared && !isExternalAccessibleForCurrentUser) {
-    const { boardId } = yield select(selectors.selectPath);
-
-    try {
-      ({
-        item: project, // eslint-disable-line no-param-reassign
-        included: {
-          projectManagers,
-          backgroundImages,
-          baseCustomFieldGroups,
-          boards,
-          users: users1,
-          boardMemberships: boardMemberships1,
-          customFields: customFields1,
-        },
-      } = yield call(request, api.getProject, project.id));
-    } catch {
-      return;
-    }
-
-    if (boardId === null) {
-      let body;
-      try {
-        body = yield call(requests.fetchBoardByCurrentPath);
-      } catch {
-        /* empty */
-      }
-
-      if (body) {
-        ({
-          board,
-          labels,
-          lists,
-          cards,
-          cardMemberships,
-          cardLabels,
-          taskLists,
-          tasks,
-          attachments,
-          customFieldGroups,
-          customFieldValues,
-          users: users2,
-          boardMemberships: boardMemberships2,
-          customFields: customFields2,
-        } = body);
-
-        if (body.card) {
-          notificationsToDelete = yield select(selectors.selectNotificationsByCardId, body.card.id);
-        }
-      }
-    }
-  }
-
-  const boardIds = yield select(selectors.selectBoardIdsByProjectId, project.id);
-
-  const isAvailable = yield select(
-    selectors.selectIsProjectWithIdAvailableForCurrentUser,
-    project.id,
-  );
-
-  yield put(
-    actions.handleProjectUpdate(
-      project,
-      boardIds,
-      isAvailable,
-      board,
-      mergeRecords(users1, users2),
-      projectManagers,
-      backgroundImages,
-      baseCustomFieldGroups,
-      boards,
-      mergeRecords(boardMemberships1, boardMemberships2),
-      labels,
-      lists,
-      cards,
-      cardMemberships,
-      cardLabels,
-      taskLists,
-      tasks,
-      attachments,
-      customFieldGroups,
-      mergeRecords(customFields1, customFields2),
-      customFieldValues,
-      notificationsToDelete,
-    ),
-  );
-
-  const isAvailableForCurrentUser = yield select(selectors.isCurrentModalAvailableForCurrentUser);
-
-  if (!isAvailableForCurrentUser) {
-    yield put(actions.closeModal());
-  }
+  yield put(actions.handleProjectUpdate(project));
 }
 
 export function* deleteProject(id) {

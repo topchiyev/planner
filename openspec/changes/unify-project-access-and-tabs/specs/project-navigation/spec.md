@@ -36,6 +36,12 @@ Home SHALL list each accessible project once, including projects reached only by
 - **WHEN** the authorized index is loading, has failed or project access is absent
 - **THEN** Planner distinguishes loading, retry and unavailable states without declaring an empty project or navigating to a guessed item
 
+#### Scenario: Delete the selected Discovery
+- **WHEN** a manager successfully deletes the selected Discovery
+- **THEN** Planner replaces the deleted location with the first remaining readable tab in fresh project order or stays on the project with its creation menu when empty
+- **AND** if the project is no longer available Planner returns to Home; a temporary loading error offers retry
+- **AND** a failed deletion does not redirect and an external removal does not automatically open a different editor
+
 #### Scenario: Preserve context
 - **WHEN** a user follows a card, notification, invitation or bookmarked question, or uses Back or Forward
 - **THEN** the addressed item and context win over project defaults, even after reordering or a delayed response

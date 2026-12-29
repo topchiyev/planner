@@ -3,6 +3,7 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../db/mongo');
 const { invalidate } = require('../../../discovery/placement');
 
 module.exports = {
@@ -25,11 +26,21 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const { boardMemberships, cardIds } = await sails.helpers.boards.deleteRelated(inputs.record);
-
-    const board = await Board.qm.deleteOne(inputs.record.id);
+    const { board, boardMemberships, cardIds, uploadedFiles } = await transaction(async () => {
+      const removed = await Board.qm.deleteOne(
+        { id: inputs.record.id, projectId: inputs.project.id },
+        { userId: inputs.actorUser.id },
+      );
+      if (!removed) return {};
+      const related = await sails.helpers.boards.deleteRelated.with({
+        recordOrRecords: removed,
+        deferFileCleanup: true,
+      });
+      return { board: removed, ...related };
+    });
 
     if (board) {
+      sails.helpers.utils.removeUnreferencedUploadedFiles(uploadedFiles);
       await invalidate(cardIds, board, null, boardMemberships);
       const scoper = sails.helpers.projects.makeScoper.with({
         board,

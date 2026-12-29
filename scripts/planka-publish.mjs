@@ -14,15 +14,18 @@ const options = { promoteLongs: false };
 const guard = 'planner_import_guard';
 const policy = { writeConcern: { w: 'majority' } };
 
-export async function reserveDestination(db, run, checkClean) {
+export async function reserveDestination(db, { run, projectPolicy }, checkClean) {
   const marker = await db.collection(guard).findOne({ _id: 'main' });
   if (marker) {
-    if (marker.run !== run) fail('Planner database belongs to another import.');
+    if (marker.run !== run || marker.projectPolicy !== projectPolicy)
+      fail('Planner database belongs to another import or project policy.');
     return;
   }
   await checkClean(db);
   try {
-    await db.collection(guard).insertOne({ _id: 'main', run, committed: false }, policy);
+    await db
+      .collection(guard)
+      .insertOne({ _id: 'main', run, projectPolicy, committed: false }, policy);
   } catch (error) {
     fail('The Planner import guard could not be acquired.');
   }
@@ -62,7 +65,7 @@ export async function publishRows(db, file, snapshot, signal) {
   await ensureSchema(db);
   // Sequential writes are deliberately restartable without replacing workspace
   // rows. On resume an exact row is accepted; any different row is a hard stop.
-  for await (const [table, doc] of mappedRecords(file)) {
+  for await (const [table, doc] of mappedRecords(file, snapshot)) {
     signal.throwIfAborted();
     await upsertExact(db, table, doc);
   }
@@ -86,16 +89,16 @@ export async function publishRows(db, file, snapshot, signal) {
     if ((await db.collection(table).countDocuments()) !== snapshot.counts[table])
       fail('Planner row counts do not match the Planka snapshot.');
   }
-  for await (const [table, expected] of mappedRecords(file)) {
+  for await (const [table, expected] of mappedRecords(file, snapshot)) {
     const actual = await db.collection(table).findOne({ _id: expected._id }, options);
     if (!isDeepStrictEqual(actual, expected))
       fail('A Planner record does not match the verified Planka snapshot.');
   }
 }
 
-export async function commitDestination(db, run) {
+export async function commitDestination(db, { run, projectPolicy }) {
   const result = await db
     .collection(guard)
-    .updateOne({ _id: 'main', run }, { $set: { committed: true } }, policy);
+    .updateOne({ _id: 'main', run, projectPolicy }, { $set: { committed: true } }, policy);
   if (!result.matchedCount) fail('The Planner database import guard changed before commit.');
 }

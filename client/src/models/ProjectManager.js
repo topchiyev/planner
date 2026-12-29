@@ -76,10 +76,7 @@ export default class extends BaseModel {
         }
 
         break;
-      case ActionTypes.PROJECT_MANAGER_DELETE:
-        ProjectManager.withId(payload.id).delete();
-
-        break;
+      // The server can reject a concurrent attempt to remove the last manager.
       case ActionTypes.PROJECT_MANAGER_DELETE__SUCCESS:
       case ActionTypes.PROJECT_MANAGER_DELETE_HANDLE: {
         const projectManagerModel = ProjectManager.withId(payload.projectManager.id);

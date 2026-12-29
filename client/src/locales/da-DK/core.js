@@ -68,8 +68,6 @@ export default {
       areYouSureYouWantToActivateThisUser: 'Er du sikker på, at du vil aktivere denne bruger?',
       areYouSureYouWantToArchiveCards: 'Er du sikker på, at du vil arkivere kort?',
       areYouSureYouWantToArchiveThisCard: 'Er du sikker på, at du vil arkivere dette kort?',
-      areYouSureYouWantToAssignThisProjectManagerAsOwner:
-        'Er du sikker på, at du vil sætte denne projektleder som ejer?',
       areYouSureYouWantToDeactivateThisUser: 'Er du sikker på, at du vil deaktivere denne bruger?',
       areYouSureYouWantToDeleteThisApiKey: 'Er du sikker på, at du vil slette denne API-nøgle?',
       areYouSureYouWantToDeleteThisAttachment:
@@ -97,16 +95,12 @@ export default {
       areYouSureYouWantToEmptyTrash: 'Er du sikker på at du vil tømme papirkurven?',
       areYouSureYouWantToLeaveBoard: 'Er du sikker på at du vil forlade denne tavle?',
       areYouSureYouWantToLeaveProject: 'Er du sikker på at du vil forlade dette projekt?',
-      areYouSureYouWantToMakeThisProjectPrivate:
-        'Er du sikker på at du vil gøre dette projekt privat?',
-      areYouSureYouWantToMakeThisProjectShared: 'Er du sikker på at du vil dele dette projekt?',
       areYouSureYouWantToRegenerateThisApiKey:
         'Er du sikker på, at du vil regenerere denne API-nøgle? Den forrige nøgle vil ikke længere virke.',
       areYouSureYouWantToRemoveThisManagerFromProject:
         'Er du sikker på at du vil fjerne denne projektleder fra projektet?',
       areYouSureYouWantToRemoveThisMemberFromBoard:
         'Er du sikker på at du vil fjerne dette medlem fra tavlen?',
-      assignAsOwner_title: 'Sæt som ejer',
       atLeastOneListMustBePresent: 'Mindst én liste skal være til stede',
       attachment: 'Vedhæftet fil',
       attachments: 'Vedhæftede filer',
@@ -251,8 +245,6 @@ export default {
       filterByLists_title: 'Filtrer efter lister',
       filterByMembers_title: 'Filtrer efter medlemmer',
       filterName: 'Filternavn',
-      forPersonalProjects: 'For personlige projekter.',
-      forTeamBasedProjects: 'For team-baserede projekter.',
       fromComputer_title: 'Fra computer',
       fullKeyIsHiddenForSecurityReasons:
         'Den fulde nøgle er skjult af sikkerhedsmæssige årsager. Regenerer den for at oprette en ny.',
@@ -280,8 +272,6 @@ export default {
       list: 'Liste',
       listActions_title: 'Listehandlinger',
       lists: 'Lister',
-      makeProjectPrivate_title: 'Gør projekt privat',
-      makeProjectShared_title: 'Del projekt',
       managers: 'Projektledere',
       memberActions_title: 'Medlemshandlinger',
       members: 'Medlemmer',
@@ -290,7 +280,10 @@ export default {
       moreActions_title: 'Flere handlinger',
       moveCard_title: 'Flyt kort',
       moveList_title: 'Flyt liste',
-      myOwn_title: 'Egne',
+      managedProjects_title: 'Projekter jeg administrerer',
+      memberProjects_title: 'Projekter jeg deltager i',
+      otherProjects_title: 'Andre projekter',
+      projectCreationFailed: 'Projektet kunne ikke oprettes. Prøv igen.',
       name: 'Navn',
       never: 'Aldrig',
       newEmail: 'Ny e-mail',
@@ -310,8 +303,6 @@ export default {
       noUnreadNotifications: 'Ingen ulæste notifikationer.',
       notifications: 'Notifikationer',
       oldestFirst: 'Ældste først',
-      onlyOneManagerShouldRemainToMakeThisProjectPrivate:
-        'Kun én projektleder skal forblive for at gøre dette projekt privat',
       openBoardActions: 'Åbn tavlehandlinger',
       openBoard_title: 'Åbn tavle',
       openCardActions: 'Åbn korthandlinger',
@@ -329,7 +320,6 @@ export default {
       preferences: 'Præferencer',
       pressPasteShortcutToAddAttachmentFromClipboard:
         'Tip: Tryk Ctrl-V (Cmd-V på Mac) for at vedhæfte direkte fra udklipsholder.',
-      private: 'Privat',
       proFeatureDashboard: '✨ Ét dashboard på tværs af alle projekter',
       proFeatureExport: '✨ Kort som PDF til din rapportering',
       proFeatureMobile: '✨ PLANNER på mobil og tablet',
@@ -389,8 +379,6 @@ export default {
       selectType_title: 'Vælg type',
       sequentialDisplayOfCards: 'Sekventiel visning af kort.',
       settings: 'Indstillinger',
-      shared: 'Delt',
-      sharedWithMe_title: 'Delt med mig',
       shortcutAddCard: 'Tilføj et kort til listen under musemarkøren',
       shortcutArchiveCard: 'Arkiver kortet',
       shortcutCopyCard: 'Kopier kortet under musemarkøren',
@@ -426,7 +414,6 @@ export default {
       taskAssignmentAndProjectCompletion: 'Opgave tildeling og projekt færdiggørelse.',
       taskListActions_title: 'Opgaveliste handlinger',
       taskList_title: 'Opgaveliste',
-      team: 'Team',
       termsOfService_title: 'Servicevilkår',
       testLog_title: 'Test log',
       thereIsNoPreviewAvailableForThisAttachment:
@@ -516,7 +503,6 @@ export default {
       archiveCard_title: 'Arkiver kort',
       archiveCards: 'Arkiver kort',
       archiveCards_title: 'Arkiver kort',
-      assignAsOwner: 'Sæt som ejer',
       back: 'Tilbage',
       cancel: 'Annuller',
       changePassword: 'Skift adgangskode',
@@ -597,10 +583,6 @@ export default {
       logOut_title: 'Log ud',
       logOutNow: 'Log ud nu',
       makeCover_title: 'Gør til coverbillede',
-      makeProjectPrivate: 'Gør projekt privat',
-      makeProjectPrivate_title: 'Gør projekt privat',
-      makeProjectShared: 'Del projekt',
-      makeProjectShared_title: 'Del projekt',
       move: 'Flyt',
       moveCard_title: 'Flyt kort',
       moveList_title: 'Flyt liste',

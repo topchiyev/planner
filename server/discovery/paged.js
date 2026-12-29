@@ -8,28 +8,9 @@ const { check } = require('./errors');
 const { id, parse } = require('./interview-input');
 const { progress } = require('./interview-page');
 
-// Only explicitly shared fields and sections cross the paged read boundary.
-const headFields = [
-  'id',
-  'projectId',
-  'title',
-  'description',
-  'objective',
-  'scope',
-  'status',
-  'revision',
-  'createdAt',
-  'updatedAt',
-  'outstandingQuestionIds',
-];
-const publicSummary = (access) => {
-  const discovery = Object.fromEntries(
-    headFields
-      .filter((field) => Object.hasOwn(access.discovery, field))
-      .map((field) => [field, access.discovery[field]]),
-  );
-  return summary({ ...access, discovery });
-};
+const { content } = require('./head');
+
+const publicSummary = (access) => summary({ ...access, discovery: content(access.discovery) });
 
 const fields = {
   member: ['userId'],

@@ -95,6 +95,31 @@ const sendEmails = async (transporter, emails) => {
   transporter.close();
 };
 
+// Subscriptions, mentions and assignments target board members only. A stale
+// recipient list is not authority to disclose either a card or its old board.
+const recipients = async (rows, boardId) => {
+  const users = await User.qm.getByIds(_.uniq(rows.map((row) => row.userId)), {
+    withDeactivated: false,
+  });
+  const cards = await Card.find({
+    boardId,
+    id: _.uniq(rows.map((row) => row.cardId)),
+  }).select(['id']);
+  const members = await BoardMembership.find({
+    boardId,
+    userId: users.map(({ id }) => id),
+  }).select(['userId']);
+  const memberIds = new Set(members.map(({ userId }) => userId));
+  const cardIds = new Set(cards.map(({ id }) => id));
+  const byId = new Map(users.map((user) => [user.id, user]));
+  return {
+    users: byId,
+    rows: rows.filter(
+      (row) => row.boardId === boardId && cardIds.has(row.cardId) && memberIds.has(row.userId),
+    ),
+  };
+};
+
 module.exports = {
   inputs: {
     arrayOfValues: {
@@ -120,21 +145,28 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const { arrayOfValues } = inputs;
+    if (!inputs.arrayOfValues.length) return [];
+    const { rows } = await recipients(
+      inputs.arrayOfValues.map((values) => ({
+        ...values,
+        boardId: values.card.boardId,
+        cardId: values.card.id,
+      })),
+      inputs.board.id,
+    );
+    if (!rows.length) return [];
 
-    const ids = await sails.helpers.utils.generateIds(arrayOfValues.length);
+    const ids = await sails.helpers.utils.generateIds(rows.length);
     const valuesById = {};
 
-    const notifications = await Notification.qm.create(
-      arrayOfValues.map((values) => {
+    const created = await Notification.qm.create(
+      rows.map((values) => {
         const id = ids.shift();
 
         const nextValues = {
           ...values,
           id,
           creatorUserId: values.creatorUser.id,
-          boardId: values.card.boardId,
-          cardId: values.card.id,
         };
         if (values.comment) {
           nextValues.commentId = values.comment.id;
@@ -148,6 +180,9 @@ module.exports = {
       }),
     );
 
+    // Recheck after persistence and again after asynchronous SMTP setup.
+    const { rows: notifications } = await recipients(created, inputs.board.id);
+    if (!notifications.length) return [];
     notifications.forEach((notification) => {
       const values = valuesById[notification.id];
 
@@ -181,36 +216,22 @@ module.exports = {
       });
     });
 
-    const notificationsByUserId = _.groupBy(notifications, 'userId');
-
-    const notifiableUsers = await User.qm.getByIds(Object.keys(notificationsByUserId), {
-      withDeactivated: false,
-    });
-
-    if (notifiableUsers.length > 0) {
-      const { transporter } = await sails.helpers.utils.makeSmtpTransporter();
-
-      if (transporter) {
-        notifiableUsers.forEach((notifiableUser) => {
-          const t = sails.helpers.utils.makeTranslator(notifiableUser.language);
-
-          const emails = notificationsByUserId[notifiableUser.id].flatMap((notification) => {
-            const values = valuesById[notification.id];
-            return buildEmail(
-              inputs.board,
-              values.card,
-              notification,
-              values.creatorUser,
-              notifiableUser,
-              t,
-            );
-          });
-
-          if (emails.length > 0) {
-            sendEmails(transporter, emails);
-          }
-        });
-      }
+    const { transporter } = await sails.helpers.utils.makeSmtpTransporter();
+    if (transporter) {
+      const delivery = await recipients(notifications, inputs.board.id);
+      const emails = delivery.rows.map((notification) => {
+        const user = delivery.users.get(notification.userId);
+        const values = valuesById[notification.id];
+        return buildEmail(
+          inputs.board,
+          values.card,
+          notification,
+          values.creatorUser,
+          user,
+          sails.helpers.utils.makeTranslator(user.language),
+        );
+      });
+      sendEmails(transporter, emails);
     }
 
     return notifications;

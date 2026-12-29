@@ -109,6 +109,13 @@ describe('GET /api/notifications/:id', () => {
       name: 'Board',
     }).fetch();
 
+    await BoardMembership.qm.createOne({
+      boardId: board.id,
+      projectId: project.id,
+      userId: recipient.id,
+      role: BoardMembership.Roles.VIEWER,
+    });
+
     list = await List.create({
       id: nextId(),
       boardId: board.id,
@@ -142,6 +149,7 @@ describe('GET /api/notifications/:id', () => {
     await Notification.destroy({ id: notification.id });
     await Card.destroy({ id: card.id });
     await List.destroy({ id: list.id });
+    await BoardMembership.destroy({ boardId: board.id });
     await Board.destroy({ id: board.id });
     await Project.destroy({ id: project.id });
     await Session.destroy({ userId: userIds });

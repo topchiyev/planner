@@ -7,45 +7,36 @@ import React, { useCallback, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import TextareaAutosize from 'react-textarea-autosize';
-import { Button, Form, Header, Icon, TextArea } from 'semantic-ui-react';
-import { usePopup } from '../../../lib/popup';
+import { Button, Form, Header, TextArea } from 'semantic-ui-react';
 import { Input } from '../../../lib/custom-ui';
 
 import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import { useClosableModal, useForm, useNestedRef } from '../../../hooks';
 import { isModifierKeyPressed } from '../../../utils/event-helpers';
-import { ProjectTypes } from '../../../constants/Enums';
-import { ProjectTypeIcons } from '../../../constants/Icons';
-import SelectTypeStep from './SelectTypeStep';
 
 import styles from './AddProjectModal.module.scss';
 
 const AddProjectModal = React.memo(() => {
-  const defaultType = useSelector(
-    (state) => selectors.selectCurrentModal(state).params.defaultType,
-  );
-
-  const { data: defaultData, isSubmitting } = useSelector(selectors.selectProjectCreateForm);
+  const canCreate = useSelector(selectors.selectCanCreateProject);
+  const {
+    data: defaultData,
+    isSubmitting,
+    failed,
+  } = useSelector(selectors.selectProjectCreateForm);
 
   const dispatch = useDispatch();
   const [t] = useTranslation();
 
-  const [data, handleFieldChange, setData] = useForm(() => ({
-    name: '',
-    description: '',
-    type: ProjectTypes.PRIVATE,
-    ...defaultData,
-    ...(defaultType && {
-      type: defaultType,
-    }),
-  }));
+  const [data, handleFieldChange] = useForm(defaultData);
 
   const [nameFieldRef, handleNameFieldRef] = useNestedRef('inputRef');
 
   const submit = useCallback(() => {
+    if (isSubmitting || !canCreate) {
+      return;
+    }
     const cleanData = {
-      ...data,
       name: data.name.trim(),
       description: data.description.trim() || null,
     };
@@ -56,15 +47,11 @@ const AddProjectModal = React.memo(() => {
     }
 
     dispatch(entryActions.createProject(cleanData));
-  }, [dispatch, data, nameFieldRef]);
+  }, [dispatch, data, nameFieldRef, isSubmitting, canCreate]);
 
   const handleClose = useCallback(() => {
     dispatch(entryActions.closeModal());
   }, [dispatch]);
-
-  const handleSubmit = useCallback(() => {
-    submit();
-  }, [submit]);
 
   const handleDescriptionKeyDown = useCallback(
     (event) => {
@@ -75,31 +62,15 @@ const AddProjectModal = React.memo(() => {
     [submit],
   );
 
-  const handleTypeSelect = useCallback(
-    (type) => {
-      setData((prevData) => ({
-        ...prevData,
-        type,
-      }));
-    },
-    [setData],
-  );
-
-  const [ClosableModal, , activateClosable, deactivateClosable] = useClosableModal();
-
-  const handleSelectTypeClose = useCallback(() => {
-    deactivateClosable();
-    nameFieldRef.current.focus();
-  }, [deactivateClosable, nameFieldRef]);
+  const [ClosableModal] = useClosableModal();
 
   useEffect(() => {
-    nameFieldRef.current.focus();
+    nameFieldRef.current?.focus();
   }, [nameFieldRef]);
 
-  const SelectTypePopup = usePopup(SelectTypeStep, {
-    onOpen: activateClosable,
-    onClose: handleSelectTypeClose,
-  });
+  if (!canCreate) {
+    return null;
+  }
 
   return (
     <ClosableModal basic closeIcon size="tiny" onClose={handleClose}>
@@ -109,7 +80,7 @@ const AddProjectModal = React.memo(() => {
             context: 'title',
           })}
         </Header>
-        <Form onSubmit={handleSubmit}>
+        <Form onSubmit={submit}>
           <div className={styles.text}>{t('common.title')}</div>
           <Input
             fluid
@@ -129,6 +100,7 @@ const AddProjectModal = React.memo(() => {
             value={data.description}
             maxLength={1024}
             minRows={2}
+            readOnly={isSubmitting}
             className={styles.field}
             onKeyDown={handleDescriptionKeyDown}
             onChange={handleFieldChange}
@@ -141,12 +113,7 @@ const AddProjectModal = React.memo(() => {
             loading={isSubmitting}
             disabled={isSubmitting}
           />
-          <SelectTypePopup value={data.type} onSelect={handleTypeSelect}>
-            <Button type="button" className={styles.selectTypeButton}>
-              <Icon name={ProjectTypeIcons[data.type]} className={styles.selectTypeButtonIcon} />
-              {t(`common.${data.type}`)}
-            </Button>
-          </SelectTypePopup>
+          {failed && <div role="alert">{t('common.projectCreationFailed')}</div>}
         </Form>
       </ClosableModal.Content>
     </ClosableModal>

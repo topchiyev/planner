@@ -53,6 +53,8 @@
 
 const { idInput } = require('../../../utils/inputs');
 
+const { visibleNotifications } = require('../../../utils/workspace-access');
+
 const Errors = {
   NOTIFICATION_NOT_FOUND: {
     notificationNotFound: 'Notification not found',
@@ -83,7 +85,7 @@ module.exports = {
       userId: currentUser.id,
     });
 
-    if (!notification) {
+    if (!notification || !(await visibleNotifications(currentUser, [notification])).length) {
       throw Errors.NOTIFICATION_NOT_FOUND;
     }
 

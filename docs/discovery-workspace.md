@@ -2,7 +2,7 @@
 
 ## Find your work
 
-Open a Discovery from a project (no board required), My Discoveries, a linked card or a notification. Use the workspace switcher to search accessible Discoveries by project or title. Select the project name to return to the project.
+Open a named Discovery tab from a project (no board required), a direct link, a linked card or a notification. In **More options**, use the switcher to search accessible Discoveries by project or title.
 
 - **Answer** opens for participants in an Active Discovery. Resume private work or start the next unanswered question. Use Questions to browse. Moving between questions does not share an answer.
 - **Review** opens for Draft preparation and for Active readers who are not participants. Members can prepare topics and shared question drafts, then publish in Active. Review responses and decisions here.
@@ -31,11 +31,21 @@ To permanently delete a Discovery, open **Settings → Delete Discovery** and ty
 
 ## Read and event boundaries
 
-Use the authenticated, active Planner account. Full readers are project managers and administrators of shared projects. A private project's unrelated administrator has no special access. An explicit member reads only joined investigations unless they also have full read. Being on a board is not a Discovery permission.
+Use the authenticated, active Planner account. Permissions combine; hiding a project never restricts access.
+
+| Access path | Read scope | What it grants |
+| --- | --- | --- |
+| Administrator | Every project, including formerly private projects, boards, shared investigations, history and files | Manager roster and hide controls, not automatic management, editing or participation |
+| Project manager | Full managed project | Create, configure and administer investigations; join before contributing |
+| Board member | Normal project context and joined boards | Assigned board rights, no Discovery access |
+| Discovery member | Joined investigations and project identity | Participate according to lifecycle, no board access |
+| No relationship, including a Project Owner | None | Project Owners can create their own projects |
+
+Nobody gains another person's unsubmitted answers or staged files. For example, an administrator without membership can read a published answer but cannot submit one or edit a card.
 
 `GET /api/projects` and `GET /api/projects/:id` supply `{id, name}` for a Discovery-only project, including one without boards. The shell contributes nothing to `included`: no manager identities, board memberships, user directory, backgrounds or custom fields. When board or full access independently exists, its normal project response wins. Removal of the last read path makes the detail route return 404.
 
-`discoveryProjectIds` and `discoveryMember` are separate from board IDs and `allowed`. Never union Discovery members into project or board broadcast audiences. The project scoper has a separate active Discovery audience for identity/visibility changes. On permission changes the affected account receives `discoveryUpdate` with `{}` in `user:<id>`, not a board payload. Refetch the list, access flags and links. Losing membership stops contribution even when full read survives. WebSocket delivery does not authorize requests.
+`discoveryProjectIds` and `discoveryMember` are separate from board IDs and `allowed`. Never union Discovery members into project or board broadcast audiences. The project scoper has a separate active Discovery audience for identity changes. On permission changes the affected account receives `discoveryUpdate` with `{}` in `user:<id>`, not a board payload. Refetch the list, access flags and links. Losing membership stops contribution even when full read survives. WebSocket delivery does not authorize requests.
 
 ## Commands
 
@@ -54,4 +64,4 @@ Draft permits preparation, not publication. Activate to interview. Only Active c
 
 A link stores the card ID, not a copied card. `workspace.links(user, discoveryId, projectId)` returns only currently authorized `{id, name, ticketCode}` entries. Exclude deleted, trashed, moved-out and inaccessible cards before presenting relationships or counting them. Apply the same rule to history, snapshots and reverse lookup. Text entered manually into Discovery remains shared evidence; a change in card visibility cannot redact that text.
 
-Leaving or removing a member does not erase their contributions. `DELETE /api/projects/:id` and private owner deletion return 422 while any Discovery remains, including archived ones. Project deletion and Discovery creation must write the same project document in their respective transactions, so only one can commit. Refusal precedes dependent cleanup. Permanent removal requires a manager's explicit browser confirmation (`DELETE /api/discoveries/:id` with `{expectedRevision, confirm: true}`); retained workspace history ends with deletion, not with archival. Linked cards are not workspace dependents.
+Leaving or removing a member does not erase their contributions. `DELETE /api/projects/:id` is refused while any board or Discovery remains, including archived investigations. Removing a user does not delete projects. Project deletion and Discovery creation must write the same project document in their respective transactions, so only one can commit. Refusal precedes dependent cleanup. Permanent removal requires a manager's explicit browser confirmation (`DELETE /api/discoveries/:id` with `{expectedRevision, confirm: true}`); retained workspace history ends with deletion, not with archival. Linked cards are not workspace dependents.

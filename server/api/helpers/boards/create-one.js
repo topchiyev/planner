@@ -22,64 +22,15 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const { values } = inputs;
-
-    const scoper = sails.helpers.projects.makeScoper.with({
-      record: values.project,
-    });
-
-    const boards = await Board.qm.getByProjectId(values.project.id);
-
-    const { position, repositions } = sails.helpers.utils.insertToPositionables(
-      values.position,
-      boards,
+    const { project, creationKey, ...values } = inputs.values;
+    const { board, boardMembership, replayed, repositions } = await Board.qm.createOne(
+      { ...values, projectId: project.id },
+      { user: inputs.actorUser, requireManager: true, creationKey },
     );
+    if (replayed) return { board, boardMembership };
 
-    values.position = position;
-
-    if (repositions.length > 0) {
-      await scoper.getUserIdsWithFullProjectVisibility();
-      const clonedScoper = scoper.clone();
-
-      // eslint-disable-next-line no-restricted-syntax
-      for (const reposition of repositions) {
-        // eslint-disable-next-line no-await-in-loop
-        await Board.qm.updateOne(
-          {
-            id: reposition.record.id,
-            projectId: reposition.record.projectId,
-          },
-          {
-            position: reposition.position,
-          },
-        );
-
-        clonedScoper.replaceBoard(reposition.record);
-        // eslint-disable-next-line no-await-in-loop
-        const boardRelatedUserIds = await clonedScoper.getBoardRelatedUserIds();
-
-        boardRelatedUserIds.forEach((userId) => {
-          sails.sockets.broadcast(`user:${userId}`, 'boardUpdate', {
-            item: {
-              id: reposition.record.id,
-              position: reposition.position,
-            },
-          });
-        });
-
-        // TODO: send webhooks
-      }
-    }
-
-    const { board, boardMembership } = await Board.qm.createOne(
-      {
-        ...values,
-        projectId: values.project.id,
-      },
-      {
-        user: inputs.actorUser,
-      },
-    );
+    const scoper = sails.helpers.projects.makeScoper.with({ record: project });
+    await sails.helpers.boards.broadcastRepositions(scoper, repositions);
 
     scoper.board = board;
     scoper.boardMemberships = [boardMembership];
@@ -97,7 +48,9 @@ module.exports = {
           },
           requestId: inputs.requestId,
         },
-        inputs.request,
+        // A keyed submit can lose its response. Let the submitting socket
+        // upsert the committed board too, so a refreshed tab always opens.
+        creationKey ? undefined : inputs.request,
       );
     });
 
@@ -109,7 +62,7 @@ module.exports = {
       buildData: () => ({
         item: board,
         included: {
-          projects: [values.project],
+          projects: [project],
           boardMemberships: [boardMembership],
         },
       }),

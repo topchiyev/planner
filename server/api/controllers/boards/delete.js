@@ -38,6 +38,8 @@
  *         $ref: '#/components/responses/Unauthorized'
  *       404:
  *         $ref: '#/components/responses/NotFound'
+ *       409:
+ *         $ref: '#/components/responses/Conflict'
  */
 
 const { idInput } = require('../../../utils/inputs');
@@ -57,6 +59,7 @@ module.exports = {
   },
 
   exits: {
+    conflict: { responseType: 'conflict' },
     boardNotFound: {
       responseType: 'notFound',
     },
@@ -78,12 +81,18 @@ module.exports = {
       throw Errors.BOARD_NOT_FOUND; // Forbidden
     }
 
-    board = await sails.helpers.boards.deleteOne.with({
-      project,
-      record: board,
-      actorUser: currentUser,
-      request: this.req,
-    });
+    try {
+      board = await sails.helpers.boards.deleteOne.with({
+        project,
+        record: board,
+        actorUser: currentUser,
+        request: this.req,
+      });
+    } catch (error) {
+      if (error.status === 403 || error.status === 404) throw Errors.BOARD_NOT_FOUND;
+      if (error.status === 409) throw { conflict: 'Refresh the project before deleting the board' };
+      throw error;
+    }
 
     if (!board) {
       throw Errors.BOARD_NOT_FOUND;

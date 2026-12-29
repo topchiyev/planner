@@ -8,7 +8,7 @@
  * /projects/{projectId}/project-managers:
  *   post:
  *     summary: Create project manager
- *     description: Creates a project manager within a project. Requires admin privileges for shared projects or existing project manager permissions. The user must be an admin or project owner.
+ *     description: Creates a project manager within a project. Requires administrator or existing project manager permissions. The user must be an admin or project owner.
  *     tags:
  *       - Project Managers
  *     operationId: createProjectManager
@@ -49,8 +49,6 @@
  *         $ref: '#/components/responses/ValidationError'
  *       401:
  *         $ref: '#/components/responses/Unauthorized'
- *       403:
- *         $ref: '#/components/responses/Forbidden'
  *       404:
  *         $ref: '#/components/responses/NotFound'
  *       409:
@@ -62,9 +60,6 @@
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
-  NOT_ENOUGH_RIGHTS: {
-    notEnoughRights: 'Not enough rights',
-  },
   PROJECT_NOT_FOUND: {
     projectNotFound: 'Project not found',
   },
@@ -92,9 +87,6 @@ module.exports = {
   },
 
   exits: {
-    notEnoughRights: {
-      responseType: 'forbidden',
-    },
     projectNotFound: {
       responseType: 'notFound',
     },
@@ -129,10 +121,6 @@ module.exports = {
       }
     }
 
-    if (project.ownerProjectManagerId) {
-      throw Errors.NOT_ENOUGH_RIGHTS;
-    }
-
     const user = await User.qm.getOneById(inputs.userId, {
       withDeactivated: false,
     });
@@ -150,6 +138,8 @@ module.exports = {
         actorUser: currentUser,
         request: this.req,
       })
+      .intercept('projectNotFound', () => Errors.PROJECT_NOT_FOUND)
+      .intercept('userNotFound', () => Errors.USER_NOT_FOUND)
       .intercept('userAlreadyProjectManager', () => Errors.USER_ALREADY_PROJECT_MANAGER)
       .intercept(
         'userInValuesMustBeAdminOrProjectOwner',

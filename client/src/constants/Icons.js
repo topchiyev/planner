@@ -12,7 +12,6 @@ import {
   ListTypes,
   ProjectGroups,
   ProjectOrders,
-  ProjectTypes,
   UserRoles,
 } from './Enums';
 
@@ -34,15 +33,9 @@ export const ProjectOrderIcons = {
 };
 
 export const ProjectGroupIcons = {
-  [ProjectGroups.MY_OWN]: 'user',
-  [ProjectGroups.TEAM]: 'group',
-  [ProjectGroups.SHARED_WITH_ME]: 'location arrow',
-  [ProjectGroups.OTHERS]: 'user secret',
-};
-
-export const ProjectTypeIcons = {
-  [ProjectTypes.PRIVATE]: 'privacy',
-  [ProjectTypes.SHARED]: 'group',
+  [ProjectGroups.MANAGED]: 'settings',
+  [ProjectGroups.MEMBER]: 'group',
+  [ProjectGroups.OTHER]: 'folder open',
 };
 
 export const BoardViewIcons = {

@@ -243,7 +243,19 @@ module.exports = {
     });
 
     if (inputs.subscribe && this.req.isSocket) {
-      sails.sockets.join(this.req, `board:${board.id}`);
+      // Subscribe before the final check. A revocation racing the board load
+      // either removes this socket from its room or is visible to the recheck.
+      const room = `board:${board.id}`;
+      sails.sockets.join(this.req, room);
+      try {
+        const reader = await User.qm.getOneById(currentUser.id, { withDeactivated: false });
+        if (!reader || !(await hasBoardRead(reader, board.id, project))) {
+          throw Errors.BOARD_NOT_FOUND;
+        }
+      } catch (error) {
+        sails.sockets.leave(this.req, room);
+        throw error;
+      }
     }
 
     return {

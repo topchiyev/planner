@@ -52,6 +52,8 @@ module.exports.policies = {
   'discoveries/delete': ['is-authenticated', 'is-external', 'is-session'],
 
   'projects/create': ['is-authenticated', 'is-external', 'is-admin-or-project-owner'],
+  'projects/list-tabs': ['is-authenticated', 'is-external', 'is-session'],
+  'projects/move-tab': ['is-authenticated', 'is-external', 'is-session'],
 
   '_internal/update-config': ['is-authenticated', 'is-internal'],
 

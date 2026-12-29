@@ -19,7 +19,6 @@ import Paths from '../../../constants/Paths';
 import { BoardMembershipRoles, BoardViews, UserRoles } from '../../../constants/Enums';
 import UserAvatar from '../../users/UserAvatar';
 import UserActionsStep from '../../users/UserActionsStep';
-import DiscoverySwitcher from '../../discovery/DiscoverySwitcher';
 import useDiscoveryInbox from '../../discovery/useDiscoveryInbox';
 import NotificationsStep from '../../notifications/NotificationsStep';
 
@@ -32,7 +31,8 @@ const POPUP_PROPS = {
 const Header = React.memo(() => {
   const user = useSelector(selectors.selectCurrentUser);
   const project = useSelector(selectors.selectCurrentProject);
-  const { discoveryId } = useSelector(selectors.selectPath);
+  const identityName = useSelector(selectors.selectDiscoveryProjectName);
+  const projectName = identityName || project?.name;
   const board = useSelector(selectors.selectCurrentBoard);
   const notificationIds = useSelector(selectors.selectNotificationIdsForCurrentUser);
   const discoveryInbox = useDiscoveryInbox();
@@ -53,10 +53,9 @@ const Header = React.memo(() => {
       };
     }
 
-    const isAdminInSharedProject = user.role === UserRoles.ADMIN && !project.ownerProjectManagerId;
     const isManager = selectors.selectIsCurrentUserManagerForCurrentProject(state);
 
-    if (isAdminInSharedProject || isManager) {
+    if (user.role === UserRoles.ADMIN || isManager) {
       return {
         withEditModeToggler: true,
         canEditProject: isEditModeEnabled,
@@ -107,23 +106,29 @@ const Header = React.memo(() => {
         <Brand compactHeader />
       </Link>
       <Menu size="large" className={styles.menu}>
-        {discoveryId && <DiscoverySwitcher key={discoveryId} />}
-        {project && (
+        {projectName && (
           <Menu.Menu position="left">
             <Tooltip content={t('action.returnToProjects')}>
               <Menu.Item
                 as={Link}
                 to={Paths.ROOT}
+                aria-label={t('action.returnToProjects')}
                 className={classNames(styles.item, styles.itemHoverable)}
               >
                 <Icon fitted name="arrow left" />
               </Menu.Item>
             </Tooltip>
             <Menu.Item className={classNames(styles.item, styles.title)}>
-              <span className={styles.projectName}>{project.name}</span>
+              <span className={styles.projectName} title={projectName}>
+                {projectName}
+              </span>
               {canEditProject && (
                 <Tooltip content={t('common.openProjectSettings')}>
-                  <Button className={styles.editButton} onClick={handleProjectSettingsClick}>
+                  <Button
+                    aria-label={t('common.openProjectSettings')}
+                    className={styles.editButton}
+                    onClick={handleProjectSettingsClick}
+                  >
                     <Icon fitted name="pencil" size="small" />
                   </Button>
                 </Tooltip>
@@ -132,22 +137,18 @@ const Header = React.memo(() => {
           </Menu.Menu>
         )}
         <Menu.Menu position="right">
-          <Tooltip content={t('discovery.myDiscoveries')}>
-            <Menu.Item
-              as={Link}
-              to={Paths.DISCOVERIES}
-              aria-label={t('discovery.myDiscoveries')}
-              className={classNames(styles.item, styles.itemHoverable)}
-            >
-              <Icon fitted name="compass outline" />
-            </Menu.Item>
-          </Tooltip>
           {withFavoritesToggler && (
             <Tooltip
               content={t(isFavoritesEnabled ? 'action.hideProjectList' : 'action.showProjectList')}
             >
               <Menu.Item
                 className={classNames(styles.item, styles.itemHoverable)}
+                as="button"
+                type="button"
+                aria-label={t(
+                  isFavoritesEnabled ? 'action.hideProjectList' : 'action.showProjectList',
+                )}
+                aria-pressed={isFavoritesEnabled}
                 onClick={handleToggleFavoritesClick}
               >
                 <Icon
@@ -164,6 +165,12 @@ const Header = React.memo(() => {
             >
               <Menu.Item
                 className={classNames(styles.item, styles.itemHoverable)}
+                as="button"
+                type="button"
+                aria-label={t(
+                  isEditModeEnabled ? 'action.disableEditMode' : 'action.enableEditMode',
+                )}
+                aria-pressed={isEditModeEnabled}
                 onClick={handleToggleEditModeClick}
               >
                 <Icon

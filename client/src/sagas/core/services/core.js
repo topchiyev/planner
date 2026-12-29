@@ -3,7 +3,11 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import { call, put, select } from 'redux-saga/effects';
+import { call, put, race, select, take } from 'redux-saga/effects';
+
+import { isAccessChange } from './access-snapshot';
+import ActionTypes from '../../../constants/ActionTypes';
+import EntryActionTypes from '../../../constants/EntryActionTypes';
 
 import request from '../request';
 import requests from '../requests';
@@ -16,10 +20,32 @@ import { forgetBoardViews } from '../../../utils/board-view-memory';
 import { forgetListScrolls } from '../../../utils/list-scroll-memory';
 import { removeLoginRedirect, setLoginRedirect } from '../../../utils/login-redirect-storage';
 
-export function* initializeCore() {
-  const { item: bootstrap } = yield call(request, api.getBootstrap); // TODO: handle error
-
+function* loadInitialSnapshot() {
+  const { item: bootstrap } = yield call(request, api.getBootstrap);
   yield put(actions.initializeCore.fetchBootstrap(bootstrap));
+  const snapshot = yield call(requests.fetchCore);
+  yield call(i18n.changeLanguage, snapshot.user.language);
+  yield call(i18n.loadCoreLocale);
+  return snapshot;
+}
+
+export function* initializeCore() {
+  let snapshot;
+  while (!snapshot) {
+    const result = yield race({
+      snapshot: call(loadInitialSnapshot),
+      changed: take(isAccessChange),
+      disconnected: take(ActionTypes.SOCKET_DISCONNECT_HANDLE),
+      reconnected: take(EntryActionTypes.SOCKET_RECONNECT_HANDLE),
+      loggedOut: take(ActionTypes.LOGOUT),
+    });
+    if (result.loggedOut) return;
+    if (result.disconnected) {
+      const next = yield take([EntryActionTypes.SOCKET_RECONNECT_HANDLE, ActionTypes.LOGOUT]);
+      if (next.type === ActionTypes.LOGOUT) return;
+    }
+    snapshot = result.snapshot;
+  }
 
   const {
     config,
@@ -45,10 +71,7 @@ export function* initializeCore() {
     customFields,
     customFieldValues,
     notifications,
-  } = yield call(requests.fetchCore); // TODO: handle error
-
-  yield call(i18n.changeLanguage, user.language);
-  yield call(i18n.loadCoreLocale);
+  } = snapshot;
 
   yield put(
     actions.initializeCore(

@@ -74,6 +74,8 @@
 
 const { idInput } = require('../../../utils/inputs');
 
+const { hasBoardRead } = require('../../../utils/workspace-access');
+
 const Errors = {
   NOT_ENOUGH_RIGHTS: {
     notEnoughRights: 'Not enough rights',
@@ -134,7 +136,7 @@ module.exports = {
       .getPathToProjectById(inputs.taskListId)
       .intercept('pathNotFound', () => Errors.TASK_LIST_NOT_FOUND);
 
-    let boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
+    const boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
       board.id,
       currentUser.id,
     );
@@ -155,22 +157,8 @@ module.exports = {
 
       ({ card: linkedCard } = path);
 
-      if (currentUser.role !== User.Roles.ADMIN || path.project.ownerProjectManagerId) {
-        const isProjectManager = await sails.helpers.users.isProjectManager(
-          currentUser.id,
-          path.project.id,
-        );
-
-        if (!isProjectManager) {
-          boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
-            linkedCard.boardId,
-            currentUser.id,
-          );
-
-          if (!boardMembership) {
-            throw Errors.LINKED_CARD_NOT_FOUND; // Forbidden
-          }
-        }
+      if (!(await hasBoardRead(currentUser, linkedCard.boardId, path.project))) {
+        throw Errors.LINKED_CARD_NOT_FOUND;
       }
     }
 

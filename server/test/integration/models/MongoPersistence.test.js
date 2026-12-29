@@ -17,7 +17,6 @@ describe('MongoDB persistence', () => {
     const { project } = await Project.qm.createOne(
       {
         name: 'Persistence test',
-        type: Project.Types.PRIVATE,
       },
       { user },
     );

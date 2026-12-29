@@ -12,10 +12,7 @@ describe('POST /api/projects/:projectId/boards', () => {
       name: 'Board creator',
       role: User.Roles.ADMIN,
     });
-    ({ project } = await Project.qm.createOne(
-      { name: 'Board creation', type: Project.Types.PRIVATE },
-      { user },
-    ));
+    ({ project } = await Project.qm.createOne({ name: 'Board creation' }, { user }));
     ({ token } = sails.helpers.utils.createJwtToken(user.id, new Date(), 60 * 60));
     await Session.qm.createOne({ userId: user.id, accessToken: token, remoteAddress: '127.0.0.1' });
   });

@@ -3,243 +3,132 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { collection, sessionOptions, transaction } = require('../../../db/mongo');
+
+// Snapshot reads alone would allow deletion to finish cleanup before insertion.
+// As with roster changes, conflict on the referenced documents without leaving
+// persistent fields or advancing the tab revision.
+const lock = async (name, filter) => {
+  const target = collection(name);
+  const options = sessionOptions();
+  const result = await target.updateOne(filter, { $set: { _favoriteLock: true } }, options);
+  if (!result.matchedCount) return false;
+  await target.updateOne(
+    { ...filter, _favoriteLock: true },
+    { $unset: { _favoriteLock: '' } },
+    options,
+  );
+  return true;
+};
+
+const updateWithFavorite = (projectId, userId, values, isFavorite) =>
+  transaction(async () => {
+    const actor = await Project.qm.lockAccount(userId);
+    if (!actor || !(await lock('project', { _id: projectId }))) return null;
+    if (!(await sails.helpers.users.isProjectManager(userId, projectId))) {
+      if (actor.role === User.Roles.ADMIN) {
+        if (_.difference(Object.keys(values), ['isHidden']).length) return null;
+      } else {
+        if (!_.isEmpty(values)) return null;
+        if (!(await lock('board_membership', { project_id: projectId, user_id: userId }))) {
+          return null;
+        }
+      }
+    }
+
+    const project = _.isEmpty(values)
+      ? await Project.qm.getOneById(projectId)
+      : await Project.qm.updateOne(projectId, values);
+    if (!project) return null;
+    const wasFavorite = await sails.helpers.users.isProjectFavorite(userId, projectId);
+    if (isFavorite !== wasFavorite) {
+      if (isFavorite) await ProjectFavorite.qm.createOne({ projectId, userId });
+      else await ProjectFavorite.qm.deleteOne({ projectId, userId });
+    }
+    return { project, favoriteChanged: isFavorite !== wasFavorite };
+  });
+
 module.exports = {
   inputs: {
-    record: {
-      type: 'ref',
-      required: true,
-    },
-    values: {
-      type: 'json',
-      required: true,
-    },
-    actorUser: {
-      type: 'ref',
-      required: true,
-    },
-    scoper: {
-      type: 'ref',
-    },
-    webhooks: {
-      type: 'ref',
-    },
-    request: {
-      type: 'ref',
-    },
+    record: { type: 'ref', required: true },
+    values: { type: 'json', required: true },
+    actorUser: { type: 'ref', required: true },
+    scoper: { type: 'ref' },
+    webhooks: { type: 'ref' },
+    request: { type: 'ref' },
   },
 
   exits: {
-    ownerProjectManagerInValuesMustBeLastManager: {},
     backgroundImageInValuesMustBePresent: {},
     backgroundGradientInValuesMustBePresent: {},
-    alreadyHasOwnerProjectManager: {},
   },
 
-  // TODO: use normalizeValues
   async fn(inputs) {
-    const { isFavorite, ...values } = inputs.values;
+    const { isFavorite, backgroundImage, ...values } = inputs.values;
+    if (backgroundImage) values.backgroundImageId = backgroundImage.id;
 
-    if (values.backgroundImage) {
-      values.backgroundImageId = values.backgroundImage.id;
-    }
-
-    if (values.ownerProjectManager) {
-      if (inputs.record.ownerProjectManagerId) {
-        if (values.ownerProjectManager.id === inputs.record.ownerProjectManagerId) {
-          delete values.ownerProjectManager;
-        } else {
-          throw 'alreadyHasOwnerProjectManager';
-        }
-      } else {
-        const projectManagersLeft = await sails.helpers.projects.getProjectManagersTotalById(
-          inputs.record.id,
-          values.ownerProjectManager.id,
-        );
-
-        if (projectManagersLeft > 0) {
-          throw 'ownerProjectManagerInValuesMustBeLastManager';
-        }
-
-        values.ownerProjectManagerId = values.ownerProjectManager.id;
-      }
-    }
-
-    const backgroundType = _.isUndefined(values.backgroundType)
-      ? inputs.record.backgroundType
-      : values.backgroundType;
-
-    if (_.isNull(backgroundType)) {
-      Object.assign(values, {
-        backgroundImageId: null,
-        backgroundGradient: null,
-      });
-    } else if (backgroundType === Project.BackgroundTypes.GRADIENT) {
-      const backgroundGradient = _.isUndefined(values.backgroundGradient)
-        ? inputs.record.backgroundGradient
-        : values.backgroundGradient;
-
-      if (!backgroundGradient) {
+    // A favorite or hide-only patch must not overwrite concurrent background changes.
+    if (Object.keys(values).some((key) => key.startsWith('background'))) {
+      const next = { ...inputs.record, ...values };
+      if (next.backgroundType === Project.BackgroundTypes.GRADIENT && !next.backgroundGradient) {
         throw 'backgroundGradientInValuesMustBePresent';
       }
-
-      values.backgroundImageId = null;
-    } else if (backgroundType === Project.BackgroundTypes.IMAGE) {
-      const backgroundImageId = _.isUndefined(values.backgroundImageId)
-        ? inputs.record.backgroundImageId
-        : values.backgroundImageId;
-
-      if (!backgroundImageId) {
+      if (next.backgroundType === Project.BackgroundTypes.IMAGE && !next.backgroundImageId) {
         throw 'backgroundImageInValuesMustBePresent';
       }
-
-      values.backgroundGradient = null;
+      if (next.backgroundType !== Project.BackgroundTypes.IMAGE) values.backgroundImageId = null;
+      if (next.backgroundType !== Project.BackgroundTypes.GRADIENT) {
+        values.backgroundGradient = null;
+      }
     }
 
-    let project;
-    if (_.isEmpty(values)) {
-      project = inputs.record;
-    } else {
+    let project = inputs.record;
+    let favoriteChanged = false;
+    if (!_.isUndefined(isFavorite)) {
+      const result = await updateWithFavorite(project.id, inputs.actorUser.id, values, isFavorite);
+      if (!result) return null;
+      ({ project, favoriteChanged } = result);
+    } else if (!_.isEmpty(values)) {
       project = await Project.qm.updateOne(inputs.record.id, values);
+      if (!project) return project;
+    }
 
-      if (!project) {
-        return project;
-      }
-
-      const {
-        scoper = sails.helpers.projects.makeScoper.with({
-          record: project,
-        }),
-      } = inputs;
-
+    if (!_.isEmpty(values)) {
+      const { scoper = sails.helpers.projects.makeScoper.with({ record: project }) } = inputs;
       const projectRelatedUserIds = await scoper.getProjectRelatedUserIds();
-
-      const visibilityChanged =
-        project.ownerProjectManagerId !== inputs.record.ownerProjectManagerId;
-      if (project.name !== inputs.record.name || visibilityChanged) {
-        const recipients = await scoper.getDiscoveryRelatedUserIds(visibilityChanged);
+      if (project.name !== inputs.record.name) {
+        const recipients = await scoper.getDiscoveryRelatedUserIds();
         recipients.forEach((userId) => {
           sails.sockets.broadcast(`user:${userId}`, 'discoveryUpdate', {});
         });
       }
-
-      if (values.ownerProjectManager) {
-        const boardIds = await sails.helpers.projects.getBoardIdsById(project.id);
-
-        const prevScoper = scoper.cloneForProject(inputs.record);
-        const adminUserIds = await prevScoper.getAdminUserIds();
-        const projectManagerUserIds = await prevScoper.getProjectManagerUserIds();
-        const boardMemberships = await prevScoper.getBoardMembershipsForWholeProject();
-
-        const nonProjectManagerAdminUserIds = _.difference(adminUserIds, projectManagerUserIds);
-
-        const boardMemberUserIdsByBoardId = boardMemberships.reduce(
-          (result, boardMembership) => ({
-            ...result,
-            [boardMembership.boardId]: [
-              ...(result[boardMembership.boardId] || []),
-              boardMembership.userId,
-            ],
-          }),
-          {},
-        );
-
-        boardIds.forEach((boardId) => {
-          const missingUserIds = _.difference(
-            nonProjectManagerAdminUserIds,
-            boardMemberUserIdsByBoardId[boardId] || [],
-          );
-
-          missingUserIds.forEach((userId) => {
-            sails.sockets.removeRoomMembersFromRooms(`@user:${userId}`, `board:${boardId}`);
-          });
-        });
-
-        const projectRelatedUserIdsSet = new Set(projectRelatedUserIds);
-        const prevProjectRelatedUserIds = await prevScoper.getProjectRelatedUserIds();
-
-        const missingProjectRelatedUserIds = prevProjectRelatedUserIds.filter(
-          (userId) => !projectRelatedUserIdsSet.has(userId),
-        );
-
-        missingProjectRelatedUserIds.forEach((userId) => {
-          sails.sockets.broadcast(
-            `user:${userId}`,
-            'projectUpdate',
-            {
-              item: _.pick(project, ['id', 'ownerProjectManagerId']),
-            },
-            inputs.request,
-          );
-        });
-      }
-
       projectRelatedUserIds.forEach((userId) => {
         sails.sockets.broadcast(
           `user:${userId}`,
           'projectUpdate',
-          {
-            item: project,
-          },
+          { item: project },
           inputs.request,
         );
       });
 
       const { webhooks = await Webhook.qm.getAll() } = inputs;
-
       sails.helpers.utils.sendWebhooks.with({
         webhooks,
         event: Webhook.Events.PROJECT_UPDATE,
-        buildData: () => ({
-          item: project,
-        }),
-        buildPrevData: () => ({
-          item: inputs.record,
-        }),
+        buildData: () => ({ item: project }),
+        buildPrevData: () => ({ item: inputs.record }),
         user: inputs.actorUser,
       });
     }
 
-    if (!_.isUndefined(isFavorite)) {
-      const wasFavorite = await sails.helpers.users.isProjectFavorite(
-        inputs.actorUser.id,
-        project.id,
+    if (favoriteChanged) {
+      sails.sockets.broadcast(
+        `user:${inputs.actorUser.id}`,
+        'projectUpdate',
+        { item: { isFavorite, id: project.id } },
+        inputs.request,
       );
-
-      if (isFavorite !== wasFavorite) {
-        if (isFavorite) {
-          try {
-            await ProjectFavorite.qm.createOne({
-              projectId: project.id,
-              userId: inputs.actorUser.id,
-            });
-          } catch (error) {
-            if (error.code !== 'E_UNIQUE') {
-              throw error;
-            }
-          }
-        } else {
-          await ProjectFavorite.qm.deleteOne({
-            projectId: project.id,
-            userId: inputs.actorUser.id,
-          });
-        }
-
-        sails.sockets.broadcast(
-          `user:${inputs.actorUser.id}`,
-          'projectUpdate',
-          {
-            item: {
-              isFavorite,
-              id: project.id,
-            },
-          },
-          inputs.request,
-        );
-
-        // TODO: send webhooks
-      }
     }
-
     return project;
   },
 };

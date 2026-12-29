@@ -29,8 +29,7 @@
     }
   }
 
-  .panel,
-  .entry {
+  .panel {
     background: var(--surface);
     border: 1px solid var(--divider);
     border-radius: 6px;
@@ -46,26 +45,8 @@
     }
   }
 
-  .tab {
-    align-items: center;
-    border-radius: 4px 4px 0 0;
-    color: var(--text);
-    display: inline-flex;
-    flex-shrink: 0;
-    height: 38px;
-    padding: 0 12px;
-  }
-
-  .tab[aria-current],
-  .tab:hover,
-  .entry:hover {
-    background: var(--selection);
-    color: var(--selection-text);
-  }
-
   .page :focus-visible,
-  .panel :focus-visible,
-  .tab:focus-visible {
+  .panel :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
   }

@@ -68,8 +68,6 @@ export default {
       areYouSureYouWantToActivateThisUser: 'Estàs segur que vols activar aquest usuari?',
       areYouSureYouWantToArchiveCards: 'Estàs segur que vols arxivar les targetes?',
       areYouSureYouWantToArchiveThisCard: 'Estàs segur que vols arxivar aquesta targeta?',
-      areYouSureYouWantToAssignThisProjectManagerAsOwner:
-        'Estàs segur que vols assignar aquest gestor de projecte com a propietari?',
       areYouSureYouWantToDeactivateThisUser: 'Estàs segur que vols desactivar aquest usuari?',
       areYouSureYouWantToDeleteThisApiKey: 'Estàs segur que vols eliminar aquesta clau API?',
       areYouSureYouWantToDeleteThisAttachment:
@@ -98,17 +96,12 @@ export default {
       areYouSureYouWantToEmptyTrash: 'Estàs segur que vols buidar la paperera?',
       areYouSureYouWantToLeaveBoard: 'Estàs segur que vols abandonar el tauler?',
       areYouSureYouWantToLeaveProject: 'Estàs segur que vols abandonar el projecte?',
-      areYouSureYouWantToMakeThisProjectPrivate:
-        'Estàs segur que vols canviar aquest projecte a privat?',
-      areYouSureYouWantToMakeThisProjectShared:
-        'Estàs segur que vols canviar aquest projecte a compartit?',
       areYouSureYouWantToRegenerateThisApiKey:
         'Estàs segur que vols regenerar aquesta clau API? La clau anterior ja no funcionarà.',
       areYouSureYouWantToRemoveThisManagerFromProject:
         'Estàs segur que vols eliminar aquest gestor del projecte?',
       areYouSureYouWantToRemoveThisMemberFromBoard:
         'Estàs segur que vols eliminar aquest membre del tauler?',
-      assignAsOwner_title: 'Assignar com a propietari',
       atLeastOneListMustBePresent: "Hi ha d'haver com a mínim una llista",
       attachment: 'Fitxer adjunt',
       attachments: 'Fitxers adjunts',
@@ -255,8 +248,6 @@ export default {
       filterByLists_title: 'Filtrar per llistes',
       filterByMembers_title: 'Filtrar per membres',
       filterName: 'Nom del filtre',
-      forPersonalProjects: 'Per a projectes personals.',
-      forTeamBasedProjects: 'Per a projectes en equip.',
       fromComputer_title: "Des de l'ordinador",
       fullKeyIsHiddenForSecurityReasons:
         'La clau completa està oculta per raons de seguretat. Regenera-la per crear una de nova.',
@@ -284,8 +275,6 @@ export default {
       list: 'Llista',
       listActions_title: 'Accions de la llista',
       lists: 'Llistes',
-      makeProjectPrivate_title: 'Canviar el projecte a privat',
-      makeProjectShared_title: 'Canviar el projecte a compartit',
       managers: 'Gestors',
       memberActions_title: 'Accions del membre',
       members: 'Membres',
@@ -294,7 +283,10 @@ export default {
       moreActions_title: 'Més accions',
       moveCard_title: 'Moure targeta',
       moveList_title: 'Moure llista',
-      myOwn_title: 'Propis',
+      managedProjects_title: 'Projectes que gestiono',
+      memberProjects_title: 'Projectes en què participo',
+      otherProjects_title: 'Altres projectes',
+      projectCreationFailed: 'No s’ha pogut crear el projecte. Torneu-ho a provar.',
       name: 'Nom',
       never: 'Mai',
       newEmail: 'Nou correu electrònic',
@@ -314,8 +306,6 @@ export default {
       noUnreadNotifications: 'No hi ha notificacions sense llegir.',
       notifications: 'Notificacions',
       oldestFirst: 'Més antics primer',
-      onlyOneManagerShouldRemainToMakeThisProjectPrivate:
-        'Només ha de quedar un gestor per canviar aquest projecte a privat',
       openBoardActions: 'Obrir accions del tauler',
       openBoard_title: 'Obrir tauler',
       openCardActions: 'Obrir accions de la targeta',
@@ -333,7 +323,6 @@ export default {
       preferences: 'Preferències',
       pressPasteShortcutToAddAttachmentFromClipboard:
         'Consell: prem Ctrl-V (Cmd-V a Mac) per afegir un fitxer adjunt des del porta-retalls.',
-      private: 'Privat',
       proFeatureDashboard: '✨ Un únic panell per a tots els projectes',
       proFeatureExport: '✨ Targetes en PDF per als vostres informes',
       proFeatureMobile: '✨ PLANNER al mòbil i a la tauleta',
@@ -395,8 +384,6 @@ export default {
       selectType_title: 'Seleccionar tipus',
       sequentialDisplayOfCards: 'Visualització seqüencial de targetes.',
       settings: 'Configuració',
-      shared: 'Compartit',
-      sharedWithMe_title: 'Compartit amb mi',
       shortcutAddCard: 'Afegir una targeta a la llista sota el cursor',
       shortcutArchiveCard: 'Arxivar la targeta',
       shortcutCopyCard: 'Copiar la targeta sota el cursor',
@@ -432,7 +419,6 @@ export default {
       taskAssignmentAndProjectCompletion: 'Assignació de tasques i finalització del projecte.',
       taskListActions_title: 'Accions de la llista de tasques',
       taskList_title: 'Llista de tasques',
-      team: 'Equip',
       termsOfService_title: 'Termes del servei',
       testLog_title: 'Registre de prova',
       thereIsNoPreviewAvailableForThisAttachment:
@@ -524,7 +510,6 @@ export default {
       archiveCard_title: 'Arxivar targeta',
       archiveCards: 'Arxivar targetes',
       archiveCards_title: 'Arxivar targetes',
-      assignAsOwner: 'Assignar com a propietari',
       back: 'Enrere',
       cancel: 'Cancel·lar',
       changePassword: 'Canviar contrasenya',
@@ -605,10 +590,6 @@ export default {
       logOutNow: 'Tancar sessió ara',
       logOut_title: 'Tancar sessió',
       makeCover_title: 'Fer portada',
-      makeProjectPrivate: 'Fer projecte privat',
-      makeProjectPrivate_title: 'Fer projecte privat',
-      makeProjectShared: 'Fer projecte compartit',
-      makeProjectShared_title: 'Fer projecte compartit',
       move: 'Moure',
       moveCard_title: 'Moure targeta',
       moveList_title: 'Moure llista',

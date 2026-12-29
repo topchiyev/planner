@@ -95,9 +95,10 @@ When(
       return (await response.json()).item;
     };
     const token = await request('/access-tokens', { emailOrUsername: 'demo', password: 'demo' });
-    const create = (name) => request('/projects', { name, type: 'private' }, token);
+    const create = (name) => request('/projects', { name }, token);
     const favorite = await create(`Favorite ${Date.now()}`);
     const gradient = await create(`Gradient ${Date.now()}`);
+    await request(`/projects/${favorite.id}/boards`, { name: 'Board', position: 100 }, token);
     await request(`/projects/${favorite.id}`, { isFavorite: true }, token, 'PATCH');
     await request(
       `/projects/${gradient.id}`,
@@ -109,6 +110,7 @@ When(
       'PATCH',
     );
     this.favorite = favorite.name;
+    this.favoriteId = favorite.id;
     this.gradient = gradient.name;
     await page.reload();
   },
@@ -119,6 +121,7 @@ Then('the home page uses the {word} project palette', async function checkHome(m
   const favorite = page.getByRole('link', { name: this.favorite, exact: true });
   await expect(favorite).toHaveCount(2);
   const checkTile = async (tile) => {
+    await expect(tile).toHaveAttribute('href', new RegExp(`/projects/${this.favoriteId}$`));
     await expect(tile).toHaveCSS('color', colors(mode).text);
     const cover = tile.locator(':scope > div').first();
     await expect(cover).toHaveCSS('background-color', surface);

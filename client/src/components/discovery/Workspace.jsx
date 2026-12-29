@@ -15,6 +15,7 @@ import {
   Link2,
   Menu,
   PencilLine,
+  Search,
   Settings2,
   Users,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ import {
 import { useDiscovery } from './useDiscovery';
 import useWorkspace from './useWorkspace';
 import WorkspaceDialog from './WorkspaceDialog';
+import DiscoverySwitcher from './DiscoverySwitcher';
 import QuestionOutline from './QuestionOutline';
 import Questions from './Questions';
 import Interview from './Interview';
@@ -306,31 +308,43 @@ function Workspace() {
                   </button>
                 </div>
               ) : (
-                <View key={`${item.isMember}:${item.isManager}`} workspace={workspace} />
+                <View key={String(item.isMember)} workspace={workspace} />
               ))}
           </div>
         </div>
       </div>
-      {popup && (
+      {popup === 'switch' && <DiscoverySwitcher onClose={() => setPopup(null)} />}
+      {popup && popup !== 'switch' && (
         <WorkspaceDialog
           title={popup === 'more' ? more : t('discovery.outlineTitle')}
           onClose={() => setPopup(null)}
         >
           {popup === 'more' ? (
-            panels.map(
-              ([key, label, Icon]) =>
-                (key !== 'settings' || item.isManager) && (
-                  <button
-                    type="button"
-                    key={key}
-                    className={styles.option}
-                    onClick={() => showPanel(key)}
-                  >
-                    <Icon size={18} />
-                    {t(`discovery.${label}`)}
-                  </button>
-                ),
-            )
+            <>
+              <button
+                type="button"
+                className={styles.option}
+                aria-haspopup="dialog"
+                onClick={() => setPopup('switch')}
+              >
+                <Search size={18} />
+                {t('discovery.switchDiscovery')}
+              </button>
+              {panels.map(
+                ([key, label, Icon]) =>
+                  (key !== 'settings' || item.isManager) && (
+                    <button
+                      type="button"
+                      key={key}
+                      className={styles.option}
+                      onClick={() => showPanel(key)}
+                    >
+                      <Icon size={18} />
+                      {t(`discovery.${label}`)}
+                    </button>
+                  ),
+              )}
+            </>
           ) : (
             <QuestionOutline mobile workspace={workspace} onChoose={choose} />
           )}

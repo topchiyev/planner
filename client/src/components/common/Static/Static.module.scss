@@ -4,13 +4,15 @@
  */
 
 :global(#app) {
-  .button {
-    margin-top: 24px;
-    padding: 0.78571429em 1.5em 0.78571429em;
-  }
-
   .message {
-    align-content: space-between;
+    background: var(--surface);
+    border-radius: 8px;
+    gap: 12px;
+    margin: auto;
+    max-width: min(94%, 520px);
+    overflow-wrap: anywhere;
+    padding: 20px;
+    text-align: center;
     align-items: center;
     color: var(--text);
     display: flex;
@@ -19,20 +21,10 @@
     justify-content: center;
   }
 
-  .messageIcon {
-    margin-top: -84px;
-  }
-
   .messageTitle {
-    font-size: 32px;
-    margin: 24px 0 8px;
-  }
-
-  .messageContent {
-    font-size: 18px;
-    line-height: 1.4;
-    margin: 4px 0 0;
-    text-align: center;
+    color: inherit;
+    font-size: clamp(20px, 3vw, 28px);
+    margin: 0;
   }
 
   .wrapper {
@@ -48,7 +40,7 @@
     margin-top: calc(264px + var(--promo-banner-height, 0px));
   }
 
-  // Discovery uses the shared header, but has no board or home toolbar.
+  // Header only: cross-project list, unresolved parent or unavailable link.
   .wrapperDiscovery {
     margin-top: calc(51px + var(--promo-banner-height, 0px));
   }
@@ -62,6 +54,7 @@
   }
 
   .wrapperLoader {
+    overflow: auto;
     position: relative;
   }
 

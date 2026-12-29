@@ -8,7 +8,7 @@
  * /project-managers/{id}:
  *   delete:
  *     summary: Delete project manager
- *     description: Deletes a project manager. Requires admin privileges for shared projects or existing project manager permissions. Cannot remove the last project manager.
+ *     description: Deletes a project manager. Requires administrator or existing project manager permissions. Cannot remove the last project manager.
  *     tags:
  *       - Project Managers
  *     operationId: deleteProjectManager
@@ -36,8 +36,6 @@
  *         $ref: '#/components/responses/ValidationError'
  *       401:
  *         $ref: '#/components/responses/Unauthorized'
- *       403:
- *         $ref: '#/components/responses/Forbidden'
  *       404:
  *         $ref: '#/components/responses/NotFound'
  *       422:
@@ -47,9 +45,6 @@
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
-  NOT_ENOUGH_RIGHTS: {
-    notEnoughRights: 'Not enough rights',
-  },
   PROJECT_MANAGER_NOT_FOUND: {
     projectManagerNotFound: 'Project manager not found',
   },
@@ -67,9 +62,6 @@ module.exports = {
   },
 
   exits: {
-    notEnoughRights: {
-      responseType: 'forbidden',
-    },
     projectManagerNotFound: {
       responseType: 'notFound',
     },
@@ -99,11 +91,8 @@ module.exports = {
       }
     }
 
-    if (project.ownerProjectManagerId) {
-      throw Errors.NOT_ENOUGH_RIGHTS;
-    }
-
     const user = await User.qm.getOneById(projectManager.userId);
+    if (!user) throw Errors.PROJECT_MANAGER_NOT_FOUND;
 
     projectManager = await sails.helpers.projectManagers.deleteOne
       .with({

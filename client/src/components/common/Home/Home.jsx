@@ -4,7 +4,11 @@
  */
 
 import React from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { useTranslation } from 'react-i18next';
+import { Button } from 'semantic-ui-react';
+
+import ActionTypes from '../../../constants/ActionTypes';
 
 import selectors from '../../../selectors';
 import { HomeViews } from '../../../constants/Enums';
@@ -14,6 +18,9 @@ import GroupedProjectsView from './GroupedProjectsView';
 import styles from './Home.module.scss';
 
 const Home = React.memo(() => {
+  const [t] = useTranslation();
+  const dispatch = useDispatch();
+  const { failed } = useSelector(selectors.selectDiscoveryIndex);
   const view = useSelector(selectors.selectHomeView);
 
   let View;
@@ -31,6 +38,13 @@ const Home = React.memo(() => {
 
   return (
     <div className={styles.wrapper}>
+      {failed && (
+        <div role="alert">
+          <Button onClick={() => dispatch({ type: ActionTypes.DISCOVERIES_REFRESH })}>
+            {t('discovery.retryList')}
+          </Button>
+        </div>
+      )}
       <View />
     </div>
   );

@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Three task destinations
-A Discovery SHALL present Answer, Review and Findings as its primary destinations within Planner. Changing task SHALL NOT change permissions. Individual project tabs SHALL provide primary navigation. A compact switcher under More options SHALL search only accessible investigations by project or Discovery title. Existing My Discoveries URLs, cards, invitations and notifications SHALL remain valid entry points.
+A Discovery SHALL present Answer, Review and Findings as its primary destinations within Planner. Changing task SHALL NOT change permissions. Individual project tabs SHALL provide primary navigation. A compact switcher under More options SHALL search only accessible investigations by project or Discovery title. The former My Discoveries URL SHALL redirect to the project list. Individual Discovery links, cards, invitations and notifications SHALL remain valid entry points.
 
 #### Scenario: Follow an existing link
 - **WHEN** a signed-out participant follows an existing interview notification for a particular question while a different question has a saved draft
@@ -22,4 +22,4 @@ A Discovery SHALL present Answer, Review and Findings as its primary destination
 #### Scenario: Focus on one investigation
 - **WHEN** a contributor opens a Discovery from a project tab
 - **THEN** the project strip stays above Answer, Review and Findings, without a second header selector, global compass or aggregate tab
-- **AND** More options provides investigation search and access to the existing cross-project view without exposing it as a new global menu item
+- **AND** More options provides investigation search without a link to a separate list page

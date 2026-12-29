@@ -204,6 +204,13 @@ export async function analyze(lines, retain = async () => {}) {
       .map((key) => [key, new Set()]),
   );
   const references = [];
+  const owners = new Map();
+  const managers = new Map();
+  const managed = new Set();
+  const boards = new Map();
+  const boardParents = new Map();
+  const boardMembers = [];
+  const relationships = new Set();
   const fileRecords = new Map();
   const fileRefs = new Map();
   const files = new Map();
@@ -256,6 +263,26 @@ export async function analyze(lines, retain = async () => {}) {
         if (doc[field] !== null) references.push([target, doc[field]]);
       if (table === 'internal_config' && doc.active_users_limit !== null)
         fail('The Planka active-user limit changed after preflight.');
+      if (table === 'project' && doc.owner_project_manager_id !== null)
+        owners.set(doc._id, doc.owner_project_manager_id);
+      if (['board_membership', 'project_manager', 'project_favorite'].includes(table)) {
+        const parent = table === 'board_membership' ? doc.board_id : doc.project_id;
+        const key = JSON.stringify([table, parent, doc.user_id]);
+        if (!parent || !doc.project_id || !doc.user_id || relationships.has(key))
+          fail('A Planka membership, favorite or manager relationship is invalid.');
+        relationships.add(key);
+        if (table === 'board_membership') boardMembers.push([doc.board_id, doc.project_id]);
+      }
+      if (table === 'project_manager') {
+        managers.set(doc._id, doc.project_id);
+        managed.add(doc.project_id);
+      }
+      if (table === 'board') {
+        if (!doc.project_id || doc.position === null) fail('A Planka board placement is missing.');
+        boardParents.set(doc._id, doc.project_id);
+        if (!boards.has(doc.project_id)) boards.set(doc.project_id, []);
+        boards.get(doc.project_id).push({ id: doc._id, position: doc.position });
+      }
       if (table === 'storage_usage') storage = doc;
       if (table === 'uploaded_file') fileRecords.set(doc._id, doc);
       if (table === 'user_account' && doc.avatar) {
@@ -289,6 +316,18 @@ export async function analyze(lines, retain = async () => {}) {
     fail('The Planka snapshot is incomplete or has invalid singleton settings.');
   if (references.some(([table, id]) => !sets[table].has(id)))
     fail('A required Planka workspace relationship is missing.');
+  for (const [board, project] of boardMembers)
+    if (boardParents.get(board) !== project)
+      fail('A Planka board membership references a different project.');
+  for (const [project, owner] of owners)
+    if (managers.get(owner) !== project)
+      fail('A Planka owner does not reference a manager of the same project.');
+  if (managed.size !== sets.project.size) fail('A Planka project has no manager.');
+  const boardRanks = new Map();
+  for (const group of boards.values()) {
+    group.sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
+    group.forEach(({ id }, index) => boardRanks.set(id, (index + 1) * 65536));
+  }
   for (const [id, ref] of fileRefs) {
     const file = fileRecords.get(id);
     if (
@@ -316,13 +355,26 @@ export async function analyze(lines, retain = async () => {}) {
   return {
     highest,
     files,
+    privateProjects: owners.size,
+    boardRanks,
     counts: Object.fromEntries(Object.entries(sets).map(([key, value]) => [key, value.size])),
   };
 }
 
-export async function* mappedRecords(file) {
+// Keep the capture verbatim. Only this projection is written and verified in Planner.
+export async function* mappedRecords(file, snapshot) {
+  const { boardRanks } = snapshot ?? (await analyze(records(file)));
   for await (const line of records(file)) {
     const [table, row] = extendedJson(line);
-    if (liveTables.includes(table)) yield [table, mapRow(table, row)];
+    if (!liveTables.includes(table)) continue;
+    const doc = mapRow(table, row);
+    if (table === 'project') {
+      delete doc.owner_project_manager_id;
+      doc.tabs_revision = 0;
+    } else if (table === 'board') {
+      if (!boardRanks.has(doc._id)) fail('An imported board has no verified placement.');
+      doc.navigation_rank = boardRanks.get(doc._id);
+    }
+    yield [table, doc];
   }
 }

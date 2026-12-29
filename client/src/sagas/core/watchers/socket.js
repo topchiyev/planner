@@ -4,9 +4,11 @@
  */
 
 import { eventChannel } from 'redux-saga';
-import { all, call, cancelled, put, take, takeEvery } from 'redux-saga/effects';
+import { all, call, cancelled, put, select, take, takeEvery } from 'redux-saga/effects';
 
 import services from '../services';
+import { INITIAL_ACCESS_CHANGED, isAccessChange } from '../services/access-snapshot';
+import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import api, { socket } from '../../../api';
 import ActionTypes from '../../../constants/ActionTypes';
@@ -489,7 +491,11 @@ export default function* socketWatchers() {
     while (true) {
       const action = yield take(socketEventsChannel);
 
-      yield put(action);
+      if (isAccessChange(action) && !(yield select(selectors.selectCurrentUserId))) {
+        yield put({ type: INITIAL_ACCESS_CHANGED });
+      } else {
+        yield put(action);
+      }
     }
   } finally {
     if (yield cancelled()) {

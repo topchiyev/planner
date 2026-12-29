@@ -163,7 +163,7 @@ describe('Discovery workspace commands', function suite() {
     await BoardMembership.qm.deleteOne(membership.id);
     assert.deepEqual((await read(member)).links, []);
     const { project: destination } = await Project.qm.createOne(
-      { name: 'Other', type: Project.Types.PRIVATE },
+      { name: 'Other' },
       { user: manager },
     );
     await Card.updateOne(card.id).set(await boardList(destination.id));

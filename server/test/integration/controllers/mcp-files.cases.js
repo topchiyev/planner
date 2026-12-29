@@ -46,11 +46,12 @@ module.exports = ({ call, rpc, grant, exchange, signIn, password, session }) => 
       account = await User.qm.createOne({
         email: 'mcp-chunks@example.test',
         name: 'File tools',
-        role: User.Roles.ADMIN,
+        role: User.Roles.BOARD_USER,
         password: await bcrypt.hash(password, 4),
         isTotpEnabled: true,
         totpSecret: session().otpSecret,
       });
+      if (!(await InternalConfig.qm.getOneMain()).isInitialized) await signIn();
       const browser = await signIn(account);
       const connect = async () => {
         const { code, verifier } = await grant(browser, 'workspace:read');
@@ -62,7 +63,7 @@ module.exports = ({ call, rpc, grant, exchange, signIn, password, session }) => 
 
     beforeEach(async () => {
       const { project } = await Project.qm.createOne(
-        { name: 'Chunk files', type: Project.Types.PRIVATE },
+        { name: 'Chunk files' },
         { user: session().user },
       );
       const { board } = await Board.qm.createOne(

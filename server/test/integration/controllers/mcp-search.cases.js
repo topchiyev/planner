@@ -39,10 +39,7 @@ module.exports = ({ grant, exchange, signIn, password, session }) => {
     };
     const fixture = async (visible) => {
       const name = 'Search2 sample';
-      const { project } = await Project.qm.createOne(
-        { name, type: Project.Types.PRIVATE },
-        { user: session().user },
-      );
+      const { project } = await Project.qm.createOne({ name }, { user: session().user });
       const { board } = await Board.qm.createOne(
         { name, projectId: project.id, position: 1, ticketPrefix: 'PAGE', ticketingEnabled: true },
         { user: session().user },

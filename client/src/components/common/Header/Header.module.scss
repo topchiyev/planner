@@ -38,6 +38,17 @@
     &:hover .editButton, &:focus-within .editButton { opacity: 1; }
   }
 
+  button.item {
+    background: transparent;
+    border: 0;
+    font: inherit;
+  }
+
+  .item:focus-visible, .editButton:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
   .itemHoverable:hover, .editButton:hover {
     cursor: pointer;
     background: var(--selection);
@@ -49,8 +60,10 @@
     box-shadow: none;
     color: var(--text-muted);
     font-size: 15px;
+    flex-shrink: 0;
     margin-left: 6px;
     opacity: 0;
+    @media (hover: none) { opacity: 1; }
     padding: 6px;
   }
 
@@ -60,6 +73,8 @@
   .userName { margin-right: 10px; }
   @media (max-width: 767px) {
     .item { padding-inline: 8px; }
+    .title { padding-inline: 2px; font-size: 16px; }
+    .editButton { margin-inline: 2px; opacity: 1; }
     .userName { display: none; }
   }
 

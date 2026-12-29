@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { visibleNotifications } = require('../../../utils/workspace-access');
+
 module.exports = {
   inputs: {
     user: {
@@ -16,8 +18,13 @@ module.exports = {
   },
 
   async fn(inputs) {
+    const visible = await visibleNotifications(
+      inputs.user,
+      await Notification.qm.getUnreadByUserId(inputs.user.id),
+    );
     const notifications = await Notification.qm.update(
       {
+        id: visible.map(({ id }) => id),
         userId: inputs.user.id,
         isRead: false,
       },

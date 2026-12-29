@@ -57,6 +57,7 @@
  *         $ref: '#/components/responses/NotFound'
  */
 
+const { hasBoardRead } = require('../../../utils/workspace-access');
 const { idInput } = require('../../../utils/inputs');
 
 const Errors = {
@@ -86,22 +87,8 @@ module.exports = {
       .getPathToProjectById(inputs.id)
       .intercept('pathNotFound', () => Errors.CUSTOM_FIELD_GROUP_NOT_FOUND);
 
-    if (currentUser.role !== User.Roles.ADMIN || project.ownerProjectManagerId) {
-      const isProjectManager = await sails.helpers.users.isProjectManager(
-        currentUser.id,
-        project.id,
-      );
-
-      if (!isProjectManager) {
-        const boardMembership = await BoardMembership.qm.getOneByBoardIdAndUserId(
-          board.id,
-          currentUser.id,
-        );
-
-        if (!boardMembership) {
-          throw Errors.CUSTOM_FIELD_GROUP_NOT_FOUND; // Forbidden
-        }
-      }
+    if (!(await hasBoardRead(currentUser, board.id, project))) {
+      throw Errors.CUSTOM_FIELD_GROUP_NOT_FOUND;
     }
 
     const customFields = await CustomField.qm.getByCustomFieldGroupId(customFieldGroup.id);

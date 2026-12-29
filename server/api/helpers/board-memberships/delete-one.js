@@ -4,6 +4,8 @@
  */
 
 const { v4: uuid } = require('uuid');
+const { transaction } = require('../../../db/mongo');
+const { hasFullProjectRead, leaveBoardRooms } = require('../../../utils/workspace-access');
 
 module.exports = {
   inputs: {
@@ -33,53 +35,31 @@ module.exports = {
   },
 
   async fn(inputs) {
-    await BoardSubscription.qm.delete({
-      boardId: inputs.record.boardId,
-      userId: inputs.user.id,
+    const boardMembership = await transaction(async () => {
+      const removed = await BoardMembership.qm.deleteOne(inputs.record.id);
+      if (!removed) return removed;
+
+      const { boardId, userId } = removed;
+      await BoardSubscription.qm.delete({ boardId, userId });
+      const cardIds = await sails.helpers.boards.getCardIds(boardId);
+      await CardSubscription.qm.delete({ cardId: cardIds, userId });
+      await CardMembership.qm.delete({ cardId: cardIds, userId });
+
+      const taskLists = await TaskList.qm.getByCardIds(cardIds);
+      const taskListIds = sails.helpers.utils.mapRecords(taskLists);
+      await Task.qm.update(
+        { taskListId: taskListIds, assigneeUserId: userId },
+        { assigneeUserId: null },
+      );
+      return removed;
     });
-
-    const cardIds = await sails.helpers.boards.getCardIds(inputs.record.boardId);
-
-    await CardSubscription.qm.delete({
-      cardId: cardIds,
-      userId: inputs.user.id,
-    });
-
-    await CardMembership.qm.delete({
-      cardId: cardIds,
-      userId: inputs.user.id,
-    });
-
-    const taskLists = await TaskList.qm.getByCardIds(cardIds);
-    const taskListIds = sails.helpers.utils.mapRecords(taskLists);
-
-    await Task.qm.update(
-      {
-        taskListId: taskListIds,
-        assigneeUserId: inputs.user.id,
-      },
-      {
-        assigneeUserId: null,
-      },
-    );
-
-    const boardMembership = await BoardMembership.qm.deleteOne(inputs.record.id);
 
     if (boardMembership) {
-      sails.sockets.broadcast(`user:${boardMembership.userId}`, 'discoveryUpdate', {});
-      if (inputs.user.role !== User.Roles.ADMIN || inputs.project.ownerProjectManagerId) {
-        const isProjectManager = await sails.helpers.users.isProjectManager(
-          boardMembership.userId,
-          inputs.project.id,
-        );
-
-        if (!isProjectManager) {
-          sails.sockets.removeRoomMembersFromRooms(
-            `@user:${boardMembership.userId}`,
-            `board:${boardMembership.boardId}`,
-          );
-        }
+      const reader = await User.qm.getOneById(boardMembership.userId, { withDeactivated: false });
+      if (!reader || !(await hasFullProjectRead(reader, inputs.project))) {
+        await leaveBoardRooms(boardMembership.userId, [boardMembership.boardId]);
       }
+      sails.sockets.broadcast(`user:${boardMembership.userId}`, 'discoveryUpdate', {});
 
       sails.sockets.broadcast(
         `user:${boardMembership.userId}`,

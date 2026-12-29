@@ -324,22 +324,20 @@ module.exports = {
 
     if (values.creatorUser.subscribeToOwnCards) {
       try {
-        await CardSubscription.qm.createOne({
+        const subscription = await CardSubscription.qm.createOne({
           cardId: card.id,
           userId: card.creatorUserId,
         });
+        if (subscription) {
+          sails.sockets.broadcast(`user:${card.creatorUserId}`, 'cardUpdate', {
+            item: { id: card.id, isSubscribed: true },
+          });
+        }
       } catch (error) {
         if (error.code !== 'E_UNIQUE') {
           throw error;
         }
       }
-
-      sails.sockets.broadcast(`user:${card.creatorUserId}`, 'cardUpdate', {
-        item: {
-          id: card.id,
-          isSubscribed: true,
-        },
-      });
 
       // TODO: send webhooks
     }

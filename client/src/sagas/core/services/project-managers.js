@@ -5,6 +5,7 @@
 
 import { call, put, select } from 'redux-saga/effects';
 
+import { publishGrant } from './access-snapshot';
 import request from '../request';
 import requests from '../requests';
 import selectors from '../../../selectors';
@@ -41,7 +42,7 @@ export function* createManagerInCurrentProject(data) {
   yield call(createProjectManager, projectId, data);
 }
 
-export function* handleProjectManagerCreate(projectManager, users) {
+function* applyManagerGrant(projectManager, users) {
   const currentUserId = yield select(selectors.selectCurrentUserId);
   const isCurrentUser = projectManager.userId === currentUserId;
 
@@ -93,6 +94,8 @@ export function* handleProjectManagerCreate(projectManager, users) {
     } catch {
       return;
     }
+
+    if (!projectManagers.some(({ id }) => id === projectManager.id)) return;
 
     if (boardId === null && !isExternalAccessibleForCurrentUser) {
       let body;
@@ -165,20 +168,14 @@ export function* handleProjectManagerCreate(projectManager, users) {
   );
 }
 
-export function* deleteProjectManager(id) {
-  let projectManager = yield select(selectors.selectProjectManagerById, id);
-  const currentUserId = yield select(selectors.selectCurrentUserId);
+export function* handleProjectManagerCreate(projectManager, users) {
+  yield call(publishGrant, applyManagerGrant, projectManager, users);
+}
 
+export function* deleteProjectManager(id) {
   yield put(actions.deleteProjectManager(id));
 
-  if (projectManager.userId === currentUserId) {
-    const isAvailableForCurrentUser = yield select(selectors.isCurrentModalAvailableForCurrentUser);
-
-    if (!isAvailableForCurrentUser) {
-      yield put(actions.closeModal());
-    }
-  }
-
+  let projectManager;
   try {
     ({ item: projectManager } = yield call(request, api.deleteProjectManager, id));
   } catch (error) {
@@ -187,6 +184,10 @@ export function* deleteProjectManager(id) {
   }
 
   yield put(actions.deleteProjectManager.success(projectManager));
+  const isAvailable = yield select(selectors.isCurrentModalAvailableForCurrentUser);
+  if (!isAvailable) {
+    yield put(actions.closeModal());
+  }
 }
 
 export function* handleProjectManagerDelete(projectManager) {

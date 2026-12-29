@@ -6,18 +6,13 @@
 import { createSelector } from 'redux-orm';
 
 import orm from '../orm';
-import {
-  selectIsFavoritesEnabled,
-  selectIsHiddenProjectsVisible,
-  selectProjectsOrder,
-  selectProjectsSearch,
-} from './core';
+import { selectIsFavoritesEnabled, selectProjectsOrder } from './core';
 import { isLocalId } from '../utils/local-id';
 import { isUserAdminOrProjectOwner } from '../utils/record-helpers';
 import { STATIC_USER_BY_ID } from '../constants/StaticUsers';
-import { BoardMembershipRoles, ProjectGroups, ProjectOrders } from '../constants/Enums';
+import { BoardMembershipRoles, ProjectOrders } from '../constants/Enums';
 
-const ORDER_BY_ARGS_BY_PROJECTS_ORDER = {
+export const ORDER_BY_ARGS_BY_PROJECTS_ORDER = {
   [ProjectOrders.ALPHABETICALLY]: [['name', 'id.length', 'id']],
   [ProjectOrders.BY_CREATION_TIME]: [['id', 'id.length']],
 };
@@ -79,6 +74,11 @@ export const selectCurrentUser = createSelector(
   },
 );
 
+export const selectCanCreateProject = (state) => {
+  const user = selectCurrentUser(state);
+  return !!user && !user.isDeactivated && isUserAdminOrProjectOwner(user);
+};
+
 export const selectProjectIdsForCurrentUser = createSelector(
   orm,
   (state) => selectCurrentUserId(state),
@@ -94,76 +94,6 @@ export const selectProjectIdsForCurrentUser = createSelector(
     }
 
     return userModel.getProjectsModelArray().map((projectModel) => projectModel.id);
-  },
-);
-
-export const selectFilteredProjectIdsForCurrentUser = createSelector(
-  orm,
-  (state) => selectCurrentUserId(state),
-  (state) => selectProjectsSearch(state),
-  (state) => selectIsHiddenProjectsVisible(state),
-  (state) => selectProjectsOrder(state),
-  ({ User }, id, projectsSearch, isHiddenProjectsVisible, projectsOrder) => {
-    if (!id) {
-      return id;
-    }
-
-    const userModel = User.withId(id);
-
-    if (!userModel) {
-      return userModel;
-    }
-
-    return userModel
-      .getFilteredProjectsModelArray(
-        projectsSearch,
-        isHiddenProjectsVisible,
-        ORDER_BY_ARGS_BY_PROJECTS_ORDER[projectsOrder],
-      )
-      .map((projectModel) => projectModel.id);
-  },
-);
-
-export const selectFilteredProjctIdsByGroupForCurrentUser = createSelector(
-  orm,
-  (state) => selectCurrentUserId(state),
-  (state) => selectProjectsSearch(state),
-  (state) => selectIsHiddenProjectsVisible(state),
-  (state) => selectProjectsOrder(state),
-  ({ User }, id, projectsSearch, isHiddenProjectsVisible, projectsOrder) => {
-    if (!id) {
-      return id;
-    }
-
-    const userModel = User.withId(id);
-
-    if (!userModel) {
-      return userModel;
-    }
-
-    const { managerProjectModels, membershipProjectModels, adminProjectModels } =
-      userModel.getFilteredSeparatedProjectsModelArray(
-        projectsSearch,
-        isHiddenProjectsVisible,
-        ORDER_BY_ARGS_BY_PROJECTS_ORDER[projectsOrder],
-      );
-
-    return managerProjectModels.reduce(
-      (result, projectModel) => {
-        const group = projectModel.ownerProjectManager ? ProjectGroups.MY_OWN : ProjectGroups.TEAM;
-
-        result[group].push(projectModel.id);
-        return result;
-      },
-      {
-        [ProjectGroups.MY_OWN]: [],
-        [ProjectGroups.TEAM]: [],
-        [ProjectGroups.SHARED_WITH_ME]: membershipProjectModels.map(
-          (projectModel) => projectModel.id,
-        ),
-        [ProjectGroups.OTHERS]: adminProjectModels.map((projectModel) => projectModel.id),
-      },
-    );
   },
 );
 
@@ -295,7 +225,8 @@ export const selectNotificationIdsForCurrentUser = createSelector(
 
     return userModel
       .getUnreadNotificationsQuerySet()
-      .toRefArray()
+      .toModelArray()
+      .filter((notification) => notification.board?.isAvailableForUser(userModel))
       .map((notification) => notification.id);
   },
 );
@@ -329,9 +260,8 @@ export default {
   selectActiveUsersTotal,
   selectActiveAdminOrProjectOwnerUsers,
   selectCurrentUser,
+  selectCanCreateProject,
   selectProjectIdsForCurrentUser,
-  selectFilteredProjectIdsForCurrentUser,
-  selectFilteredProjctIdsByGroupForCurrentUser,
   selectFavoriteProjectIdsForCurrentUser,
   selectProjectsToBoardsWithEditorRightsForCurrentUser,
   selectProjectsToListsWithEditorRightsForCurrentUser,

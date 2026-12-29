@@ -41,12 +41,6 @@ module.exports = {
 
     await sails.helpers.baseCustomFieldGroups.deleteRelated(baseCustomFieldGroups);
 
-    const boards = await Board.qm.delete({
-      projectId: projectIdOrIds,
-    });
-
-    await sails.helpers.boards.deleteRelated(boards);
-
     return { projectManagers };
   },
 };

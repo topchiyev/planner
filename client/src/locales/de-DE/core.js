@@ -74,8 +74,6 @@ export default {
         'Sind Sie sicher, dass Sie diese Karten archivieren möchten?',
       areYouSureYouWantToArchiveThisCard:
         'Sind Sie sicher, dass Sie diese Karte archivieren möchten?',
-      areYouSureYouWantToAssignThisProjectManagerAsOwner:
-        'Sind Sie sicher, dass Sie diesen Projektleiter als Eigentümer festlegen möchten?',
       areYouSureYouWantToDeactivateThisUser:
         'Sind Sie sicher, dass Sie diesen Benutzer deaktivieren möchten?',
       areYouSureYouWantToDeleteThisApiKey:
@@ -113,17 +111,12 @@ export default {
       areYouSureYouWantToLeaveBoard:
         'Sind Sie sicher, dass Sie den Arbeitsbereich verlassen möchten?',
       areYouSureYouWantToLeaveProject: 'Sind Sie sicher, dass Sie das Projekt verlassen möchten?',
-      areYouSureYouWantToMakeThisProjectPrivate:
-        'Sind Sie sicher, dass Sie dieses Projekt privat machen möchten?',
-      areYouSureYouWantToMakeThisProjectShared:
-        'Sind Sie sicher, dass Sie dieses Projekt freigeben möchten?',
       areYouSureYouWantToRegenerateThisApiKey:
         'Sind Sie sicher, dass Sie diesen API-Schlüssel neu generieren möchten? Der vorherige Schlüssel wird nicht mehr funktionieren.',
       areYouSureYouWantToRemoveThisManagerFromProject:
         'Sind Sie sicher, dass Sie diesen Projektleiter aus dem Projekt entfernen möchten?',
       areYouSureYouWantToRemoveThisMemberFromBoard:
         'Sind Sie sicher, dass Sie dieses Mitglied aus dem Arbeitsbereich entfernen möchten?',
-      assignAsOwner_title: 'Als Eigentümer zuweisen',
       atLeastOneListMustBePresent: 'Mindestens eine Liste muss vorhanden sein',
       attachment: 'Anhang',
       attachments: 'Anhänge',
@@ -307,8 +300,6 @@ export default {
       filterByLists_title: 'Nach Listen filtern',
       filterByMembers_title: 'Nach Mitgliedern filtern',
       filterName: 'Filtername',
-      forPersonalProjects: 'Für persönliche Projekte.',
-      forTeamBasedProjects: 'Für teambasierte Projekte.',
       fromComputer_title: 'Vom Computer',
       fullKeyIsHiddenForSecurityReasons:
         'Der vollständige Schlüssel ist aus Sicherheitsgründen verborgen. Generieren Sie ihn neu, um einen neuen zu erstellen.',
@@ -334,8 +325,6 @@ export default {
       list: 'Liste',
       listActions_title: 'Listenaktionen',
       lists: 'Listen',
-      makeProjectPrivate_title: 'Projekt privat machen',
-      makeProjectShared_title: 'Projekt freigeben',
       managers: 'Projektleiter',
       memberActions_title: 'Mitglieder-Aktionen',
       members: 'Mitglieder',
@@ -344,7 +333,10 @@ export default {
       moreActions_title: 'Weitere Aktionen',
       moveCard_title: 'Karte verschieben',
       moveList_title: 'Liste verschieben',
-      myOwn_title: 'Meine eigenen',
+      managedProjects_title: 'Von mir verwaltet',
+      memberProjects_title: 'Mitglied',
+      otherProjects_title: 'Andere Projekte',
+      projectCreationFailed: 'Projekt konnte nicht erstellt werden. Bitte erneut versuchen.',
       name: 'Name',
       newEmail: 'Neue E-Mail-Adresse',
       newPassword: 'Neues Passwort',
@@ -362,8 +354,6 @@ export default {
       noUnreadNotifications: 'Keine ungelesenen Benachrichtigungen.',
       notifications: 'Benachrichtigungen',
       oldestFirst: 'Älteste zuerst',
-      onlyOneManagerShouldRemainToMakeThisProjectPrivate:
-        'Nur ein Manager sollte verbleiben, um dieses Projekt privat zu machen',
       openBoard_title: 'Arbeitsbereich öffnen',
       optional_inline: 'optional',
       organization: 'Organisation',
@@ -374,7 +364,6 @@ export default {
       preferences: 'Voreinstellungen',
       pressPasteShortcutToAddAttachmentFromClipboard:
         'Tipp: Drücken Sie STRG-V (Cmd-V auf Mac), um einen Anhang aus der Zwischenablage hinzuzufügen.',
-      private: 'Privat',
       proFeatureCalendar: '✨ Kalenderansicht für eure Boards',
       proFeatureDashboard: '✨ Ein Dashboard über alle Projekte',
       proFeatureExport: '✨ Karten als PDF für eure Berichte',
@@ -420,8 +409,6 @@ export default {
       selectType_title: 'Typ auswählen',
       sequentialDisplayOfCards: 'Sequenzielle Anzeige von Karten.',
       settings: 'Einstellungen',
-      shared: 'Geteilt',
-      sharedWithMe_title: 'Mit mir geteilt',
       shortcutAddCard: 'Karte zur Liste unter dem Mauszeiger hinzufügen',
       shortcutArchiveCard: 'Karte archivieren',
       shortcutCopyCard: 'Karte unter dem Mauszeiger kopieren',
@@ -455,7 +442,6 @@ export default {
       taskAssignmentAndProjectCompletion: 'Verwaltung von Aufgaben und Projekten.',
       taskListActions_title: 'Aufgaben-Aktionen',
       taskList_title: 'Aufgaben',
-      team: 'Team',
       termsOfService_title: 'Nutzungsbedingungen',
       testLog_title: 'Test-Protokoll',
       thereIsNoPreviewAvailableForThisAttachment: 'Für diesen Anhang ist keine Vorschau verfügbar.',
@@ -536,7 +522,6 @@ export default {
       archiveCard_title: 'Karte archivieren',
       archiveCards: 'Karten archivieren',
       archiveCards_title: 'Karten archivieren',
-      assignAsOwner: 'Als Eigentümer zuweisen',
       back: 'Zurück',
       cancel: 'Abbrechen',
       changePassword: 'Passwort ändern',
@@ -617,10 +602,6 @@ export default {
       logOut_title: 'Ausloggen',
       logOutNow: 'Jetzt abmelden',
       makeCover_title: 'Als Vorschau festlegen',
-      makeProjectPrivate: 'Projekt privat machen',
-      makeProjectPrivate_title: 'Projekt privat machen',
-      makeProjectShared: 'Projekt freigeben',
-      makeProjectShared_title: 'Projekt freigeben',
       move: 'Verschieben',
       moveCard_title: 'Karte bewegen',
       moveList_title: 'Liste verschieben',

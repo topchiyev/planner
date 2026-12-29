@@ -8,7 +8,7 @@
  * /projects/{id}:
  *   get:
  *     summary: Get project details
- *     description: Retrieves comprehensive project information, including boards, board memberships, and other related data.
+ *     description: Returns authorized project details and visible boards. Discovery-only readers receive only id and name with empty includes.
  *     tags:
  *       - Projects
  *     operationId: getProject
@@ -32,14 +32,7 @@
  *                 - included
  *               properties:
  *                 item:
- *                   allOf:
- *                     - $ref: '#/components/schemas/Project'
- *                     - type: object
- *                       properties:
- *                         isFavorite:
- *                           type: boolean
- *                           description: Whether the project is marked as favorite by the current user
- *                           example: true
+ *                   $ref: '#/components/schemas/ReadableProject'
  *                 included:
  *                   type: object
  *                   required:

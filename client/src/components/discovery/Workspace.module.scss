@@ -1,6 +1,5 @@
 :global(#app) {
   .workspace,
-  .switcher,
   .dialog {
     color: var(--text);
     font: 15px/1.45 var(--ui-font);
@@ -16,8 +15,6 @@
     isolation: isolate;
   }
 
-  .switcher,
-  .title,
   .tabs,
   .tools,
   .tab,
@@ -38,35 +35,11 @@
     min-width: 0;
   }
 
-  .switcher {
-    flex: 1;
-    font-size: 16px;
-    gap: 0;
+  .dialog :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
   }
 
-  .project {
-    color: var(--text-muted);
-    max-width: 42%;
-    padding: 8px;
-    &:hover {
-      color: var(--selection-text);
-    }
-    &::after {
-      content: "/";
-      margin-left: 16px;
-      color: var(--field-border);
-    }
-  }
-
-  .project,
-  .title span {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .title,
   .icon,
   .link,
   .back,
@@ -95,12 +68,6 @@
     &:disabled {
       cursor: default;
     }
-  }
-
-  .title {
-    font-weight: 700;
-    padding: 7px;
-    max-width: 100%;
   }
 
   .icon {
@@ -480,8 +447,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .rail,
-    .context,
-    .project {
+    .context {
       display: none;
     }
     .mobile {
@@ -509,6 +475,18 @@
     }
     .reading {
       padding: 16px 0 36px;
+    }
+  }
+  @media (max-height: 520px) {
+    .tabs {
+      max-height: 30dvh;
+      overflow-y: auto;
+    }
+    .tab {
+      min-height: 44px;
+    }
+    .results {
+      max-height: 35dvh;
     }
   }
   @media (max-width: 570px) {
@@ -547,11 +525,6 @@
       max-width: none;
       margin: auto 0 0;
       border-radius: 14px 14px 0 0;
-    }
-    .title {
-      font-size: 15px;
-      gap: 3px;
-      padding: 5px 1px;
     }
     .tabs {
       flex-wrap: wrap;

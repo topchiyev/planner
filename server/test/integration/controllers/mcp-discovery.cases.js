@@ -2,18 +2,88 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 
 const { destroy } = require('../../../discovery');
+const { fixture } = require('../../helpers/discovery');
+
+const call = async (client, name, args) => {
+  const response = await client.callTool({ name, arguments: args });
+  assert.ok(!response.isError, response.content[0].text);
+  return response.structuredContent;
+};
+const deny = async (client, name, args) => {
+  assert.equal((await client.callTool({ name, arguments: args })).isError, true);
+};
+
+const checkScope = async (http, stdio, manager) => {
+  // Keep the same grants across promotions, demotions and independent memberships.
+  const sample = await fixture();
+  const { board } = await Board.qm.createOne(
+    { projectId: sample.project.id, name: 'Restricted', position: 100 },
+    { user: sample.manager },
+  );
+  const list = await List.create({
+    boardId: board.id,
+    type: List.Types.ACTIVE,
+    name: 'Restricted',
+    position: 100,
+  }).fetch();
+  const boardArgs = { type: 'board', id: board.id };
+  const investigation = { discoveryId: sample.discoveryId };
+  const checkAccess = (canBoard, canInvestigate) =>
+    Promise.all(
+      [http, stdio].map(async (client) => {
+        await (canBoard ? call : deny)(client, 'get_record', boardArgs);
+        await (canInvestigate ? call : deny)(client, 'get_discovery', investigation);
+      }),
+    );
+  await checkAccess(true, true);
+  const reader = await call(stdio, 'get_discovery', investigation);
+  assert.equal(reader.item.isManager, false);
+  assert.equal(reader.item.isMember, false);
+  await deny(stdio, 'create_card', {
+    listId: list.id,
+    name: 'No implicit editing',
+    type: 'project',
+    position: 1,
+    idempotencyKey: randomUUID(),
+  });
+  assert.equal(await Card.count({ listId: list.id }), 0);
+  await deny(http, 'save_discovery_topic', {
+    ...investigation,
+    expectedRevision: reader.item.revision,
+    idempotencyKey: randomUUID(),
+    data: { title: 'No implicit participation' },
+  });
+  await deny(stdio, 'create_discovery', {
+    data: { projectId: sample.project.id, title: 'No implicit management' },
+    idempotencyKey: randomUUID(),
+  });
+  try {
+    await User.qm.updateOne(manager.id, { role: User.Roles.PROJECT_OWNER });
+    await checkAccess(false, false);
+    const membership = await BoardMembership.qm.createOne({
+      projectId: sample.project.id,
+      boardId: board.id,
+      userId: manager.id,
+      role: BoardMembership.Roles.VIEWER,
+    });
+    await checkAccess(true, false);
+    await sample.run('addMember', { userId: manager.id });
+    await checkAccess(true, true);
+    await BoardMembership.destroyOne(membership.id);
+    await checkAccess(false, true);
+    const shell = await call(stdio, 'get_record', { type: 'project', id: sample.project.id });
+    assert.deepEqual(Object.keys(shell).sort(), ['id', 'name', 'url']);
+    await sample.run('removeMember', { userId: manager.id });
+    await checkAccess(false, false);
+  } finally {
+    await User.qm.updateOne(manager.id, { role: User.Roles.ADMIN });
+  }
+  await checkAccess(true, true);
+};
 
 // Two independently authorized connections for one account, including stdio's
 // default workspace:read grant. Bytes travel only in MCP tool calls.
-module.exports = async (http, stdio, projectId, manager) => {
-  const call = async (client, name, args) => {
-    const response = await client.callTool({ name, arguments: args });
-    assert.ok(!response.isError, response.content[0].text);
-    return response.structuredContent;
-  };
-  const deny = async (client, name, args) => {
-    assert.equal((await client.callTool({ name, arguments: args })).isError, true);
-  };
+const discoveryRoundTrip = async (http, stdio, projectId, manager) => {
   const created = await call(http, 'create_discovery', {
     data: { projectId, title: 'Registration' },
     idempotencyKey: randomUUID(),
@@ -121,3 +191,5 @@ module.exports = async (http, stdio, projectId, manager) => {
   await httpDenied();
   await stdioDenied();
 };
+
+module.exports = { checkScope, discoveryRoundTrip };

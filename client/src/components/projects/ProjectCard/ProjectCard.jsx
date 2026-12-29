@@ -16,7 +16,6 @@ import selectors from '../../../selectors';
 import entryActions from '../../../entry-actions';
 import Paths from '../../../constants/Paths';
 import { ProjectBackgroundTypes } from '../../../constants/Enums';
-import UserAvatar from '../../users/UserAvatar';
 
 import styles from './ProjectCard.module.scss';
 import globalStyles from '../../../styles.module.scss';
@@ -27,37 +26,24 @@ const Sizes = {
 };
 
 const ProjectCard = React.memo(
-  ({ id, size, isActive, withDescription, withTypeIndicator, withFavoriteButton, className }) => {
-    const selectProjectById = useMemo(() => selectors.makeSelectProjectById(), []);
-
-    const selectFirstBoardIdByProjectId = useMemo(
-      () => selectors.makeSelectFirstBoardIdByProjectId(),
-      [],
-    );
+  ({ id, size, isActive, withDescription, withFavoriteButton, className }) => {
+    const selectProjectById = useMemo(() => selectors.makeSelectProjectCardById(), []);
 
     const selectNotificationsTotalByProjectId = useMemo(
       () => selectors.makeSelectNotificationsTotalByProjectId(),
       [],
     );
 
-    const selectProjectManagerById = useMemo(() => selectors.makeSelectProjectManagerById(), []);
     const selectBackgroundImageById = useMemo(() => selectors.makeSelectBackgroundImageById(), []);
 
     const project = useSelector((state) => selectProjectById(state, id));
-    const firstBoardId = useSelector((state) => selectFirstBoardIdByProjectId(state, id));
 
     const notificationsTotal = useSelector((state) =>
       selectNotificationsTotalByProjectId(state, id),
     );
 
-    const ownerProjectManager = useSelector(
-      (state) =>
-        project.ownerProjectManagerId &&
-        selectProjectManagerById(state, project.ownerProjectManagerId),
-    );
-
     const backgroundImageUrl = useSelector((state) => {
-      if (!project.backgroundType || project.backgroundType !== ProjectBackgroundTypes.IMAGE) {
+      if (project?.backgroundType !== ProjectBackgroundTypes.IMAGE) {
         return null;
       }
 
@@ -80,10 +66,14 @@ const ProjectCard = React.memo(
       );
     }, [project, dispatch]);
 
+    if (!project) {
+      return null;
+    }
+
     const gradientClass =
       project.backgroundType === ProjectBackgroundTypes.GRADIENT &&
       globalStyles[`background${upperFirst(camelCase(project.backgroundGradient))}`];
-    const withSidebar = withTypeIndicator || (withFavoriteButton && !project.isHidden);
+    const canFavorite = withFavoriteButton && !project.isHidden && project.isFavorite !== undefined;
 
     return (
       <div
@@ -96,14 +86,7 @@ const ProjectCard = React.memo(
           project.isHidden && styles.wrapperHidden,
         )}
       >
-        <Link
-          to={
-            firstBoardId
-              ? Paths.BOARDS.replace(':id', firstBoardId)
-              : Paths.PROJECTS.replace(':id', id)
-          }
-          className={styles.content}
-        >
+        <Link to={Paths.PROJECTS.replace(':id', id)} className={styles.content}>
           <div
             className={classNames(styles.cover, gradientClass)}
             style={{
@@ -114,33 +97,15 @@ const ProjectCard = React.memo(
             <span className={styles.notifications}>{notificationsTotal}</span>
           )}
           <div
-            className={classNames(styles.information, withSidebar && styles.informationWithSidebar)}
+            className={classNames(styles.information, canFavorite && styles.informationWithSidebar)}
           >
             <div className={styles.title}>{project.name}</div>
             {withDescription && project.description && (
               <div className={styles.description}>{project.description}</div>
             )}
           </div>
-          {withTypeIndicator && (
-            <div
-              className={classNames(
-                styles.typeIndicator,
-                ownerProjectManager && styles.typeIndicatorWithUser,
-              )}
-            >
-              {ownerProjectManager ? (
-                <UserAvatar id={ownerProjectManager.userId} size="small" />
-              ) : (
-                <Icon
-                  fitted
-                  name="group"
-                  className={classNames(styles.icon, styles.typeIndicatorIcon)}
-                />
-              )}
-            </div>
-          )}
         </Link>
-        {withFavoriteButton && !project.isHidden && (
+        {canFavorite && (
           <button
             type="button"
             aria-label={`★ ${project.name}`}
@@ -168,7 +133,6 @@ ProjectCard.propTypes = {
   size: PropTypes.oneOf(Object.values(Sizes)),
   isActive: PropTypes.bool,
   withDescription: PropTypes.bool,
-  withTypeIndicator: PropTypes.bool,
   withFavoriteButton: PropTypes.bool,
   className: PropTypes.string.isRequired,
 };
@@ -177,7 +141,6 @@ ProjectCard.defaultProps = {
   size: Sizes.LARGE,
   isActive: undefined,
   withDescription: false,
-  withTypeIndicator: false,
   withFavoriteButton: false,
 };
 

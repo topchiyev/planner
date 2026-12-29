@@ -3,21 +3,44 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
-import { call, put, select } from 'redux-saga/effects';
+import { call, put, race, select, take } from 'redux-saga/effects';
 
 import request from '../request';
 import requests from '../requests';
 import selectors from '../../../selectors';
 import actions from '../../../actions';
 import api from '../../../api';
+import { isAccessChange, snapshotInterrupted } from './access-snapshot';
+
+function* fetchSnapshot() {
+  const { item: bootstrap } = yield call(request, api.getBootstrap);
+  const core = yield call(requests.fetchCore);
+  return { bootstrap, ...core };
+}
+
+// The project roster, active board and inbox come from separate requests.
+// Never publish a snapshot spanning a live change to our access.
+function* fetchCurrentSnapshot(userId) {
+  while (true) {
+    const { snapshot, interrupted } = yield race({
+      snapshot: call(fetchSnapshot),
+      interrupted: take(snapshotInterrupted),
+      changed: take((action) => isAccessChange(action, userId)),
+    });
+    if (interrupted) return null;
+    if (snapshot) return snapshot;
+  }
+}
 
 export function* handleSocketDisconnect() {
   yield put(actions.handleSocketDisconnect());
 }
 
 export function* handleSocketReconnect() {
-  const { boardId } = yield select(selectors.selectPath);
   const currentUserId = yield select(selectors.selectCurrentUserId);
+  // Initialization owns retries until the first authenticated snapshot lands.
+  if (!currentUserId) return;
+  const { boardId } = yield select(selectors.selectPath);
 
   yield put(actions.handleSocketReconnect.fetchCore(currentUserId, boardId));
 
@@ -47,9 +70,12 @@ export function* handleSocketReconnect() {
   let notifications;
 
   try {
-    ({ item: bootstrap } = yield call(request, api.getBootstrap));
+    const snapshot = yield call(fetchCurrentSnapshot, currentUserId);
+    if (!snapshot) return;
 
     ({
+      bootstrap,
+      config,
       user,
       board,
       webhooks,
@@ -72,7 +98,7 @@ export function* handleSocketReconnect() {
       customFields,
       customFieldValues,
       notifications,
-    } = yield call(requests.fetchCore));
+    } = snapshot);
   } catch {
     return;
   }

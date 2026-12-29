@@ -9,6 +9,10 @@ module.exports = {
       type: 'ref',
       required: true,
     },
+    deferFileCleanup: {
+      type: 'boolean',
+      defaultsTo: false,
+    },
   },
 
   async fn(inputs) {
@@ -33,7 +37,13 @@ module.exports = {
       boardId: boardIdOrIds,
     });
 
-    const cardIds = await sails.helpers.lists.deleteRelated(lists);
+    // Like lists.deleteRelated, but pass the deferred file cleanup through
+    // to the caller so an aborted board transaction never removes files.
+    const cards = await Card.qm.delete({ listId: sails.helpers.utils.mapRecords(lists) });
+    const uploadedFiles = await sails.helpers.cards.deleteRelated.with({
+      recordOrRecords: cards,
+      deferFileCleanup: inputs.deferFileCleanup,
+    });
 
     await Action.qm.update(
       {
@@ -44,6 +54,6 @@ module.exports = {
       },
     );
 
-    return { boardMemberships, cardIds };
+    return { boardMemberships, cardIds: sails.helpers.utils.mapRecords(cards), uploadedFiles };
   },
 };

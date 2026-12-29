@@ -29,10 +29,7 @@ describe('Board ticketing', function ticketing() {
       email: 'tickets@example.test',
     });
     token = await authorize(user);
-    ({ project } = await Project.qm.createOne(
-      { name: 'Tickets', type: Project.Types.PRIVATE },
-      { user },
-    ));
+    ({ project } = await Project.qm.createOne({ name: 'Tickets' }, { user }));
   });
 
   const api = (method, path, auth = token) =>

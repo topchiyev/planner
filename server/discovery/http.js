@@ -18,6 +18,7 @@ const handlers = {
   create: ({ currentUser, body, currentSession }) =>
     service.execute(currentUser, null, 'create', body, {
       channel: currentSession ? 'browser' : 'api',
+      creationKey: body?.creationKey,
     }),
   show: ({ currentUser, params, query }) => service.read(currentUser, params.id, query),
   command: ({ currentUser, params, body, currentSession }) => {

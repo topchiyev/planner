@@ -3,90 +3,47 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const { transaction } = require('../../../db/mongo');
+
 module.exports = {
   inputs: {
-    values: {
-      type: 'ref',
-      required: true,
-    },
-    actorUser: {
-      type: 'ref',
-      required: true,
-    },
-    webhooks: {
-      type: 'ref',
-    },
-    request: {
-      type: 'ref',
-    },
+    values: { type: 'ref', required: true },
+    actorUser: { type: 'ref', required: true },
+    request: { type: 'ref' },
   },
-
   exits: {
-    projectInValuesMustBePrivate: {},
+    projectNotFound: {},
+    userNotFound: {},
     userInValuesMustBeAdminOrProjectOwner: {},
     userAlreadyProjectManager: {},
   },
 
-  async fn(inputs) {
-    const { values } = inputs;
-
-    if (values.project.ownerProjectManagerId) {
-      throw 'projectInValuesMustBePrivate';
-    }
-
-    if (!sails.helpers.users.isAdminOrProjectOwner(values.user)) {
-      throw 'userInValuesMustBeAdminOrProjectOwner';
-    }
-
-    let projectManager;
+  async fn({ values, actorUser, request }) {
+    const projectId = values.project.id;
+    let grant;
     try {
-      projectManager = await ProjectManager.qm.createOne({
-        projectId: values.project.id,
-        userId: values.user.id,
+      grant = await transaction(async () => {
+        const actor = await Project.qm.lockAccount(actorUser.id);
+        if (!(await Project.qm.lockRoster(projectId, actor))) throw new Error('projectNotFound');
+        const user = await Project.qm.lockAccount(values.user.id);
+        if (!user) throw new Error('userNotFound');
+        if (!sails.helpers.users.isAdminOrProjectOwner(user)) throw new Error('ineligible');
+        const projectManager = await ProjectManager.qm.createOne({ projectId, userId: user.id });
+        return { projectManager, user };
       });
     } catch (error) {
-      if (error.code === 'E_UNIQUE') {
-        throw 'userAlreadyProjectManager';
-      }
-
+      if (error.code === 'E_UNIQUE') throw 'userAlreadyProjectManager';
+      if (error.message === 'projectNotFound') throw 'projectNotFound';
+      if (error.message === 'userNotFound') throw 'userNotFound';
+      if (error.message === 'ineligible') throw 'userInValuesMustBeAdminOrProjectOwner';
       throw error;
     }
-
-    const scoper = sails.helpers.projects.makeScoper.with({
-      record: values.project,
+    await sails.helpers.projectManagers.publishCreation.with({
+      ...grant,
+      project: values.project,
+      actorUser,
+      request,
     });
-
-    const projectRelatedUserIds = await scoper.getProjectRelatedUserIds();
-
-    projectRelatedUserIds.forEach((userId) => {
-      sails.sockets.broadcast(
-        `user:${userId}`,
-        'projectManagerCreate',
-        {
-          item: projectManager,
-          included: {
-            users: [sails.helpers.users.presentOne(values.user, {})], // FIXME: hack
-          },
-        },
-        inputs.request,
-      );
-    });
-
-    const { webhooks = await Webhook.qm.getAll() } = inputs;
-
-    sails.helpers.utils.sendWebhooks.with({
-      webhooks,
-      event: Webhook.Events.PROJECT_MANAGER_CREATE,
-      buildData: () => ({
-        item: projectManager,
-        included: {
-          users: [sails.helpers.users.presentOne(values.user)],
-          projects: [values.project],
-        },
-      }),
-      user: inputs.actorUser,
-    });
-
-    return projectManager;
+    return grant.projectManager;
   },
 };

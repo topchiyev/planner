@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'semantic-ui-react';
 
@@ -12,7 +12,7 @@ import ConfirmationStep from '../common/ConfirmationStep';
 import selectors from '../../selectors';
 import ActionTypes from '../../constants/ActionTypes';
 import Paths from '../../constants/Paths';
-import { deleteDiscovery } from '../../api/discoveries';
+import { useDiscoveryDeletion } from './DiscoveryDeletion';
 import { useDiscovery } from './useDiscovery';
 import useLeaveGuard from './useLeaveGuard';
 import Brief from './Brief';
@@ -168,29 +168,11 @@ function Settings({ command }) {
     run,
   } = useDiscovery();
   const { status } = item;
-  const token = useSelector(selectors.selectAccessToken);
   const dispatch = useDispatch();
-  const navigate = useNavigate();
+  const { status: deletion, remove } = useDiscoveryDeletion();
   const [editing, setEditing] = useState(false);
   const ConfirmationPopup = usePopup(ConfirmationStep);
-  const [deletion, setDeletion] = useState('');
   const disabled = busy || deletion === 'pending';
-  useLeaveGuard({ busy: deletion === 'pending' });
-  useEffect(() => {
-    if (deletion === 'done') navigate(Paths.DISCOVERIES, { replace: true });
-  }, [deletion, navigate]);
-
-  const remove = async () => {
-    setDeletion('pending');
-    try {
-      await deleteDiscovery(item, { Authorization: `Bearer ${token}` });
-      setDeletion('done');
-    } catch {
-      setDeletion('failed');
-    } finally {
-      dispatch({ type: ActionTypes.DISCOVERIES_REFRESH });
-    }
-  };
 
   const save = async (data) => {
     await run('settings', data);
@@ -241,7 +223,7 @@ function Settings({ command }) {
           buttonContent="discovery.deleteDiscovery"
           typeValue={item.title.length <= 128 ? item.title : item.id}
           typeContent="discovery.confirmValue"
-          onConfirm={remove}
+          onConfirm={() => remove(item)}
         >
           <Button negative disabled={disabled}>
             {t('discovery.deleteDiscovery')}

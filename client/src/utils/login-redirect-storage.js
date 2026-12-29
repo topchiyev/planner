@@ -20,13 +20,7 @@ const KEY = 'planner:loginRedirect';
 // Restorable destinations only: the ones Root renders and the core fetch can
 // resolve from the path. /login would loop, and the root path is where a login
 // lands anyway.
-const RESTORABLE_PATHS = [
-  Paths.PROJECTS,
-  Paths.BOARDS,
-  Paths.CARDS,
-  Paths.DISCOVERIES,
-  Paths.DISCOVERY,
-];
+const RESTORABLE_PATHS = [Paths.PROJECTS, Paths.BOARDS, Paths.CARDS, Paths.DISCOVERY];
 
 const isRestorable = (location) => {
   if (typeof location !== 'string' || location[0] !== '/') {

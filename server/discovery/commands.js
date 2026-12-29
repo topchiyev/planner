@@ -1,5 +1,7 @@
 const { collection, generateIds, sessionOptions, transaction } = require('../db/mongo');
 const { check } = require('./errors');
+const tabs = require('../project-tabs');
+const creation = require('../project-creation');
 const { scope, present, validId } = require('./access');
 const { journal, kinds } = require('./journal');
 const workspace = require('./workspace');
@@ -81,7 +83,7 @@ const lockManager = async (user, projectId) => {
   check(result.matchedCount, 404, 'Project not found');
 };
 
-const create = async (user, data) => {
+const create = async (user, data, creationKey) => {
   const { projectId, title, description = '', objective = '', scope: bounds = '' } = data;
   check(validId(projectId) && typeof title === 'string' && title.trim() && title.length <= 256);
   check(
@@ -89,13 +91,24 @@ const create = async (user, data) => {
       (value) => typeof value === 'string' && value.length <= 65536,
     ),
   );
-  await lockManager(user, projectId);
-  const locked = await collection('project').updateOne(
-    { _id: projectId },
-    { $inc: { discovery_guard: 1 } },
-    sessionOptions(),
-  );
-  check(locked.matchedCount, 404, 'Project not found');
+  if (creationKey === undefined) await lockManager(user, projectId);
+  const receipt = await creation.begin({
+    userId: user.id,
+    projectId,
+    kind: 'discovery',
+    key: creationKey,
+    payload: { title, description, objective, scope: bounds },
+  });
+  const project = await Project.qm.getOneById(projectId);
+  check(project, 404, 'Project not found');
+  if (receipt.id) {
+    const existing = await collection('discovery').findOne(
+      { _id: receipt.id, projectId },
+      { ...sessionOptions(), projection: { revision: 1 } },
+    );
+    check(existing, 404, 'Discovery not found');
+    return { replay: { id: receipt.id, revision: existing.revision, result: { id: receipt.id } } };
+  }
   const [id] = await generateIds(1);
   const row = {
     _id: id,
@@ -109,9 +122,11 @@ const create = async (user, data) => {
     createdAt: new Date(),
   };
   await collection('discovery').insertOne(row, sessionOptions());
+  await tabs.place(projectId, { type: 'discovery', id });
+  await receipt.finish(id);
   return {
     discovery: present(row),
-    project: await Project.qm.getOneById(projectId),
+    project,
     isMember: true,
     isManager: true,
     canInvite: sails.helpers.users.isAdminOrProjectOwner(user),
@@ -140,7 +155,7 @@ const execute = async (actor, id, action, data = {}, options = {}) => {
   const response = await transaction(async () => {
     const user = await lockActor(actor);
     const creating = action === 'create';
-    const access = creating ? await create(user, data) : await scope(user, id);
+    const access = creating ? await create(user, data, options.creationKey) : await scope(user, id);
     if (!creating) {
       if (access.isManager) await lockManager(user, access.discovery.projectId);
       authorize({ ...access, user }, action, data);
@@ -151,6 +166,7 @@ const execute = async (actor, id, action, data = {}, options = {}) => {
       );
     }
     if (options.revalidateGrant) await options.revalidateGrant();
+    if (access.replay) return { ids: [], outcome: access.replay };
     const { ctx, commit, alerts } = journal(
       access,
       user,
@@ -189,6 +205,7 @@ const destroy = async (actor, id, { expectedRevision, confirm }) => {
       sessionOptions(),
     );
     check(removed.deletedCount, 409);
+    await tabs.touch(access.discovery.projectId);
     const released = await files.cleanup(id);
     // Session queries must be sequential.
     // eslint-disable-next-line no-restricted-syntax

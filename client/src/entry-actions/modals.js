@@ -34,13 +34,10 @@ const openUserSettingsModal = () => ({
   },
 });
 
-const openAddProjectModal = (defaultProjectType) => ({
+const openAddProjectModal = () => ({
   type: EntryActionTypes.MODAL_OPEN,
   payload: {
     type: ModalTypes.ADD_PROJECT,
-    params: {
-      defaultType: defaultProjectType,
-    },
   },
 });
 

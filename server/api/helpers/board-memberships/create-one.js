@@ -5,6 +5,7 @@
 
 const { v4: uuid } = require('uuid');
 
+const { transaction } = require('../../../db/mongo');
 const normalizeValues = require('../../../utils/normalize-values');
 
 module.exports = {
@@ -27,6 +28,8 @@ module.exports = {
   },
 
   exits: {
+    boardNotFound: {},
+    userNotFound: {},
     userAlreadyBoardMember: {},
   },
 
@@ -41,13 +44,29 @@ module.exports = {
       values,
     );
 
-    let boardMembership;
+    let grant;
     try {
-      boardMembership = await BoardMembership.qm.createOne({
-        ...normalizedValues,
-        projectId: values.board.projectId,
-        boardId: values.board.id,
-        userId: values.user.id,
+      grant = await transaction(async () => {
+        const projectId = inputs.project.id;
+        const actor = await Project.qm.lockAccount(inputs.actorUser.id);
+        // Board deletion also writes the project. Recheck both the board and
+        // the manager grant after acquiring that same serialization point.
+        if (!(await Project.qm.lockRoster(projectId, actor))) return null;
+        const board = await Board.qm.getOneById(values.board.id);
+        if (board?.projectId !== projectId) return null;
+        if (!(await sails.helpers.users.isProjectManager(actor.id, projectId))) return null;
+        if (actor.id !== values.user.id && !sails.helpers.users.isAdminOrProjectOwner(actor)) {
+          return null;
+        }
+        const user = await Project.qm.lockAccount(values.user.id);
+        if (!user) return { user: null };
+        const membership = await BoardMembership.qm.createOne({
+          ...normalizedValues,
+          projectId,
+          boardId: board.id,
+          userId: user.id,
+        });
+        return { membership, user };
       });
     } catch (error) {
       if (error.code === 'E_UNIQUE') {
@@ -57,6 +76,11 @@ module.exports = {
       throw error;
     }
 
+    if (!grant) throw 'boardNotFound';
+    if (!grant.user) throw 'userNotFound';
+    const { membership: boardMembership, user } = grant;
+
+    sails.sockets.broadcast(`user:${boardMembership.userId}`, 'discoveryUpdate', {});
     sails.sockets.broadcast(
       `user:${boardMembership.userId}`,
       'boardMembershipCreate',
@@ -76,7 +100,7 @@ module.exports = {
           {
             item: boardMembership,
             included: {
-              users: [sails.helpers.users.presentOne(values.user, {})], // FIXME: hack
+              users: [sails.helpers.users.presentOne(user, {})], // FIXME: hack
             },
           },
           inputs.request,
@@ -94,7 +118,7 @@ module.exports = {
       buildData: () => ({
         item: boardMembership,
         included: {
-          users: [sails.helpers.users.presentOne(values.user)],
+          users: [sails.helpers.users.presentOne(user)],
           projects: [inputs.project],
           boards: [values.board],
         },

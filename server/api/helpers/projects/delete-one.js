@@ -24,16 +24,12 @@ module.exports = {
   },
 
   async fn(inputs) {
-    const boardsTotal = await sails.helpers.projects.getBoardsTotalById(inputs.record.id);
-
-    if (boardsTotal > 0) {
-      throw 'mustNotHaveBoards';
-    }
-
     let project;
     try {
-      project = await Project.qm.deleteOne(inputs.record.id);
+      project = await Project.qm.deleteOne(inputs.record.id, inputs.actorUser.id);
     } catch (error) {
+      if (error.message === 'projectNotFound') return null;
+      if (error.message === 'mustNotHaveBoards') throw 'mustNotHaveBoards';
       if (error.message === 'mustNotHaveDiscoveries') throw 'mustNotHaveDiscoveries';
       throw error;
     }

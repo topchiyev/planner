@@ -8,14 +8,6 @@ describe('Notification delivery', () => {
   let originalMakeTransporter;
 
   before(async () => {
-    const [projectId, boardId, listId, cardId] = await sails.helpers.utils.generateIds(4);
-    context = {
-      project: { id: projectId, name: 'Project' },
-      board: { id: boardId, name: 'Board' },
-      list: { id: listId, name: 'List' },
-      webhooks: [],
-    };
-
     const creatorUser = await User.qm.createOne({
       email: 'creator@notification-delivery.test',
       name: 'Creator',
@@ -27,10 +19,35 @@ describe('Notification delivery', () => {
       role: User.Roles.BOARD_USER,
       language: 'en-US',
     });
+    const { project } = await Project.qm.createOne({ name: 'Project' }, { user: creatorUser });
+    const { board } = await Board.qm.createOne(
+      { projectId: project.id, name: 'Board', position: 100 },
+      { user: creatorUser },
+    );
+    await BoardMembership.qm.createOne({
+      projectId: project.id,
+      boardId: board.id,
+      userId: recipient.id,
+      role: BoardMembership.Roles.VIEWER,
+    });
+    const list = await List.create({
+      boardId: board.id,
+      type: List.Types.ACTIVE,
+      name: 'List',
+      position: 100,
+    }).fetch();
+    const card = await Card.create({
+      boardId: board.id,
+      listId: list.id,
+      type: Card.Types.PROJECT,
+      name: '<Card>',
+      position: 100,
+    }).fetch();
+    context = { project, board, list, webhooks: [] };
     values = {
       userId: recipient.id,
       creatorUser,
-      card: { id: cardId, boardId, name: '<Card>' },
+      card,
       type: Notification.Types.ADD_MEMBER_TO_CARD,
       data: { card: { name: '<Card>' } },
     };

@@ -41,6 +41,12 @@ Preflight also refuses a Planka source whose normal restart could change its dat
 
 A passing preflight reports the state at check time. It does not take a migration lock or copy data.
 
+## Review administrator access before importing
+
+**All Planner administrators will have full project read access**, including projects that were private in Planka. This includes board content, files and shared work available through authorized integrations. Read access alone does not grant editing, participation or access to another person's unsubmitted drafts. Former owners remain managers, with no special ownership rights. Review the audience and obtain authorization before proceeding.
+
+The full capture, not `--detect` or `--preflight`, validates each owner against a manager of that same project and requires managers to reference existing accounts. Missing managers or board placements stop the import. The source catalog and raw project rows, including former owner links, stay intact in the protected `server/.planner-migration/planka-snapshot.ndjson`. Planner stores no project owner field. It keeps IDs, manager and membership rows, and board positions; it initializes each project's tab revision to zero and ranks boards in position then ID order. Publication verifies these mapped records, not a byte-for-byte copy of the old project schema.
+
 ## Run the migration
 
 1. Back up PostgreSQL and its matching Planka storage. Stop or fence all **other** writers to the source database and file namespace (workers, direct integrations, and other Planka replicas). Leave the selected Planka service and its PostgreSQL available; the migrator stops or pauses only the selected app. Keep Planner stopped and reserve its dedicated MongoDB and file storage for this run. For S3, provision separate buckets, and keep the destination empty and free of other writers. The source credentials need read access and the destination credentials need list, read, and write access. Conditional writes must be supported.
@@ -53,7 +59,14 @@ A passing preflight reports the state at check time. It does not take a migratio
    ```
 
    The confirmation means no other writer can access the source during the copy. The command compares two read-only PostgreSQL snapshots, verifies file bodies and references, and blocks Planner until the import commits. It starts the original Planka service and the bundled Planner runner, then checks both configured URLs. The Planner runner stays up as a detached process by default. To have the migrator start a dedicated systemd service instead, set `PLANNER_MIGRATION_SYSTEMD_UNIT` to a `planner*.service` unit with the bundle root as `WorkingDirectory`. Configure the unit to run `run.sh` as the Planner service account with access to the published media and the committed marker.
-4. Sign in to Planner with the same password and TOTP. Existing browser sessions and trusted-device grants are **not** activated in Planner; sign in again. API-key hashes and ordinary integration settings are copied. Planka and Planner do not sync, and integrations configured in both may send notifications or webhooks independently.
+4. **If there are formerly private projects**, expect a nonzero exit at `verified` before any database or media publication. The command reports the affected count and an acknowledgement token, not project names. It restores the source's prior running state. Keep other writers fenced and Planner stopped. Review the protected capture; the import will use this snapshot, not any later changes in Planka. To accept administrator access for exactly this run and capture, use the token from the warning:
+
+   ```sh
+   node scripts/migrate-planka.mjs --resume --acknowledge-admin-access <capture-token>
+   ```
+
+   Replace `<capture-token>` with the printed value. A bare `--resume` repeats the warning until approval. A wrong or stale token will not publish. If you decline or need a new capture, use `--abort` before publication. No acknowledgement is needed when no projects have owners.
+5. Sign in to Planner with the same password and TOTP. Existing browser sessions and trusted-device grants are **not** activated in Planner; sign in again. API-key hashes and ordinary integration settings are copied. Planka and Planner do not sync, and integrations configured in both may send notifications or webhooks independently.
 
 The protected journal in `server/.planner-migration/` retains the source record snapshot (including retired notification-service records and old authentication records), custom terms if present, and file checksums. These records are not exposed by Planner. Restrict access and backups of that directory as you would access to the source database. Do not publish or commit the files. The migration does not print source records or credentials.
 
@@ -62,8 +75,9 @@ By default, a missing referenced file fails capture. If originals or thumbnails 
 ## Recover an interrupted run
 
 - **Capture incomplete:** Run `node scripts/migrate-planka.mjs --abort` with the original source and target configuration. It restores the prior source running state if necessary and discards the incomplete staging directory. Fix the reported problem before trying a new migration.
-- **Verified or publishing:** Run `node scripts/migrate-planka.mjs --resume` with the original configuration. It checks the staged manifests, continues from the same records and file checksums, and refuses unexpected destination state. Do not initialize or clean up the database by hand. `--abort` refuses once publication has begun.
+- **Verified or publishing:** Approval is recorded with the transition to `publishing` and checked against the protected journal and database guard on recovery. It cannot be supplied retroactively for an unapproved publication. Run `node scripts/migrate-planka.mjs --resume` with the original configuration. It checks the staged manifests, continues from the same records and file checksums, and refuses unexpected destination state. Do not initialize or clean up the database by hand. `--abort` refuses once publication has begun.
 - **Committed but a health check failed:** Fix the endpoint or startup problem, then run `node scripts/migrate-planka.mjs --start-only`. This does not reimport data. The protected `planner-start.log` in the journal contains Planner launch diagnostics. If the source cannot be safely restarted automatically, recover it using the original deployment's normal lifecycle and check its startup settings.
+- **Older journal from before unified projects:** An unpublished `verified` capture must pass the new mapping and approval checks. Older `publishing` or `committed` runs lack the matching receipt; `--resume` and `--start-only` cannot finish them under the new policy. Keep Planner stopped. Recover an interrupted publication with the matching old bundle and paired backups in isolation, then follow the native project upgrade procedure for an existing installation. For an already committed old import, use the native upgrade directly. Do not mix releases or edit the guard or journal.
 - **Abrupt process termination:** If `server/.planner-lifecycle.lock` remains, verify its recorded PID is no longer a live migration or Planner runner, there is no surviving child process, and no other operator is working on the bundle. Only then remove that stale lock and use the appropriate recovery command above. Never remove the journal or the MongoDB guard to force startup.
 
 A migrated destination is never an acceptable input for a second migration. See `bash scripts/test-planka-migration.sh` for a disposable qualification using the official Compose image and a natively built Planner bundle. It requires Docker Compose, `rsync`, `curl`, and `jq` in addition to the normal build tools.

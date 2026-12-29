@@ -1,9 +1,14 @@
 const { isId } = require('../utils/validators');
+const { hasFullProjectRead } = require('../utils/workspace-access');
 const { collection, sessionOptions } = require('../db/mongo');
 const { check } = require('./errors');
 
 const validId = (id) => typeof id === 'string' && isId(id);
-const present = ({ _id: id, ...value }) => ({ id, ...value });
+const present = (row) => {
+  const { _id: id, ...value } = row;
+  delete value.navigation_rank;
+  return { id, ...value };
+};
 
 const scope = async (user, id) => {
   check(validId(id), 404, 'Discovery not found');
@@ -18,7 +23,7 @@ const scope = async (user, id) => {
     { discoveryId: id, userId: user.id },
     sessionOptions(),
   ));
-  const full = isManager || (actor.role === User.Roles.ADMIN && !project.ownerProjectManagerId);
+  const full = await hasFullProjectRead(actor, project, isManager);
   check(full || isMember, 404, 'Discovery not found');
   return {
     discovery: present(row),

@@ -22,7 +22,7 @@ const searchCases = require('./mcp-search.cases');
 const stdioCases = require('./mcp-stdio.cases');
 const fileCases = require('./mcp-files.cases');
 const bulkCases = require('./mcp-bulk.cases');
-const discoveryRoundTrip = require('./mcp-discovery.cases');
+const { discoveryRoundTrip } = require('./mcp-discovery.cases');
 
 const REDIRECT = 'http://127.0.0.1:8123/callback';
 const INIT = {
@@ -306,15 +306,25 @@ describe('Planner MCP OAuth', () => {
     await form(interaction, 'approve', browserCookies).expect(404);
   });
 
+  const newReader = async (label) => {
+    if (!(await InternalConfig.qm.getOneMain()).isInitialized) await signIn();
+    return User.qm.createOne({
+      email: `mcp-${label}-reader@example.test`,
+      name: 'Reader',
+      role: User.Roles.BOARD_USER,
+      password: await bcrypt.hash(password, 4),
+      isTotpEnabled: true,
+      totpSecret: otpSecret,
+    });
+  };
+
   it('lists, searches, and fetches only visible workspace records', async function testWorkspaceReads() {
     this.timeout(15000);
-    const { project } = await Project.qm.createOne(
-      { name: 'Private MCP workspace', type: Project.Types.PRIVATE },
-      { user },
-    );
+    const reader = await newReader('workspace');
+    const { project } = await Project.qm.createOne({ name: 'MCP workspace' }, { user });
     const { board, boardMembership } = await Board.qm.createOne(
       { name: 'Visible board', projectId: project.id, position: 100 },
-      { user },
+      { user: reader },
     );
     const list = await List.create({
       boardId: board.id,
@@ -352,11 +362,11 @@ describe('Planner MCP OAuth', () => {
         data: { internal: 'not exposed' },
       }).fetch();
     const [ownNotification, otherNotification] = await Promise.all([
+      createNotification(reader.id),
       createNotification(user.id),
-      createNotification('1'),
     ]);
 
-    const browserCookies = await signIn();
+    const browserCookies = await signIn(reader);
     const { code, verifier } = await grant(browserCookies, 'workspace:read');
     const { body: tokens } = await exchange(code, verifier).expect(200);
     const tool = async (name, args) =>
@@ -401,13 +411,25 @@ describe('Planner MCP OAuth', () => {
       false,
     );
 
-    // Remove ownership and membership to test a live grant after access changes.
-    await Project.updateOne(project.id).set({ ownerProjectManagerId: '1' });
-    await ProjectManager.destroy({ projectId: project.id, userId: user.id });
+    // One live grant follows account roles and independent membership.
+    await User.qm.updateOne(reader.id, { role: User.Roles.ADMIN });
     await BoardMembership.destroyOne(boardMembership.id);
+    assert.equal(
+      (await tool('get_record', { type: 'card', id: card.id })).structuredContent.id,
+      card.id,
+    );
+    await User.qm.updateOne(reader.id, { role: User.Roles.PROJECT_OWNER });
     const denied = await tool('get_record', { type: 'card', id: card.id });
     assert.equal(denied.isError, true);
     assert.equal(denied.content[0].text, 'Record not found.');
+    assert.equal(
+      (await tool('get_record', { type: 'notification', id: ownNotification.id })).isError,
+      true,
+    );
+    assert.deepEqual(
+      (await tool('list_records', { type: 'notification' })).structuredContent.items,
+      [],
+    );
     const deniedPage = await tool('list_records', continuation);
     assert.equal(deniedPage.isError, true);
     assert.equal(deniedPage.content[0].text, denied.content[0].text);
@@ -420,13 +442,11 @@ describe('Planner MCP OAuth', () => {
 
   it('round-trips bounded attachment files and checks current board access on every call', async function testAttachments() {
     this.timeout(15000);
-    const { project } = await Project.qm.createOne(
-      { name: 'Files', type: Project.Types.PRIVATE },
-      { user },
-    );
+    const reader = await newReader('files');
+    const { project } = await Project.qm.createOne({ name: 'Files' }, { user });
     const { board, boardMembership } = await Board.qm.createOne(
       { name: 'Files', projectId: project.id, position: 100 },
-      { user },
+      { user: reader },
     );
     const list = await List.create({
       boardId: board.id,
@@ -441,7 +461,7 @@ describe('Planner MCP OAuth', () => {
       type: Card.Types.PROJECT,
       position: 100,
     });
-    const { code, verifier } = await grant(await signIn(), 'workspace:read');
+    const { code, verifier } = await grant(await signIn(reader), 'workspace:read');
     const { body: tokens } = await exchange(code, verifier).expect(200);
     const names = await toolNames(tokens.access_token);
     assert.ok(names.includes('upload_attachment') && names.includes('download_attachment'));
@@ -492,8 +512,6 @@ describe('Planner MCP OAuth', () => {
       const metadata = (await tool('get_record', { type: 'attachment', id })).structuredContent;
       assert.equal(metadata.name, input.filename);
       assert.equal(metadata.contentBase64, undefined);
-      await Project.updateOne(project.id).set({ ownerProjectManagerId: '1' });
-      await ProjectManager.destroy({ projectId: project.id, userId: user.id });
       await BoardMembership.updateOne(boardMembership.id).set({
         role: BoardMembership.Roles.VIEWER,
       });
@@ -819,10 +837,7 @@ describe('Planner MCP OAuth', () => {
     const read = (card) => run('get_record', { type: 'card', id: card.id });
     const deny = async (name, args) => assert.equal((await invoke(name, args)).isError, true);
     const fixture = async () => {
-      const { project } = await Project.qm.createOne(
-        { name: 'Ticket tools', type: Project.Types.PRIVATE },
-        { user },
-      );
+      const { project } = await Project.qm.createOne({ name: 'Ticket tools' }, { user });
       const { board } = await Board.qm.createOne(
         {
           name: 'Tools',

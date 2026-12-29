@@ -34,17 +34,30 @@ export const selectPath = createReduxOrmSelector(
   orm,
   selectPathsMatch,
   (state) => selectCurrentUserId(state),
-  ({ User, Project, Board, Card }, pathsMatch, currentUserId) => {
+  (state) => state.discoveries,
+  ({ User, Project, Board, Card }, pathsMatch, currentUserId, discoveries) => {
     if (pathsMatch) {
       const currentUserModel = User.withId(currentUserId);
 
       switch (pathsMatch.pattern.path) {
-        case Paths.DISCOVERIES:
-          return { discoveryId: null };
-        case Paths.DISCOVERY:
-          return { discoveryId: pathsMatch.params.id };
+        case Paths.DISCOVERY: {
+          const discoveryId = pathsMatch.params.id;
+          const item = discoveries.items?.find(({ id }) => id === discoveryId);
+          // During an index refresh only independent full readers can retain
+          // their project controls. Never infer a parent from a previous URL.
+          const parent = discoveries.pendingParents?.find(({ id }) => id === discoveryId);
+          const project = parent && Project.withId(parent.projectId);
+          const projectId =
+            item?.projectId ||
+            (project?.isExternalAccessibleForUser(currentUserModel) ? project.id : null);
+          return { discoveryId, projectId };
+        }
         case Paths.PROJECTS: {
           const projectModel = Project.withId(pathsMatch.params.id);
+
+          if (discoveries.items?.some(({ projectId }) => projectId === pathsMatch.params.id)) {
+            return { projectId: pathsMatch.params.id };
+          }
 
           if (!projectModel || !projectModel.isAvailableForUser(currentUserModel)) {
             return {
@@ -96,7 +109,16 @@ export const selectPath = createReduxOrmSelector(
   },
 );
 
+// A Discovery invitation can arrive before any ORM Project. Use the same
+// scoped identity for the title without synthesizing a project or a roster.
+export const selectDiscoveryProjectName = createReselectSelector(
+  (state) => selectPath(state).projectId,
+  (state) => state.discoveries.items,
+  (id, items) => id && items?.find(({ projectId }) => projectId === id)?.projectName,
+);
+
 export default {
+  selectDiscoveryProjectName,
   selectPathname,
   selectLocationPath,
   selectPathsMatch,
