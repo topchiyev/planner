@@ -24,6 +24,7 @@ const members = (discoveryId) =>
           _id: 0,
           userId: 1,
           revision: 1,
+          roleDescription: 1,
           name: { $ifNull: ['$account.name', null] },
           eligible: { $eq: ['$account.is_deactivated', false] },
         },

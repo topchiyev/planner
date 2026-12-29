@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'semantic-ui-react';
+import { Pencil } from 'lucide-react';
 
 import { usePopup } from '../../lib/popup';
 import AddStep from '../board-memberships/BoardMemberships/AddStep';
@@ -45,15 +46,134 @@ function Summary() {
   );
 }
 
+function RoleEditor({ member, command, onClose }) {
+  const [t] = useTranslation();
+  const {
+    state: { item },
+    busy,
+    roleDraft,
+    setRoleDraft,
+  } = useDiscovery();
+  const [revision] = useState(roleDraft?.revision ?? item.revision);
+  const input = useRef(null);
+  useEffect(() => {
+    input.current.focus();
+  }, []);
+
+  const [original] = useState(member.roleDescription || '');
+  const stale = revision !== item.revision;
+  useLayoutEffect(() => {
+    if (stale && !roleDraft) onClose();
+  }, [stale, roleDraft, onClose]);
+  if (stale && !roleDraft) return null;
+
+  const text = roleDraft?.text ?? original;
+  const roleDescription = text.trim();
+  const { length } = Array.from(roleDescription);
+  const disabled = busy || stale || length > 1000 || roleDescription === original;
+  const change = (event) => {
+    const { value } = event.target;
+    setRoleDraft(value === original ? null : { userId: member.id, revision, text: value });
+  };
+  const save = async (event) => {
+    event.preventDefault();
+    if (disabled) return;
+    if (
+      await command('setMemberRoleDescription', { userId: member.id, roleDescription }, revision)
+    ) {
+      setRoleDraft((current) => (current === roleDraft ? null : current));
+      onClose();
+    }
+  };
+  const cancel = () => {
+    // eslint-disable-next-line no-alert
+    if (busy || (roleDraft && !window.confirm(t('discovery.discardBrief')))) return;
+    setRoleDraft(null);
+    onClose();
+  };
+
+  return (
+    <form
+      className={styles.form}
+      onSubmit={save}
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          cancel();
+        }
+      }}
+    >
+      {stale && <p role="alert">{t('discovery.staleRoleDescription')}</p>}
+      <label className={styles.field} htmlFor="roleDescription">
+        {t(stale ? 'discovery.unsavedRoleDescription' : 'discovery.roleDescription')}
+        <textarea
+          id="roleDescription"
+          ref={input}
+          disabled={busy}
+          readOnly={stale}
+          value={text}
+          onChange={change}
+          aria-invalid={length > 1000}
+          aria-describedby={`participant-${member.id} roleDescriptionLength`}
+        />
+      </label>
+      <div className={styles.row}>
+        <Button primary type="submit" disabled={disabled}>
+          {t('discovery.saveBrief')}
+        </Button>
+        <Button type="button" disabled={busy} onClick={cancel}>
+          {t('discovery.cancelBrief')}
+        </Button>
+        <span id="roleDescriptionLength" role={length > 1000 ? 'alert' : undefined}>
+          {length} / 1000
+        </span>
+      </div>
+    </form>
+  );
+}
+
+RoleEditor.propTypes = {
+  member: PropTypes.shape({ id: PropTypes.string, roleDescription: PropTypes.string }).isRequired,
+  command: PropTypes.func.isRequired,
+  onClose: PropTypes.func.isRequired,
+};
+
 function People({ command }) {
   const [t] = useTranslation();
   const {
     state: { item, members, readGeneration },
     busy,
+    roleDraft,
+    setRoleDraft,
   } = useDiscovery();
   const userId = useSelector(selectors.selectCurrentUserId);
   const users = useSelector(selectors.selectActiveUsers);
   const InvitePopup = usePopup(AddStep);
+  const [editing, setEditing] = useState(roleDraft?.userId);
+  const trigger = useRef(null);
+  const canEdit = (id) =>
+    item.status !== 'archived' && (item.isManager || (item.isMember && userId === id));
+  const authorized = canEdit(editing) && members.some(({ id }) => id === editing);
+  useLayoutEffect(() => {
+    if (editing && !authorized) {
+      setEditing(null);
+      setRoleDraft(null);
+    }
+  }, [editing, authorized, setRoleDraft]);
+  const locked = busy || !!editing;
+  const restoreFocus = useRef(null);
+  const close = () => {
+    restoreFocus.current = trigger.current;
+    setEditing(null);
+  };
+  // Wait for React to commit the enabled trigger, not just for the next frame.
+  useLayoutEffect(() => {
+    if (!locked && restoreFocus.current) {
+      restoreFocus.current.focus();
+      restoreFocus.current = null;
+    }
+  }, [locked]);
 
   return (
     <>
@@ -84,18 +204,43 @@ function People({ command }) {
           <li className={styles.row} key={member.id}>
             {users.some((user) => user.id === member.id) && <UserAvatar id={member.id} />}
             <span className={styles.name}>
-              {member.name || t('discovery.interviewUnknown')}
+              <span id={`participant-${member.id}`}>
+                {member.name || t('discovery.interviewUnknown')}
+              </span>
               {member.eligible === false && ` · ${t('discovery.responseUnavailable')}`}
             </span>
+            {canEdit(member.id) && (
+              <button
+                ref={editing === member.id ? trigger : null}
+                type="button"
+                className={styles.editRole}
+                aria-describedby={`participant-${member.id}`}
+                title={t(
+                  member.roleDescription
+                    ? 'discovery.editRoleDescription'
+                    : 'discovery.addRoleDescription',
+                )}
+                disabled={locked}
+                onClick={() => setEditing(member.id)}
+              >
+                <Pencil size={18} strokeWidth={1.75} aria-hidden />
+              </button>
+            )}
             {(item.isManager || userId === member.id) && (
               <Button
-                disabled={busy}
+                disabled={locked}
                 onClick={() => command('removeMember', { userId: member.id })}
               >
                 {t(
                   userId === member.id ? 'discovery.leaveDiscovery' : 'discovery.removeParticipant',
                 )}
               </Button>
+            )}
+            {member.roleDescription && (
+              <span className={styles.description}>{member.roleDescription}</span>
+            )}
+            {authorized && editing === member.id && (
+              <RoleEditor member={member} command={command} onClose={close} />
             )}
           </li>
         ))}
@@ -269,13 +414,13 @@ function Overview({ workspace }) {
   useLeaveGuard({ busy });
   useEffect(() => {
     setFailed(false);
-    heading.current.focus();
+    if (!heading.current.parentElement.contains(document.activeElement)) heading.current.focus();
   }, [Panel, item.id]);
 
-  const command = async (action, data) => {
+  const command = async (...args) => {
     setFailed(false);
     try {
-      await run(action, data);
+      await run(...args);
       return true;
     } catch {
       setFailed(true);

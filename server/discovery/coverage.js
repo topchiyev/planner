@@ -20,7 +20,10 @@ const selection = (value, available = () => true) => {
 
 const projectRecord = (kind, row, available) => {
   if (!row) return row;
-  if (kind === 'member') return { id: row.userId };
+  if (kind === 'member') {
+    const { userId, roleDescription } = row;
+    return { id: userId, ...(roleDescription && { roleDescription }) };
+  }
   if (kind === 'topic') {
     return {
       ...row,
@@ -54,7 +57,12 @@ const accountStages = (historical, internal = false) => [
       _id: 0,
       ...(internal
         ? { userId: 1, revision: 1 }
-        : { id: '$userId', name: { $ifNull: ['$account.name', '$userId'] } }),
+        : {
+            id: '$userId',
+            name: { $ifNull: ['$account.name', '$userId'] },
+            // Grouping a missing snapshot field with $first produces null.
+            roleDescription: { $ifNull: ['$roleDescription', '$$REMOVE'] },
+          }),
       ...(!historical && {
         eligible: {
           $eq: [{ $ifNull: ['$account.is_deactivated', true] }, false],
@@ -113,7 +121,7 @@ const defaults = async (discoveryId, questions, revision) => {
   ]);
 };
 
-// Members are inserted once and removed by a tombstone with the same entityId.
+// Only the join and tombstone bound membership. Description edits keep the original start.
 // Fetch only referenced incarnations, never the history of every rejoin by a user.
 const intervals = async (discoveryId, revision, selections, members) => {
   const current = new Map(
@@ -133,6 +141,7 @@ const intervals = async (discoveryId, revision, selections, members) => {
           discoveryId,
           kind: 'member',
           revision: { $in: [...missing] },
+          memberChange: { $exists: false },
           'record.userId': { $exists: true },
         },
         {

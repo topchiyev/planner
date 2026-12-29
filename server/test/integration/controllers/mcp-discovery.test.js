@@ -339,6 +339,32 @@ describe('Discovery MCP tools', function suite() {
     assert.equal(last.nextCursor, null);
   });
 
+  it('validates member descriptions and rechecks lifecycle on receipt replay', async () => {
+    const { call, edit, member, run, summary } = await setup();
+    const tool = 'set_discovery_member_role_description';
+    const userId = member.id;
+    const text = '📋'.repeat(1000);
+    const args = await edit({ userId, roleDescription: ` ${text} ` });
+    await Promise.all(
+      [
+        { userId },
+        { userId, roleDescription: null },
+        { userId, roleDescription: `${text}!` },
+        { userId, roleDescription: 'Review', isManager: true },
+      ].map((data) => assert.rejects(call(tool, { ...args, data }), { name: 'ZodError' })),
+    );
+    await call(tool, args);
+    await run('settings', { status: 'completed' });
+    const clear = await edit({ userId, roleDescription: '  \n' });
+    const result = await call(tool, clear);
+    assert.deepEqual(await call(tool, clear), { ...result, replayed: true });
+    await run('settings', { status: 'archived' });
+    const { item } = await summary();
+    await assert.rejects(call(tool, clear), /rights/);
+    await assert.rejects(call(tool, await edit(args.data)));
+    assert.equal((await summary()).item.revision, item.revision);
+  });
+
   it('returns and replays the public member ID accepted by history, including older receipts', async () => {
     const { manager, other, discoveryId, run, edit } = await setup();
     const call = connect(manager);

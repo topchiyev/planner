@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import PropTypes from 'prop-types';
+import React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -7,25 +6,10 @@ import { useTranslation } from 'react-i18next';
 import selectors from '../../selectors';
 import ActionTypes from '../../constants/ActionTypes';
 import Paths from '../../constants/Paths';
-import { DiscoveryProvider, ReviewRecoveryGuard } from './useDiscovery';
+import { DiscoverySession } from './useDiscovery';
 import DiscoveryDeletion from './DiscoveryDeletion';
 import Workspace from './Workspace';
 import styles from './DiscoveryPage.module.scss';
-
-// Disconnect drops the entire authorized view, but not unacknowledged edits.
-// This boundary itself is discarded on account, route or access loss.
-function Session({ id }) {
-  const disconnected = useSelector(selectors.selectIsSocketDisconnected);
-  const [pendingDrafts] = useState(() => new Map());
-  if (disconnected) return <ReviewRecoveryGuard pendingDrafts={pendingDrafts} />;
-  return (
-    <DiscoveryProvider id={id} pendingDrafts={pendingDrafts}>
-      <Workspace />
-    </DiscoveryProvider>
-  );
-}
-
-Session.propTypes = { id: PropTypes.string.isRequired };
 
 function DiscoveryPage() {
   const [t] = useTranslation();
@@ -57,7 +41,11 @@ function DiscoveryPage() {
             </p>
           </div>
         )}
-        {!unavailable && userId && <Session id={discoveryId} />}
+        {!unavailable && userId && (
+          <DiscoverySession id={discoveryId}>
+            <Workspace />
+          </DiscoverySession>
+        )}
       </main>
     </DiscoveryDeletion>
   );

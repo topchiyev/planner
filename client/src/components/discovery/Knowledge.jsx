@@ -46,13 +46,13 @@ const labelFor = (t, value) => {
 // eslint-disable-next-line no-alert
 const confirmAction = (message) => window.confirm(message);
 const root = (id) => `/discoveries/${encodeURIComponent(id)}`;
-const author = (t, data, id) => {
+const author = (t, data, id, fallback) => {
   const name = data.members.find((member) => member.id === id)?.name;
-  return name && name !== id ? name : t('discovery.reportUnknown');
+  return name && name !== id ? name : fallback || t('discovery.reportUnknown');
 };
 const attribution = (t, data, entry) =>
   [
-    author(t, data, entry.userId),
+    author(t, data, entry.userId, entry.memberChange === 'roleDescription' && entry.userId),
     entry.createdAt && new Date(entry.createdAt).toLocaleString(),
     entry.channel,
   ]
@@ -896,6 +896,7 @@ function ChangeRecord({ value }) {
         <small>{t('discovery.reportRevision', { revision: value.revision })}</small>
       )}
       {text && <p>{text}</p>}
+      {value.roleDescription && <pre>{value.roleDescription}</pre>}
       {value.state && <p>{labelFor(t, value.state)}</p>}
       {value.conclusion && <blockquote>{value.conclusion.text}</blockquote>}
       {value.type === 'findings' || value.type === 'notes' ? (
@@ -915,6 +916,7 @@ ChangeRecord.propTypes = {
     prompt: PropTypes.string,
     title: PropTypes.string,
     name: PropTypes.string,
+    roleDescription: PropTypes.string,
     revision: PropTypes.number,
     state: PropTypes.string,
     conclusion: PropTypes.shape({ text: PropTypes.string }),
@@ -967,7 +969,7 @@ function History() {
   const [t] = useTranslation();
   const { state, download } = useDiscovery();
   const { perform, disabled, failed } = useOperation();
-  const renderRecord = ({ kind, record: value }) => {
+  const renderRecord = ({ kind, record: value, memberChange }) => {
     if (!value) return <p>{t('discovery.reportRemoved')}</p>;
     switch (kind) {
       case 'document':
@@ -989,7 +991,14 @@ function History() {
           </Button>
         );
       case 'member':
-        return <p>{author(t, state, value.userId)}</p>;
+        if (memberChange === 'roleDescription') {
+          return value.roleDescription ? (
+            <pre>{value.roleDescription}</pre>
+          ) : (
+            <p>{t('discovery.reportRoleCleared')}</p>
+          );
+        }
+        return <p>{author(t, state, value.id)}</p>;
       case 'link':
         return (
           <p>
@@ -1015,11 +1024,15 @@ function History() {
           items.length ? (
             items.map((entry) => {
               const { kind, record: value, revision, ordinal } = entry;
-              const label = kind === 'document' && value ? value.type : kind;
+              const label = labelFor(t, kind === 'document' && value ? value.type : kind);
+              const subject =
+                entry.memberChange === 'roleDescription' && value
+                  ? `${t('discovery.reportRoleDescription')}: ${author(t, state, value.id, value.id)}`
+                  : label;
               return (
                 <HistoryDetails
                   key={`${revision}-${ordinal}`}
-                  summary={`${t('discovery.reportRevision', { revision })} · ${labelFor(t, label)} · ${attribution(t, state, entry)}`}
+                  summary={`${t('discovery.reportRevision', { revision })} · ${subject} · ${attribution(t, state, entry)}`}
                 >
                   {entry.reason && <p>{entry.reason}</p>}
                   {renderRecord(entry)}

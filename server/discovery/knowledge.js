@@ -110,14 +110,19 @@ const projectRevision = async (discoveryId, revision) => {
   check(result.item, 404, 'Revision not found');
   result.item.revision = revision;
   Object.assign(result, await coverage.project(result.item, result, true));
-  const ids = result.members.map(({ userId }) => userId);
+  const { members } = result;
   result.members = [];
-  for (let start = 0; start < ids.length; start += 100) {
-    const page = ids.slice(start, start + 100);
+  for (let start = 0; start < members.length; start += 100) {
+    const page = members.slice(start, start + 100);
     // eslint-disable-next-line no-await-in-loop
-    const users = await User.qm.getByIds(page);
+    const users = await User.qm.getByIds(page.map(({ userId }) => userId));
     const names = new Map(users.map(({ id, name }) => [id, name]));
-    result.members.push(...page.map((id) => ({ id, name: names.get(id) || id })));
+    result.members.push(
+      ...page.map((member) => ({
+        ...coverage.publicRecord('member', member),
+        name: names.get(member.userId) || member.userId,
+      })),
+    );
   }
   return result;
 };
@@ -143,7 +148,10 @@ const classify = (kind, before, after) => {
     const fields = ['title', 'description', 'objective', 'scope', 'status'];
     return fields.some((field) => before[field] !== after[field]) ? 'updated' : null;
   }
-  if (kind === 'member') return before.revision === after.revision ? null : 'replaced';
+  if (kind === 'member') {
+    if (before.revision !== after.revision) return 'replaced';
+    return (before.roleDescription || '') === (after.roleDescription || '') ? null : 'updated';
+  }
   if (isDeepStrictEqual(before, after)) return null;
   if (kind === 'question') {
     if (after.replacementId && before.replacementId !== after.replacementId) return 'replaced';
@@ -214,10 +222,11 @@ const differences = (discoveryId, from, to) => {
 };
 
 // Only records that can appear on this page need their full bodies. Counts
-// beyond the page use the fields classify reads (revision identifies edits).
+// beyond the page use the fields classify reads, including member text.
 const comparisonFields = Object.fromEntries(
   [
     'revision',
+    'roleDescription',
     'position',
     'title',
     'description',
@@ -269,7 +278,7 @@ const loadBatch = async (user, access, batch, details) => {
     if (kind === 'link') return cards.find((card) => card.id === id) || null;
     const record = records.get(String(pointer));
     check(record, 404, 'Revision not found');
-    if (kind === 'member') return { id, name: names.get(id) || id, revision: record.revision };
+    if (kind === 'member') return { ...record, userId: id, name: names.get(id) || id };
     return kind === 'discovery'
       ? describeDiscovery({ ...access, discovery: { ...record, revision } })
       : record;
@@ -324,7 +333,8 @@ const compare = async (
       const key = keyOf(_id);
       if (key <= last) return;
       if (items.length < size) {
-        const expose = (row) => (kind === 'member' && row ? { id: row.id, name: row.name } : row);
+        const expose = (row) =>
+          kind === 'member' && row ? { ...coverage.publicRecord(kind, row), name: row.name } : row;
         items.push({
           kind,
           entityId,

@@ -1,3 +1,5 @@
+const { z } = require('zod');
+
 const { collection, sessionOptions } = require('../db/mongo');
 const { isId } = require('../utils/validators');
 const { getProjectReadScope } = require('../utils/workspace-access');
@@ -66,6 +68,22 @@ const addMember = async (ctx, { userId }) => {
   if (userId !== ctx.user.id) ctx.alert([userId], 'invite', {});
   // Keep the membership key in the journal; public history uses the user ID.
   return { ...member, id: userId };
+};
+
+const roleDescriptionInput = z.strictObject({
+  userId: z.string().refine(isId),
+  roleDescription: z
+    .string()
+    .trim()
+    .refine((text) => Array.from(text).length <= 1000),
+});
+
+const setMemberRoleDescription = async (ctx, data) => {
+  const parsed = roleDescriptionInput.safeParse(data);
+  check(parsed.success);
+  const { userId, roleDescription } = parsed.data;
+  await ctx.updateMemberDescription(userId, roleDescription);
+  return { id: userId };
 };
 
 const removeMember = async (ctx, { userId }) => {
@@ -198,9 +216,11 @@ module.exports = {
     settings: withAuthority(settings),
     addMember: withAuthority(addMember),
     removeMember: withAuthority(removeMember),
+    setMemberRoleDescription: withAuthority(setMemberRoleDescription),
     linkCard: withAuthority((ctx, { cardId }) => changeLink(ctx, cardId, true)),
     unlinkCard: withAuthority((ctx, { cardId }) => changeLink(ctx, cardId, false)),
   },
+  roleDescriptionInput,
   links,
   visibleCards,
 };

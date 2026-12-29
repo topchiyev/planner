@@ -27,7 +27,7 @@ Open **More options** (⋯) for secondary views. Use **Back to workspace** to re
 | View | What you can do |
 | --- | --- |
 | Investigation brief | Read progress, description, objective and scope. Old `tab=overview` links open here. |
-| Members | See who belongs to the investigation. Leave your own membership. Managers can join, remove participants or, with invitation privileges, search for active users to invite. |
+| Members | See participants and their role descriptions. Edit your own description or leave. Managers can join, remove participants or, with invitation privileges, search for active users to invite. |
 | Sources | Consult evidence files. Members can manage them in Draft and Active. |
 | Linked cards | Open visible cards. In Draft and Active, members can paste a same-project card URL or ID, or unlink a card without deleting it. Card access is checked separately. |
 | History | Inspect authorized changes. Losing card access also hides historical card details. |
@@ -38,6 +38,14 @@ Managers do not have to join to administer a Discovery or moderate comments in A
 For direct links use `tab=overview&panel=brief`, `people`, `links` or `settings` as the panel value. Sources and History use `tab=knowledge` with `panel=sources` or `panel=history`. A URL never grants permissions.
 
 To permanently delete a Discovery, open **Settings → Delete Discovery** and type the displayed title (or the displayed ID for a long title). This removes its files, snapshots and history, not linked cards. Archiving is not deletion: even an archived Discovery prevents project deletion.
+
+## Describe your role
+
+In **More options → Members**, use the pencil next to your name. Write what people can ask you about, for example “I confirm late registration requests and decide when to reopen entries.” Choose **Save**, or clear the text and save to remove it. **Cancel** leaves the saved description unchanged.
+
+Anyone who can read this Discovery can see the text, including connected agents. A manager of this project can edit any participant’s description without joining or having invitation rights. Invitations still work as before. Descriptions apply only to this Discovery, not your profile or other investigations. They never grant permissions, assign questions or send notifications.
+
+If another change interrupts your edit, copy your text before reopening the latest version. After a temporary disconnect, stay in the same tab while Planner rechecks access. Unsaved text is not stored across reloads. History retains earlier descriptions even after clearing or leaving. A new membership starts blank.
 
 ## Read and event boundaries
 
@@ -65,6 +73,7 @@ Nobody gains another person's unsubmitted answers or staged files. For example, 
 | --- | --- | --- |
 | `settings` | Partial `title`, `description`, `objective`, `scope`, `status`; returns changed fields. Title is trimmed, nonempty and at most 256 characters; other text at most 65,536. | Manager, even if not a member; not Archived. |
 | `addMember` | `{userId}` → membership record. Existing active account only. | Manager self-join; inviting someone else additionally requires `admin` or `projectOwner`. |
+| `setMemberRoleDescription` | `{userId, roleDescription}` using the public user ID. Required string, at most 1,000 Unicode code points after trimming. Blank clears; `members` omits `roleDescription` when blank. | Current participant for self, or any manager of this project for any existing participant. Draft, Active and Completed only. |
 | `removeMember` | `{userId}` → `{userId}`. | Manager removal or member leaving personally. |
 | `linkCard`, `unlinkCard` | `{cardId}` → link record or `{cardId}` respectively. | Draft or Active only. Explicit member with current read access to that card in the same project. |
 

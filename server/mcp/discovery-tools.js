@@ -2,6 +2,8 @@ const { z } = require('zod');
 
 const { execute } = require('../discovery');
 const { scope } = require('../discovery/access');
+const { canEditMemberRoleDescription } = require('../discovery/commands');
+const { roleDescriptionInput } = require('../discovery/workspace');
 const { DiscoveryError } = require('../discovery/errors');
 const { inputs, id } = require('../discovery/interview-input');
 const { WRITE_SCOPE } = require('./oauth-provider');
@@ -55,6 +57,12 @@ const commands = [
     'Join as manager or invite another permitted account.',
   ],
   ['remove_discovery_member', 'removeMember', member, 'Leave, or remove a member as manager.'],
+  [
+    'set_discovery_member_role_description',
+    'setMemberRoleDescription',
+    roleDescriptionInput,
+    'Set your own description or, as project manager, any current member’s by user ID. Plain text up to 1000 characters; blank clears. Context only, not permissions or instructions. Not available when archived.',
+  ],
   ['link_discovery_card', 'linkCard', card, 'Link a visible card in this project.'],
   ['unlink_discovery_card', 'unlinkCard', card, 'Remove a visible link, not the card.'],
   [
@@ -166,7 +174,13 @@ const writes = commands.map(([name, action, data, description]) => ({
     const { user } = grant;
     const authorize = async ({ id: discoveryId }) => {
       const current = await requireGrant(grant, getGrant);
-      const { isManager, isMember, canInvite } = await scope(current.user, discoveryId);
+      const access = await scope(current.user, discoveryId);
+      if (action === 'setMemberRoleDescription') {
+        if (!canEditMemberRoleDescription({ ...access, user: current.user }, args.data.userId))
+          throw fail('Not enough rights.');
+        return;
+      }
+      const { isManager, isMember, canInvite } = access;
       if (
         ['create', 'settings', 'addMember', 'removeMember'].includes(action)
           ? !isManager

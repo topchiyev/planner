@@ -19,6 +19,14 @@ Members can edit both documents and capture snapshots in Draft and Active. Compl
 
 Comparison pages default to 50 changes (maximum 100). Pass `next` back as `after` for the same account, Discovery and snapshot pair. The signed continuation pins a live target to its initial revision; permissions are rechecked on every request. Counts cover all currently visible differences by change category and `total`, not just the page. A changed record appears once, with both versions where applicable. Naming a snapshot and advancing the head are not content differences. Comparison scans version pointers for both sides, then hydrates the requested details. Derived coverage does not create extra question edits.
 
+### Reading participant descriptions
+
+Member pages and snapshots show the plain-text `roleDescription` saved in that Discovery at the requested revision. An absent field means blank, including on older memberships. Display names still come from current accounts. Descriptions do not change permissions or respondent coverage.
+
+In History and incremental changes, a `member` event with `memberChange: "roleDescription"` is an edit, not an invitation. `entityId` and `record.id` identify the participant; the event's `userId` and `channel` identify the editor and origin. For example, when a nonmember manager clears Alex’s description via MCP, even a poll containing only that event shows the manager’s ID, `mcp`, and Alex’s record without `roleDescription`. A removal instead has a null record.
+
+Comparisons count a changed description once as `updated`. Clearing back to the original blank leaves no difference, but both edits remain in history. Leaving and rejoining starts blank and counts as `replaced` even if the same text is entered again.
+
 ### Reading respondent history
 
 Topic and question history retain selections, publication source and clarification requests with the original actor, revision and ordinal. The clarification reason is on the question; `clarification.revision` is the exclusive baseline for a new answer to `clarification.promptVersion`. A topic default change produces a topic event, not an edit to each inheriting draft. Refresh those drafts after a change. Member history uses the public user ID, including on removal.

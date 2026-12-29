@@ -396,6 +396,30 @@ browserSuite('Discovery reports (Playwright Chromium)', () => {
     expect(await page.getByText('Start Findings').count()).toBe(0);
   });
 
+  test('distinguishes the subject of a role edit from the manager who cleared it', async () => {
+    const edit = { kind: 'member', memberChange: 'roleDescription', ordinal: 0 };
+    await page.evaluate(
+      (items) => {
+        window.provider.request = () => Promise.resolve({ items });
+      },
+      [
+        {
+          ...edit,
+          revision: 8,
+          channel: 'browser',
+          userId: 'u',
+          record: { id: 'u', roleDescription: '<b>Race rules</b>' },
+        },
+        { ...edit, revision: 9, channel: 'mcp', userId: 'mgr-2', record: { id: 'u' } },
+      ],
+    );
+    await more('History');
+    await page.getByText(/Role description: Alice · Alice · browser/).click();
+    await page.getByText('<b>Race rules</b>', { exact: true }).waitFor();
+    await page.getByText(/Role description: Alice · mgr-2 · mcp/).click();
+    await page.getByText('Role description cleared.').waitFor();
+  });
+
   test('workspace history includes detached files, drops cached details and hides former IDs', async () => {
     await more('History');
     await page.getByText(/Former or unavailable contributor/).click();

@@ -12,7 +12,7 @@ const {
 } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 /* eslint-enable import/no-unresolved, import/extensions */
 const bcrypt = require('bcrypt');
-const { checkScope } = require('./mcp-discovery.cases');
+const { checkScope, describeMember, fragmentedMembers } = require('./mcp-discovery.cases');
 
 const { hash } = require('../../../mcp/oauth-store');
 
@@ -89,7 +89,7 @@ module.exports = ({ call, grant, exchange, signIn, password, REDIRECT, session }
       await rm(folder, { recursive: true, force: true });
     });
 
-    it('rechecks project roles and independent memberships over HTTP and stdio', async () => {
+    const connectHttp = async () => {
       const http = new Client({ name: 'planner-read-test', version: '1' });
       clients.push(http);
       await http.connect(
@@ -97,7 +97,35 @@ module.exports = ({ call, grant, exchange, signIn, password, REDIRECT, session }
           requestInit: { headers: { authorization: `Bearer ${tokens.access_token}` } },
         }),
       );
-      await checkScope(http, await launch(), account);
+      return http;
+    };
+
+    it('rechecks project roles and independent memberships over HTTP and stdio', async () => {
+      await checkScope(await connectHttp(), await launch(), account);
+    });
+
+    it('resumes fragmented member descriptions across HTTP and stdio as a read-only admin', async () => {
+      await fragmentedMembers(await connectHttp(), await launch());
+    });
+
+    ['HTTP', 'stdio'].forEach((transport) => {
+      it(`checks documented member edits, demotion and revocation over ${transport}`, async () => {
+        const http = await connectHttp();
+        const stdio = await launch();
+        const [client, peer] = transport === 'HTTP' ? [http, stdio] : [stdio, http];
+        try {
+          const requests = await describeMember(client, peer, account);
+          await call('post', '/mcp/oauth/revoke')
+            .type('form')
+            .send({ client_id: session().client.client_id, token: tokens.access_token })
+            .expect(200);
+          const denied = transport === 'HTTP' ? { code: 401 } : /authorize again/;
+          await assert.rejects(client.callTool(requests[0]), denied);
+          await assert.rejects(client.callTool(requests[1]), denied);
+        } finally {
+          await User.qm.updateOne(account.id, { role: User.Roles.ADMIN });
+        }
+      });
     });
 
     it('rotates once across processes and concurrent calls after lock-holder death, then denies both on disconnect', async () => {

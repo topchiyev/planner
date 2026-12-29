@@ -71,6 +71,8 @@ const reportsStrings = {
   reportComment: 'Comment',
   reportDocument: 'Document',
   reportSource: 'Source',
+  reportRoleDescription: 'Role description',
+  reportRoleCleared: 'Role description cleared.',
   reportMember: 'Member',
   reportLink: 'Card link',
   reportSnapshot: 'Snapshot',

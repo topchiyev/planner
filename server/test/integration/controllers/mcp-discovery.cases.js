@@ -1,9 +1,11 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
 
 const { destroy } = require('../../../discovery');
 const inbox = require('../../../discovery/inbox');
-const { fixture } = require('../../helpers/discovery');
+const { account, fixture } = require('../../helpers/discovery');
 
 const call = async (client, name, args) => {
   const response = await client.callTool({ name, arguments: args });
@@ -80,6 +82,121 @@ const checkScope = async (http, stdio, manager) => {
     await User.qm.updateOne(manager.id, { role: User.Roles.ADMIN });
   }
   await checkAccess(true, true);
+};
+
+const describeMember = async (client, peer, actor) => {
+  const { discoveryId, project, member, other, run } = await fixture();
+  const docs = readFileSync(resolve(__dirname, '../../../../docs/mcp.md'), 'utf8');
+  const ids = { 20: discoveryId, 31: member.id };
+  const [summary, roster, set, updated, clear, history] = docs
+    .split('### Describe a participant as a project manager')[1]
+    .split('```text')[1]
+    .split('```')[0]
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const [name, json] = line.split(/ (.*)/);
+      const args = JSON.parse(json, (_, value) =>
+        typeof value === 'string' && Object.hasOwn(ids, value) ? ids[value] : value,
+      );
+      return [name, args];
+    });
+  const [tool, request] = set;
+  const edit = (expectedRevision, userId, roleDescription) => ({
+    discoveryId,
+    expectedRevision,
+    idempotencyKey: randomUUID(),
+    data: { userId, roleDescription },
+  });
+  const head = async () => (await call(client, ...summary)).item.revision;
+  const participant = async (query) =>
+    (await call(client, ...query)).items.find((row) => row.id === member.id);
+  const unread = await inbox.list(member);
+  assert.ok(unread.items.some((item) => item.type === 'invite'));
+  // Administrator read access and management of another project are insufficient.
+  await Project.qm.createOne({ name: 'Unrelated' }, { user: actor });
+  await deny(client, tool, { ...request, idempotencyKey: randomUUID() });
+  await User.qm.updateOne(actor.id, { role: User.Roles.BOARD_USER });
+  const management = await ProjectManager.qm.createOne({ projectId: project.id, userId: actor.id });
+  const { item } = await call(client, ...summary);
+  assert.ok(item.isManager && !item.isMember && !item.canInvite);
+  assert.ok(!Object.hasOwn(await participant(roster), 'roleDescription'));
+  await deny(client, tool, edit(item.revision, other.id, 'Not invited'));
+  const receipt = await call(client, ...set);
+  assert.deepEqual(receipt.recordIds, [member.id]);
+  assert.deepEqual(await call(peer, ...set), { ...receipt, replayed: true });
+  await deny(client, tool, { ...request, data: { ...request.data, roleDescription: 'Conflict' } });
+  assert.equal((await participant(updated)).roleDescription, request.data.roleDescription);
+  const { checkpoint } = await call(client, ...summary);
+  const cleared = await call(client, ...clear);
+  const events = (await call(client, ...history)).items;
+  assert.equal(events.length, 3);
+  assert.equal(events[0].memberChange, undefined);
+  assert.equal(events[1].record.roleDescription, request.data.roleDescription);
+  events.slice(1).forEach((event) => {
+    assert.equal(event.memberChange, 'roleDescription');
+    assert.equal(event.record.id, member.id);
+    assert.equal(event.userId, actor.id);
+    assert.equal(event.channel, 'mcp');
+    assert.ok(!Object.hasOwn(event.record, 'memberChange'));
+  });
+  assert.ok(!Object.hasOwn(events[2].record, 'roleDescription'));
+  const poll = await call(client, 'get_discovery_changes', { discoveryId, checkpoint, limit: 1 });
+  assert.deepEqual(poll.items, [{ ...events[2], action: 'put' }]);
+  assert.ok(poll.checkpoint);
+  assert.deepEqual(await inbox.list(member), unread);
+
+  await run('removeMember', { userId: member.id });
+  await run('addMember', { userId: member.id });
+  await deny(client, tool, edit(cleared.revision, member.id, 'Stale'));
+  assert.ok(!Object.hasOwn(await participant(roster), 'roleDescription'));
+  await run('addMember', { userId: actor.id });
+  await ProjectManager.destroyOne(management.id);
+  const revision = await head();
+  await deny(client, ...set);
+  await deny(client, tool, edit(revision, member.id, 'Peer edit'));
+  const self = edit(revision, actor.id, '  Registration\nreview  ');
+  const saved = await call(client, tool, self);
+  assert.deepEqual(saved.recordIds, [actor.id]);
+  assert.deepEqual(await call(client, tool, self), { ...saved, replayed: true });
+  const rows = (await call(client, ...roster)).items;
+  assert.equal(rows.find((row) => row.id === actor.id).roleDescription, 'Registration\nreview');
+  assert.ok((await inbox.list(actor)).items.some((alert) => alert.discoveryId === discoveryId));
+  return [self, edit(saved.revision, actor.id, 'Revoked')].map((args) => ({
+    name: tool,
+    arguments: args,
+  }));
+};
+
+const fragmentedMembers = async (http, stdio) => {
+  const { discoveryId, run, manager, member } = await fixture();
+  const reviewers = await Promise.all(Array.from({ length: 7 }, () => account('Reviewer')));
+  const people = [manager, member, ...reviewers];
+  const roleDescription = '📋'.repeat(1000);
+  // eslint-disable-next-line no-restricted-syntax
+  for (const { id: userId } of people) {
+    // eslint-disable-next-line no-await-in-loop
+    if (![manager.id, member.id].includes(userId)) await run('addMember', { userId });
+    // eslint-disable-next-line no-await-in-loop
+    await run('setMemberRoleDescription', { userId, roleDescription });
+  }
+  const query = { discoveryId, section: 'members', limit: 8 };
+  const page = (client, cursor) => call(client, 'list_discovery_records', { ...query, cursor });
+  const first = await page(http);
+  assert.equal(first.partComplete, false);
+  const last = await page(stdio, first.nextCursor);
+  assert.ok(last.partComplete && last.nextCursor);
+  const rows = JSON.parse(first.jsonPart + last.jsonPart).items;
+  assert.equal(rows.length, 8);
+  rows.push(...(await page(http, last.nextCursor)).items);
+  assert.deepEqual(rows.map(({ id }) => id).sort(), people.map(({ id }) => id).sort());
+  assert.ok(rows.every((row) => row.roleDescription === roleDescription));
+  await deny(stdio, 'set_discovery_member_role_description', {
+    discoveryId,
+    expectedRevision: (await call(http, 'get_discovery', { discoveryId })).item.revision,
+    idempotencyKey: randomUUID(),
+    data: { userId: member.id, roleDescription: 'Not a manager' },
+  });
 };
 
 // Exercise the same member workflow on each grant. Read from the other
@@ -364,4 +481,4 @@ const discoveryRoundTrip = async (http, stdio, projectId, manager) => {
   await directedRound(stdio, http, manager);
 };
 
-module.exports = { checkScope, discoveryRoundTrip };
+module.exports = { checkScope, describeMember, fragmentedMembers, discoveryRoundTrip };

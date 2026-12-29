@@ -15,7 +15,7 @@ const { content } = require('./head');
 const publicSummary = (access) => summary({ ...access, discovery: content(access.discovery) });
 
 const fields = {
-  member: ['userId'],
+  member: ['userId', 'roleDescription'],
   link: ['cardId'],
   topic: ['title', 'introduction', 'position', 'defaultRespondents'],
   question: [
@@ -220,7 +220,7 @@ const keys = {
   topic: ['position'],
   answer: ['questionId'],
   comment: ['answerId'],
-  member: ['userId'],
+  member: fields.member,
   link: ['cardId'],
 };
 

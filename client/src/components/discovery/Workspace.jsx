@@ -195,7 +195,7 @@ function Workspace() {
             )}
             {(status || !item.isMember) && (
               <div className={styles.status}>
-                {status || t('discovery.readOnly')}
+                {status || t(item.isManager ? 'discovery.notParticipating' : 'discovery.readOnly')}
                 {!item.isMember && item.isManager && (
                   <button type="button" className={styles.link} onClick={() => showPanel('people')}>
                     {t('discovery.joinDiscovery')}

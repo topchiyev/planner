@@ -31,8 +31,17 @@ const preparation = [
   'unlinkCard',
 ];
 
+const canEditMemberRoleDescription = ({ user, discovery, isManager, isMember }, userId) =>
+  ['draft', 'active', 'completed'].includes(discovery.status) &&
+  (isManager || (isMember && user.id === userId));
+
 const authorize = (access, action, data) => {
   const { discovery, isManager, isMember, user } = access;
+  if (action === 'setMemberRoleDescription') {
+    check(discovery.status !== 'archived', 409, 'Archived');
+    check(canEditMemberRoleDescription(access, data.userId), 403, 'Self or manager required');
+    return;
+  }
   if (managerActions.includes(action)) {
     check(
       isManager || (action === 'removeMember' && isMember && data.userId === user.id),
@@ -223,4 +232,4 @@ const destroy = async (actor, id, { expectedRevision, confirm }) => {
   return { id };
 };
 
-module.exports = { execute, destroy };
+module.exports = { execute, destroy, canEditMemberRoleDescription };

@@ -126,7 +126,7 @@ before(async () => {
             export const useTranslation = () => [(key, options) => options?.defaultValue || key];
             export const Loader = () => 'loading';
             export const Button = 'button';
-            export const DiscoveryProvider = ({children}) => children;
+            export const DiscoverySession = ({children}) => children;
             const state = {item:{id:'d',title:'Registration',status:'draft',isMember:true}, topics:[{id:'topic'}],
               questions:[{id:'q',prompt:'Question?',topicId:'topic'}], members:[],answers:[]};
             export const useDiscovery = () => ({state,pendingDrafts:new Map()});

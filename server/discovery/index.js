@@ -266,10 +266,10 @@ const read = (user, id, query = {}) =>
     const people = await roster(id);
     const state = {
       item,
-      members: people.map(({ userId, name, eligible }) => ({
-        id: userId,
-        name,
-        eligible,
+      members: people.map((member) => ({
+        ...coverage.publicRecord('member', member),
+        name: member.name,
+        eligible: member.eligible,
       })),
       eligibilityToken: await eligibilityToken(user.id, access.discovery, people),
       links: await links(user, id, item.projectId),

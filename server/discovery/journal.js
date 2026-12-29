@@ -34,7 +34,7 @@ const journal = (access, user, options, reason) => {
   const alerts = [];
   const channel = options.channel || 'browser';
 
-  const record = (kind, entityId, value, source = value) => {
+  const record = (kind, entityId, value, { source = value, memberChange } = {}) => {
     events.push({
       discoveryId,
       revision,
@@ -42,6 +42,7 @@ const journal = (access, user, options, reason) => {
       kind,
       entityId,
       ...(kind === 'link' && { cardId: source.cardId }),
+      ...(memberChange && { memberChange }),
       record: value ? structuredClone(value) : null,
       userId: user.id,
       channel,
@@ -79,11 +80,24 @@ const journal = (access, user, options, reason) => {
     return result;
   };
 
+  // Unlike put, keep the creation revision used by directed questions and unread alerts.
+  const updateMemberDescription = async (userId, roleDescription) => {
+    const row = await records('member').findOneAndUpdate(
+      { discoveryId, userId },
+      roleDescription
+        ? { $set: { roleDescription, updatedAt: now } }
+        : { $set: { updatedAt: now }, $unset: { roleDescription: '' } },
+      { ...sessionOptions(), returnDocument: 'after' },
+    );
+    check(row, 404, 'Member not found');
+    record('member', row._id, present(row), { memberChange: 'roleDescription' });
+  };
+
   const remove = async (kind, id) => {
     check(validId(id));
     const row = await records(kind).findOneAndDelete({ _id: id, discoveryId }, sessionOptions());
     check(row, 404, 'Record not found');
-    record(kind, id, null, row);
+    record(kind, id, null, { source: row });
     return present(row);
   };
 
@@ -113,6 +127,7 @@ const journal = (access, user, options, reason) => {
     all: (kind, filter) => rows(discoveryId, kind, filter),
     get,
     put,
+    updateMemberDescription,
     remove,
     alert: (userIds, type, data) => alerts.push({ userIds, type, data }),
   };

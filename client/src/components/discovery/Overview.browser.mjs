@@ -20,6 +20,7 @@ const fixtures = {
     export default {
       selectCurrentUserId: () => 'm', selectCurrentUser: () => users[0],
       selectActiveUsers: () => users, selectMemberUserIdsForCurrentBoard: () => [],
+      selectIsSocketDisconnected: () => window.offline,
       selectAccessToken: () => 'token', makeSelectUserById: () => (_, id) => users.find(u => u.id === id),
     };`,
   hooks: ['form', 'nested-ref', 'field', 'steps']
@@ -40,8 +41,30 @@ const fixtures = {
       if (window.fail) throw new Error();
       if (window.delay) await new Promise(resolve => { window.complete = resolve });
     };`,
-  useDiscovery: 'export const useDiscovery = () => window.provider;',
-  useLeaveGuard: 'export default options => { window.guard = options; };',
+  useDiscovery: `import {useDiscovery as real} from './useDiscovery.jsx';
+    export {DiscoverySession} from './useDiscovery.jsx';
+    export const useDiscovery = () => real() || window.provider;`,
+  useLeaveGuard: `import useGuard from './useLeaveGuard.js';
+    export default options => { window.guard = options; useGuard(window.session ? options : {}); };`,
+  http: 'export default {};',
+  socket: `export default {
+    isConnected: () => !window.offline,
+    on(event, handler) { if (event === 'discoveryUpdate') window.refresh = handler; },
+    off() {},
+    async get() {
+      if (window.readFailure) throw { status: window.readFailure };
+      return structuredClone(window.provider.state);
+    },
+    async post(path, body) {
+      window.calls.push(body);
+      if (window.delay) await new Promise(resolve => { window.complete = resolve; });
+      if (window.failure) throw { status: window.failure };
+      const member = window.provider.state.members.find(m => m.id === body.data.userId);
+      member.roleDescription = body.data.roleDescription;
+      window.provider.state.item.revision++;
+      return { result: { id: member.id } };
+    },
+  };`,
 };
 
 before(async () => {
@@ -60,6 +83,8 @@ before(async () => {
         import { initReactI18next } from 'react-i18next';
         import i18n from 'i18next';
         import Overview from './Overview';
+        import history from '../../history';
+        import { DiscoverySession } from './useDiscovery';
         import DiscoveryDeletion from './DiscoveryDeletion';
         import shell from './shellStrings';
         import overview from './overviewStrings';
@@ -80,6 +105,18 @@ before(async () => {
             window.calls.push(args);
             if (window.fail) throw new Error();
           },
+        };
+        window.people = (options = {}) => {
+          if (!window.session) {
+            window.session = true;
+            history.push('/?tab=overview&panel=people');
+            window.prompts = [];
+            window.confirm = text => { window.prompts.push(text); return !!window.discard; };
+          }
+          Object.assign(window, options);
+          root.render(<MemoryRouter><DiscoverySession id="d">
+            <Overview workspace={{panel:'people'}} />
+          </DiscoverySession></MemoryRouter>);
         };
         function Location() { return <output>{useLocation().pathname}</output>; }
         window.show = (panel, item, state) => {
@@ -117,7 +154,10 @@ after(async () => browser?.close());
 beforeEach(async () => {
   page = await browser.newPage({ viewport: { width: 375, height: 810 } });
   page.setDefaultTimeout(3000);
-  await page.setContent('<main id="app"></main>');
+  await page.route('**/*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<main id="app"></main>' }),
+  );
+  await page.goto('http://localhost/');
   await page.addStyleTag({ content: compile(`${dir}../../_appearance.scss`).css });
   await page.addStyleTag({ content: files.find((f) => f.path.endsWith('.css')).text });
   await page.addScriptTag({ content: files.find((f) => f.path.endsWith('.js')).text });
@@ -174,6 +214,7 @@ test('manager can join, remove and invite only when authorized; a member can lea
   await expect(button('Invite')).toHaveCount(0);
   await show('people', { canInvite: true });
   await button('Invite').click();
+  await expect(page.locator('textarea')).toHaveCount(0);
   await expect(button('Pat')).toBeDisabled();
   await button('Morgan').click();
   await button('Invite').click();
@@ -192,6 +233,207 @@ test('manager can join, remove and invite only when authorized; a member can lea
     ['addMember', { userId: 'm' }],
     ['removeMember', { userId: 'm' }],
   ]);
+});
+
+const people = (options) => page.evaluate((opts) => window.people(opts), options);
+const field = () => page.getByLabel('Role description (optional)');
+const refresh = (item, members) =>
+  page.evaluate(
+    ([changes, roster]) => {
+      const { state } = window.provider;
+      Object.assign(state.item, changes);
+      if (roster) state.members = roster;
+      return window.refresh();
+    },
+    [item, members],
+  );
+
+test('manager edits without joining; focus, Unicode, plain text, clear and self-only controls', async () => {
+  await people();
+  const add = button('Add role description');
+  const edit = button('Edit role description');
+  await add.press('Enter');
+  await expect(field()).toBeFocused();
+  await field().fill('😀'.repeat(1001));
+  await expect(button('Save')).toBeDisabled();
+  await field().fill(` ${'😀'.repeat(1000)} `);
+  await expect(button('Save')).toBeEnabled();
+  const text = `<b>Registration</b>\n${'x'.repeat(300)}`;
+  await field().fill(` ${text} `);
+  await button('Save').click();
+  await expect(edit).toBeFocused();
+  await expect(page.locator('li')).toContainText(text);
+  await expect(page.locator('li b')).toHaveCount(0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 375);
+  await edit.click();
+  await field().fill('not saved');
+  await field().press('Escape');
+  await expect(field()).toHaveValue('not saved');
+  await people({ discard: true });
+  await button('Cancel').click();
+  await expect(edit).toBeFocused();
+  await edit.click();
+  await expect(field()).toHaveValue(text);
+  await field().fill('   ');
+  await button('Save').click();
+  await expect(add).toBeFocused();
+  assert.deepEqual(
+    await calls(),
+    [text, ''].map((roleDescription, i) => ({
+      action: 'setMemberRoleDescription',
+      expectedRevision: i + 1,
+      data: { userId: 'p', roleDescription },
+    })),
+  );
+  await refresh({ isManager: false });
+  await expect(add).toHaveCount(0);
+  await refresh({ isMember: true, status: 'completed' }, [
+    { id: 'm', name: 'Morgan' },
+    { id: 'p', name: 'Pat', roleDescription: text },
+  ]);
+  await expect(edit).toHaveCount(0);
+  await add.click();
+  await field().fill('My role');
+  await button('Save').click();
+  await expect(edit).toBeFocused();
+  assert.equal((await calls())[2].data.userId, 'm');
+  await refresh({ status: 'archived' });
+  await expect(edit).toHaveCount(0);
+  await expect(page.getByText('My role')).toBeVisible();
+});
+
+test('busy, failed and conflicting saves preserve input without rebasing on a concurrent edit', async () => {
+  await people({ delay: true, failure: 500 });
+  await button('Add role description').click();
+  await field().fill('local');
+  await button('Save').click();
+  await page.waitForFunction(() => window.complete);
+  await expect(button('Cancel')).toBeDisabled();
+  await expect(field()).toBeDisabled();
+  await page.evaluate(() => window.complete());
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(field()).toHaveValue('local');
+  await page.evaluate(() => window.history.back());
+  await page.waitForFunction(() => window.prompts.length === 1);
+  assert.match(page.url(), /panel=people/);
+  await page.evaluate(() => {
+    window.delay = false;
+    window.failure = 409;
+    window.provider.state.item.revision += 1;
+    window.provider.state.members[0].roleDescription = 'their edit';
+  });
+  await button('Save').click();
+  await expect(page.getByText('their edit')).toBeVisible();
+  const stale = page.getByLabel('Unsaved role description');
+  await expect(stale).toHaveValue('local');
+  await expect(stale).not.toBeEditable();
+  await expect(button('Save')).toBeDisabled();
+  assert.deepEqual(
+    (await calls()).map((call) => call.expectedRevision),
+    [1, 1],
+  );
+});
+
+[403, 404].forEach((status) => {
+  test(`role save ${status} drops the draft even when the next read fails`, async () => {
+    await people();
+    await expect(button('Join')).toBeVisible();
+    await refresh({ isMember: true });
+    await expect(button('Join')).toHaveCount(0);
+    const add = button('Add role description');
+    await add.click();
+    await field().fill('denied edit');
+    await page.evaluate(() => {
+      window.provider.state.item.isManager = false;
+    });
+    await people({ failure: status, readFailure: 500 });
+    await button('Save').click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.locator('textarea')).toHaveCount(0);
+    await people({ failure: null, readFailure: null });
+    await refresh({ isManager: true });
+    await expect(add).toBeEnabled();
+    await add.click();
+    await expect(field()).toHaveValue('');
+    assert.equal((await calls()).length, 1);
+  });
+});
+
+[
+  ['concurrent clear', 3],
+  ['removal and reinvitation', 4],
+].forEach(([change, revision]) => {
+  test(`untouched editor closes on ${change} without offering obsolete text`, async () => {
+    await people();
+    await expect(button('Add role description')).toBeVisible();
+    const member = { id: 'p', name: 'Pat' };
+    await refresh({ revision: 2 }, [{ ...member, roleDescription: 'previous role' }]);
+    await button('Edit role description').click();
+    await expect(field()).toHaveValue('previous role');
+    await refresh({ revision }, [member]);
+    const add = button('Add role description');
+    await expect(add).toBeFocused();
+    await expect(page.locator('textarea')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await add.click();
+    await expect(field()).toHaveValue('');
+    assert.deepEqual(await calls(), []);
+  });
+});
+
+test('nonmember manager keeps a guarded draft through disconnect and failed reads, not demotion', async () => {
+  await people();
+  await button('Add role description').click();
+  await field().fill('offline draft');
+  await people({ offline: true });
+  await expect(page.locator('textarea')).toHaveCount(0);
+  await people({ offline: false, readFailure: 500 });
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.evaluate(() => window.history.back());
+  await page.waitForFunction(() => window.prompts.length === 1);
+  assert.match(page.url(), /panel=people/);
+  await people({ readFailure: null });
+  await refresh({});
+  await expect(field()).toHaveValue('offline draft');
+  await expect(field()).toBeFocused();
+  await refresh({ isManager: false, isMember: true });
+  await expect(page.locator('textarea')).toHaveCount(0);
+  await refresh({ isManager: true });
+  await button('Add role description').click();
+  await expect(field()).toHaveValue('');
+  await field().fill('before access loss');
+  await people({ readFailure: 403 });
+  await refresh({});
+  await expect(page.getByRole('alert')).toBeVisible();
+  await people({ readFailure: null });
+  await refresh({});
+  await button('Add role description').click();
+  await expect(field()).toHaveValue('');
+  assert.deepEqual(await calls(), []);
+});
+
+test('replacement on reconnect is copy-only; a missing target drops the draft', async () => {
+  await people();
+  await button('Add role description').click();
+  await field().fill('old membership');
+  await people({ offline: true });
+  await expect(field()).toHaveCount(0);
+  await page.evaluate(() => {
+    window.provider.state.item.revision += 2;
+  });
+  await people({ offline: false });
+  await expect(page.getByLabel('Unsaved role description')).toHaveValue('old membership');
+  await expect(button('Save')).toBeDisabled();
+  await refresh({ revision: 4 }, []);
+  await expect(page.locator('textarea')).toHaveCount(0);
+  await refresh({ revision: 5 }, [{ id: 'p', name: 'Pat' }]);
+  await button('Add role description').click();
+  await expect(field()).toHaveValue('');
+  await field().fill('new draft');
+  await refresh({ revision: 6 });
+  await expect(page.getByLabel('Unsaved role description')).toHaveValue('new draft');
+  await expect(button('Save')).toBeDisabled();
+  assert.deepEqual(await calls(), []);
 });
 
 test('card visibility follows fresh reads; only Draft and Active members can change links', async () => {

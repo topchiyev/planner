@@ -37,7 +37,7 @@ export function ReviewRecoveryGuard({ pendingDrafts }) {
 
 ReviewRecoveryGuard.propTypes = { pendingDrafts: PropTypes.instanceOf(Map).isRequired };
 
-export function DiscoveryProvider({ id, pendingDrafts, children }) {
+export function DiscoveryProvider({ id, pendingDrafts, roleDraft, setRoleDraft, children }) {
   const [t] = useTranslation();
   const token = useSelector(selectors.selectAccessToken);
   const headers = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
@@ -53,12 +53,13 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
       if (mounted.current && (err?.code === 'E_UNAUTHORIZED' || err?.status === 401)) {
         generation.current += 1;
         pendingDrafts.clear();
+        setRoleDraft(null);
         setState(null);
         setError(err);
       }
       throw err;
     },
-    [pendingDrafts],
+    [pendingDrafts, setRoleDraft],
   );
 
   const request = useCallback(
@@ -86,12 +87,15 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
       }
     } catch (err) {
       if (stamp === generation.current) {
-        if ([401, 403, 404].includes(err?.status)) pendingDrafts.clear();
+        if ([401, 403, 404].includes(err?.status)) {
+          pendingDrafts.clear();
+          setRoleDraft(null);
+        }
         setState(null);
         setError(err || true);
       }
     }
-  }, [request, root, pendingDrafts]);
+  }, [request, root, pendingDrafts, setRoleDraft]);
   useLayoutEffect(() => {
     mounted.current = true;
     refresh();
@@ -107,24 +111,32 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
 
   const revision = state?.item.revision;
   const run = useCallback(
-    async (action, data) => {
+    async (action, data, expectedRevision = revision) => {
       setBusy(true);
       try {
         const response = await request('post', `${root}/commands`, {
           action,
           data,
-          expectedRevision: revision,
+          expectedRevision,
         });
         await refresh();
         return response.result;
       } catch (err) {
+        if (
+          action === 'setMemberRoleDescription' &&
+          [403, 404].includes(err?.status) &&
+          roleDraft?.userId === data.userId &&
+          roleDraft.revision === expectedRevision
+        ) {
+          setRoleDraft((current) => (current === roleDraft ? null : current));
+        }
         if ([403, 404, 409].includes(err?.status)) await refresh();
         throw err;
       } finally {
         setBusy(false);
       }
     },
-    [request, root, revision, refresh],
+    [request, root, revision, refresh, roleDraft, setRoleDraft],
   );
   const upload = useCallback(
     async (file, questionId) => {
@@ -153,8 +165,32 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
     [headers, t, rejectUnauthorized],
   );
   const value = useMemo(
-    () => ({ state, run, request, refresh, download, upload, busy, error, pendingDrafts }),
-    [state, run, request, refresh, download, upload, busy, error, pendingDrafts],
+    () => ({
+      state,
+      run,
+      request,
+      refresh,
+      download,
+      upload,
+      busy,
+      error,
+      pendingDrafts,
+      roleDraft,
+      setRoleDraft,
+    }),
+    [
+      state,
+      run,
+      request,
+      refresh,
+      download,
+      upload,
+      busy,
+      error,
+      pendingDrafts,
+      roleDraft,
+      setRoleDraft,
+    ],
   );
   if (!state) {
     return (
@@ -179,5 +215,37 @@ export function DiscoveryProvider({ id, pendingDrafts, children }) {
 DiscoveryProvider.propTypes = {
   id: PropTypes.string.isRequired,
   pendingDrafts: PropTypes.instanceOf(Map).isRequired,
+  roleDraft: PropTypes.shape({
+    userId: PropTypes.string,
+    revision: PropTypes.number,
+    text: PropTypes.string,
+  }),
+  setRoleDraft: PropTypes.func,
+  children: PropTypes.node.isRequired,
+};
+DiscoveryProvider.defaultProps = { roleDraft: null, setRoleDraft: () => {} };
+
+// Keyed by account and Discovery above the socket boundary. A manager need not
+// be a member, so their unsaved text must outlive member-only draft cleanup.
+export function DiscoverySession({ id, children }) {
+  const disconnected = useSelector(selectors.selectIsSocketDisconnected);
+  const [pendingDrafts] = useState(() => new Map());
+  const [roleDraft, setRoleDraft] = useState(null);
+  useLeaveGuard({ dirty: !!roleDraft, onDiscard: () => setRoleDraft(null) });
+  if (disconnected) return <ReviewRecoveryGuard pendingDrafts={pendingDrafts} />;
+  return (
+    <DiscoveryProvider
+      id={id}
+      pendingDrafts={pendingDrafts}
+      roleDraft={roleDraft}
+      setRoleDraft={setRoleDraft}
+    >
+      {children}
+    </DiscoveryProvider>
+  );
+}
+
+DiscoverySession.propTypes = {
+  id: PropTypes.string.isRequired,
   children: PropTypes.node.isRequired,
 };

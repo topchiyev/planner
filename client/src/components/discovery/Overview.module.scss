@@ -85,15 +85,58 @@
     margin: 0;
     padding: 0;
 
-    .row {
+    > .row {
       border-top: 1px solid var(--divider);
       padding: 12px 0;
+    }
+
+    .form {
+      flex-basis: 100%;
+      gap: 10px;
     }
   }
 
   .name {
     flex: 1 1 120px;
     min-width: 0;
+  }
+
+  span.name {
+    flex-basis: 80px;
+    font-weight: 500;
+  }
+
+  .description {
+    flex-basis: 100%;
+    font-size: 15px;
+    margin-top: -6px;
+    white-space: pre-wrap;
+  }
+
+  .name:not(:first-child) ~ .description {
+    padding-inline-start: 42px;
+  }
+
+  .editRole {
+    align-items: center;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    color: var(--selection-text);
+    cursor: pointer;
+    display: inline-flex;
+    height: 44px;
+    justify-content: center;
+    width: 44px;
+
+    &:hover:not(:disabled) {
+      background: var(--selection);
+    }
+
+    &:disabled {
+      color: var(--text-muted);
+      cursor: default;
+    }
   }
 
   a.name {
