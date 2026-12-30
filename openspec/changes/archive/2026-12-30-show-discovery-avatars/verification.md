@@ -1,6 +1,6 @@
 # Verification — Discovery avatars
 
-Local integration on 2026-12-30 against `97a07f6`. Synthetic Regional Athletics data only. No deployment, production data changes or migration.
+Local integration on 2026-12-30 against `97a07f6`. Synthetic Regional Athletics data only. These local checks preceded the production rollout below.
 
 ## Workspace and client
 
@@ -21,3 +21,10 @@ A separate Orca login confirmed two loaded 28px images in the stack and three lo
 - Ran all three affected client suites serially from client: `node --test --test-concurrency=1 src/components/discovery/{Interview,Review,Overview}.browser.mjs` (62 passed, none skipped). The four focused cases above are part of this count.
 - Standard client and server lint scripts, strict OpenSpec validation (11 items), and whitespace checks passed. The client lint script checks JS/JSX; the Chromium MJS suites were run directly. No full server or general acceptance run for this scoped change.
 - Local logs and captures: `/tmp/planner-avatars.cO2IhqJE/` (sv1, cases1, build1, preview1, client1, engineering, visual). Isolated services stopped. The 21 client, server and guide paths against the planning commit hash to `d8527a2bc5461d3f9a965a13da14049d2601b3054b0b76afc055c913745630b5` (sorted SHA-256 manifest, then SHA-256 of manifest).
+
+## Production verification — 2026-12-30
+
+Planner 1.3.0 on `utils-vm` served the approved avatar build. Implementation commit `7bf63302cf23fa5798bb94a7bdfce3e89dfde6e0` matches the deployed tree `f2ec5e63bb05193069ff956bfaec05837e84ddda`. The owner accepted the result and requested finalization.
+
+- Traffic paused from 08:30:44 to 08:30:57 UTC. Verified the offline database, files and configuration backup and retained the previous release and frontend assets. No migration ran. The compared record counts and digest, including account avatar references, matched across startup.
+- The public client matched the tested asset and checksum above. Public bootstrap, WebSocket, OAuth metadata and authenticated MCP read passed. Anonymous avatar, Discovery and MCP requests returned 401. Both services were active with zero automatic restarts. No production profile or Discovery edits were used to verify this release.
