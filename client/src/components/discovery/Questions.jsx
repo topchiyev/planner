@@ -7,7 +7,8 @@ import { useDiscovery } from './useDiscovery';
 import useLeaveGuard from './useLeaveGuard';
 import { currentAnswers, isLive, positionAt, reorder } from './tree';
 import { answerBody, key, matchesPin, pinnedDecision, reviewQueues, stalePins } from './review';
-import { AnswerFiles, author, QuestionHistory, RecordDetails } from './ReviewHistory';
+import { AnswerFiles, QuestionHistory, RecordDetails } from './ReviewHistory';
+import ParticipantAvatar from './ParticipantAvatar';
 import ReviewEditor from './ReviewEditor';
 import ResponseCoverage from './ResponseCoverage';
 import styles from './Questions.module.scss';
@@ -513,7 +514,8 @@ function Review({ workspace, filter, setFilter }) {
               <p className={styles.meta}>{t('discovery.treeNoAnswers')}</p>
             )}
             {responses.map((answer) => {
-              const name = author(members, answer.userId, t);
+              const member = members.find(({ id }) => id === answer.userId);
+              const name = member?.name || t('discovery.treeUnknown');
               const revision = t('discovery.treeReference', {
                 revision: answer.revision,
               });
@@ -532,9 +534,7 @@ function Review({ workspace, filter, setFilter }) {
                           disabled={busy}
                         />
                       )}
-                      <span className={styles.avatar} aria-hidden="true">
-                        {Array.from(name)[0]}
-                      </span>
+                      <ParticipantAvatar member={member} />
                       <strong>{name}</strong>
                     </label>
                     <span className={styles.meta}>

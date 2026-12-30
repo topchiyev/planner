@@ -270,18 +270,6 @@
     margin-inline-start: auto;
   }
 
-  .avatar {
-    align-items: center;
-    background: var(--selection);
-    border-radius: 50%;
-    color: var(--selection-text);
-    display: flex;
-    flex: 0 0 32px;
-    font-weight: bold;
-    height: 32px;
-    justify-content: center;
-  }
-
   .copy {
     font-size: 16px;
     white-space: pre-wrap;

@@ -8,6 +8,8 @@ import { chromium, expect } from '@playwright/test';
 import { build } from 'esbuild';
 import { compile } from 'sass-embedded';
 
+import serveAvatars from './avatarFixture.mjs';
+
 const dir = fileURLToPath(new URL('.', import.meta.url));
 let browser;
 let files;
@@ -19,7 +21,7 @@ const fixtures = {
   selectors: `const users = [{ id: 'm', name: 'Morgan' }, { id: 'p', name: 'Pat' }];
     export default {
       selectCurrentUserId: () => 'm', selectCurrentUser: () => users[0],
-      selectActiveUsers: () => users, selectMemberUserIdsForCurrentBoard: () => [],
+      selectActiveUsers: () => window.directory || users, selectMemberUserIdsForCurrentBoard: () => [],
       selectIsSocketDisconnected: () => window.offline,
       selectAccessToken: () => 'token', makeSelectUserById: () => (_, id) => users.find(u => u.id === id),
     };`,
@@ -207,6 +209,53 @@ test('legacy brief, settings-only editing, stale revision and cancel guard', asy
   await expect(page.getByRole('button')).toHaveCount(0);
 });
 
+test('Members uses live uploads without a directory and only permitted Gravatar fallbacks', async () => {
+  await serveAvatars(page);
+  await page.evaluate(() => {
+    window.directory = [
+      { id: 'm', gravatarUrl: '/avatars/gravatar' },
+      { id: 'p', gravatarUrl: '/avatars/unused' },
+      { id: 'gone', gravatarUrl: '/avatars/forbidden' },
+      { id: 'old', avatar: { thumbnailUrls: { cover180: '/avatars/stale' } } },
+    ];
+  });
+  const members = [
+    { id: 'outside', name: 'Dana Lee', avatarUrl: '/avatars/upload' },
+    { id: 'm', name: 'Morgan' },
+    { id: 'p', name: 'Pat', avatarUrl: '/avatars/broken' },
+    { id: 'gone', name: null, eligible: false, avatarUrl: '/avatars/forbidden' },
+    { id: 'old', name: 'Former Photo' },
+  ];
+  await show('people', {}, { members });
+  const slots = page.locator('li > span[aria-hidden="true"]');
+  await expect(slots).toHaveCount(5);
+  const photo = slots.first().locator('img');
+  await expect(photo).toBeVisible();
+  await expect(photo).toHaveAttribute('alt', '');
+  await expect(photo).toHaveCSS('object-fit', 'cover');
+  await expect(slots.first()).toHaveCSS('border-radius', '50%');
+  await expect(slots.first()).toHaveCSS('width', '32px');
+  await expect(slots.first()).toHaveCSS('height', '32px');
+  await expect(slots.nth(1).locator('img')).toHaveAttribute('src', '/avatars/gravatar');
+  const pat = slots.nth(2);
+  await expect(pat.locator('img')).toHaveJSProperty('complete', true);
+  await expect(pat.locator('img')).toBeHidden();
+  await expect(pat.getByText('Pa')).toBeVisible();
+  await expect(slots.nth(3)).toHaveText('?');
+  await expect(slots.last()).toHaveText('FP');
+  await expect(slots.locator('img')).toHaveCount(3);
+  members[2].avatarUrl = '/avatars/replacement';
+  delete members[0].avatarUrl;
+  await show('people', {}, { members });
+  await expect(photo).toHaveCount(0);
+  await expect(slots.first().getByText('DL')).toBeVisible();
+  await expect(pat.locator('img')).toHaveAttribute('src', '/avatars/replacement');
+  await expect(pat.locator('img')).toBeVisible();
+  await expect(pat).toHaveCSS('width', '32px');
+  await page.locator('li').nth(2).getByRole('button', { name: 'Remove' }).click();
+  assert.deepEqual(await calls(), [['removeMember', { userId: 'p' }]]);
+});
+
 test('manager can join, remove and invite only when authorized; a member can leave', async () => {
   await show('people');
   await button('Join').click();
@@ -249,7 +298,12 @@ const refresh = (item, members) =>
   );
 
 test('manager edits without joining; focus, Unicode, plain text, clear and self-only controls', async () => {
+  await serveAvatars(page);
+  await page.evaluate(() => {
+    window.provider.state.members[0].avatarUrl = '/avatars/p';
+  });
   await people();
+  await expect(page.locator('li img')).toBeVisible();
   const add = button('Add role description');
   const edit = button('Edit role description');
   await add.press('Enter');

@@ -30,6 +30,7 @@ import Interview from './Interview';
 import Knowledge from './Knowledge';
 import Overview from './Overview';
 import '@fontsource-variable/source-serif-4/index.css';
+import ParticipantAvatar from './ParticipantAvatar';
 import styles from './Workspace.module.scss';
 
 const tabs = [
@@ -155,18 +156,15 @@ function Workspace() {
                 aria-label={t('discovery.participants')}
                 onClick={() => showPanel('people')}
               >
-                {members.slice(0, 4).map(({ id, name }) => (
-                  <span key={id} title={name || t('discovery.directUnavailable')}>
-                    {(name || '?')
-                      .trim()
-                      .split(/\s+/)
-                      .slice(0, 2)
-                      .map((part) => part[0])
-                      .join('')
-                      .toLocaleUpperCase()}
-                  </span>
+                {members.slice(0, 4).map((member) => (
+                  <ParticipantAvatar
+                    key={member.id}
+                    member={member}
+                    size="small"
+                    title={member.name || t('discovery.directUnavailable')}
+                  />
                 ))}
-                {members.length > 4 && <span>+{members.length - 4}</span>}
+                {members.length > 4 && <span className={styles.extra}>+{members.length - 4}</span>}
               </button>
             )}
             <button

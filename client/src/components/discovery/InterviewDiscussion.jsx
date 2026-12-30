@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import selectors from '../../selectors';
 import { useDiscovery } from './useDiscovery';
 import useLeaveGuard from './useLeaveGuard';
+import ParticipantAvatar from './ParticipantAvatar';
 import styles from './Interview.module.scss';
 
 const toggle = (values, value) =>
@@ -264,7 +265,7 @@ export default function Discussion({ questionId, promptVersion }) {
   const { item } = state;
   const active = item.status === 'active';
   const write = active && item.isMember;
-  const names = new Map(state.members.map(({ id, name }) => [id, name]));
+  const members = new Map(state.members.map((member) => [member.id, member]));
   const remove = async () => {
     setFailed(false);
     try {
@@ -276,7 +277,7 @@ export default function Discussion({ questionId, promptVersion }) {
   };
   const answers = state.answers.filter((answer) => answer.questionId === questionId);
 
-  const author = (id) => names.get(id) || t('discovery.interviewUnknown');
+  const author = (id) => members.get(id)?.name || t('discovery.interviewUnknown');
   const stamp = (record) => (
     <div className={styles.row}>
       <strong>{author(record.userId)}</strong>
@@ -291,9 +292,10 @@ export default function Discussion({ questionId, promptVersion }) {
   const threads = new Map(answers.map(({ id }) => [id, []]));
   state.comments.forEach((comment) => threads.get(comment.answerId)?.push(comment));
   const replies = answers.reduce((count, answer) => count + threads.get(answer.id).length, 0);
-  const contributors = [
-    ...new Set(answers.map(({ userId: id }) => names.get(id)).filter(Boolean)),
-  ].slice(0, 3);
+  const contributors = [...new Set(answers.map(({ userId: id }) => id))]
+    .map((id) => members.get(id))
+    .filter((member) => member?.name?.trim())
+    .slice(0, 3);
   return (
     <details className={styles.discussion} open={!write || undefined}>
       <summary>
@@ -303,8 +305,8 @@ export default function Discussion({ questionId, promptVersion }) {
           {t('discovery.interviewReplies', { count: replies })}
         </span>
         <span className={styles.people} aria-hidden="true">
-          {contributors.map((name) => (
-            <span key={name}>{Array.from(name)[0]}</span>
+          {contributors.map((member) => (
+            <ParticipantAvatar key={member.id} member={member} size="tiny" />
           ))}
         </span>
         <ChevronRight className={styles.arrow} size={18} strokeWidth={1.75} />

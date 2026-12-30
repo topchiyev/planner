@@ -1,5 +1,6 @@
 const { transaction, collection, sessionOptions } = require('../db/mongo');
 const { getWorkspaceReadScope } = require('../utils/workspace-access');
+const avatarThumbnailUrl = require('../utils/avatar-thumbnail-url');
 const { readCursor } = require('../mcp/read-cursor');
 const { scope, summary, validId } = require('./access');
 const { rows, kinds } = require('./journal');
@@ -263,13 +264,16 @@ const read = (user, id, query = {}) =>
     }
     check(!query.view);
     const item = summary(access);
-    const people = await roster(id);
+    const people = await roster(id, { includeAvatar: true });
     const state = {
       item,
       members: people.map((member) => ({
         ...coverage.publicRecord('member', member),
         name: member.name,
         eligible: member.eligible,
+        ...(member.eligible &&
+          member.avatar?.uploadedFileId &&
+          member.avatar.extension && { avatarUrl: avatarThumbnailUrl(member.avatar) }),
       })),
       eligibilityToken: await eligibilityToken(user.id, access.discovery, people),
       links: await links(user, id, item.projectId),

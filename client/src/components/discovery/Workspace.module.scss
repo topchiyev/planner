@@ -358,7 +358,11 @@
   .members {
     padding: 5px 5px 5px 12px;
     gap: 0;
-    span {
+    > span {
+      margin-left: -6px;
+      box-shadow: 0 0 0 2px var(--toolbar);
+    }
+    .extra {
       display: grid;
       place-items: center;
       font-size: 12px;
@@ -368,16 +372,7 @@
       width: 28px;
       height: 28px;
       border-radius: 50%;
-      margin-left: -6px;
-      box-shadow: 0 0 0 2px var(--toolbar);
-      &:nth-child(2n) {
-        color: var(--text-muted);
-        background: var(--column);
-      }
-      &:nth-child(3n) {
-        color: var(--success-text);
-        background: var(--success-surface);
-      }
+      position: relative;
     }
   }
   .content {

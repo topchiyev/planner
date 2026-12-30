@@ -4,7 +4,7 @@ const { check } = require('./errors');
 
 // A membership can outlive its account. Keep the slot for attribution, but
 // never count a missing or paused account as an active participant.
-const members = (discoveryId) =>
+const members = (discoveryId, includeAvatar = false) =>
   collection('discovery_member').aggregate(
     [
       { $match: { discoveryId } },
@@ -14,7 +14,15 @@ const members = (discoveryId) =>
           from: 'user_account',
           localField: 'userId',
           foreignField: '_id',
-          pipeline: [{ $project: { name: 1, is_deactivated: 1 } }],
+          pipeline: [
+            {
+              $project: {
+                name: 1,
+                is_deactivated: 1,
+                ...(includeAvatar && { 'avatar.uploadedFileId': 1, 'avatar.extension': 1 }),
+              },
+            },
+          ],
           as: 'account',
         },
       },
@@ -27,6 +35,7 @@ const members = (discoveryId) =>
           roleDescription: 1,
           name: { $ifNull: ['$account.name', null] },
           eligible: { $eq: ['$account.is_deactivated', false] },
+          ...(includeAvatar && { avatar: '$account.avatar' }),
         },
       },
     ],
@@ -48,8 +57,8 @@ const lockAccounts = async (ids) => {
   );
 };
 
-const roster = async (discoveryId, { lock = false } = {}) => {
-  const rows = await members(discoveryId).toArray();
+const roster = async (discoveryId, { lock = false, includeAvatar = false } = {}) => {
+  const rows = await members(discoveryId, includeAvatar).toArray();
   if (lock) await lockAccounts(rows.map(({ userId }) => userId));
   return rows;
 };

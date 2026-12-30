@@ -8,11 +8,11 @@ import { Pencil } from 'lucide-react';
 
 import { usePopup } from '../../lib/popup';
 import AddStep from '../board-memberships/BoardMemberships/AddStep';
-import UserAvatar from '../users/UserAvatar';
 import ConfirmationStep from '../common/ConfirmationStep';
 import selectors from '../../selectors';
 import ActionTypes from '../../constants/ActionTypes';
 import Paths from '../../constants/Paths';
+import ParticipantAvatar from './ParticipantAvatar';
 import { useDiscoveryDeletion } from './DiscoveryDeletion';
 import { useDiscovery } from './useDiscovery';
 import useLeaveGuard from './useLeaveGuard';
@@ -202,7 +202,10 @@ function People({ command }) {
       <ul className={styles.list}>
         {members.map((member) => (
           <li className={styles.row} key={member.id}>
-            {users.some((user) => user.id === member.id) && <UserAvatar id={member.id} />}
+            <ParticipantAvatar
+              member={member}
+              gravatarUrl={users.find((user) => user.id === member.id)?.gravatarUrl}
+            />
             <span className={styles.name}>
               <span id={`participant-${member.id}`}>
                 {member.name || t('discovery.interviewUnknown')}

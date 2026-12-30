@@ -9,6 +9,8 @@ import { chromium, expect } from '@playwright/test';
 import { build } from 'esbuild';
 import { compile } from 'sass-embedded';
 
+import serveAvatars from './avatarFixture.mjs';
+
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const drafts = new Map();
 const requests = [];
@@ -513,6 +515,46 @@ const tabTo = async (page, control, remaining = 30) => {
     await tabTo(page, control, remaining - 1);
   }
 };
+
+test('discussion shows the first three distinct named accounts without changing disclosure', async () => {
+  const page = await device('first');
+  await serveAvatars(page);
+  await page.evaluate(() => {
+    const { members, answers } = window.provider.state;
+    members[1].avatarUrl = '/avatars/other';
+    members.push(
+      { id: 'twin', name: 'Bea', avatarUrl: '/avatars/twin' },
+      { id: 'unknown', name: null, eligible: false },
+      { id: 'last', name: 'Last Person' },
+    );
+    ['removed', 'other', 'unknown', 'twin', 'me', 'last'].forEach((userId, index) => {
+      answers.push({ ...answers[0], id: `extra-${index}`, userId, fileIds: [] });
+    });
+    window.render();
+  });
+  const summary = page.locator('summary').filter({ hasText: '7 answers' });
+  const slots = summary.locator('span[aria-hidden="true"] > span[aria-hidden="true"]');
+  await expect(slots).toHaveCount(3);
+  await expect(slots.first()).toBeHidden();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(slots.first()).toHaveCSS('width', '24px');
+  await expect(slots.first()).toHaveCSS('height', '24px');
+  await expect(slots.first().locator('img')).toHaveAttribute('src', '/avatars/other');
+  await expect(slots.nth(1).locator('img')).toHaveAttribute('src', '/avatars/twin');
+  await expect(slots.last()).toHaveText('Ad');
+  await tabTo(page, summary);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Check policy')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Check policy')).toBeHidden();
+  await expect(summary).toBeFocused();
+  await page.evaluate(() => {
+    window.provider.state.members.splice(1, 1);
+    window.render();
+  });
+  await expect(slots.first().locator('img')).toHaveAttribute('src', '/avatars/twin');
+  await expect(slots.last()).toHaveText('LP');
+});
 
 test('text-only comment edits retain inactive mentions but only active members can be added', async () => {
   const page = await device('first');

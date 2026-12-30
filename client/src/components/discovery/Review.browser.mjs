@@ -8,6 +8,8 @@ import { chromium, expect } from '@playwright/test';
 import { build } from 'esbuild';
 import { compile } from 'sass-embedded';
 
+import serveAvatars from './avatarFixture.mjs';
+
 const dir = fileURLToPath(new URL('.', import.meta.url));
 let browser;
 let files;
@@ -116,6 +118,7 @@ const fixture = async (t, scenario = 'active') => {
   await page.route('**/*', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<main id="app"></main>' }),
   );
+  await serveAvatars(page);
   await page.goto('http://localhost/?tab=questions&questionId=second');
   await page.evaluate((mode) => {
     window.selected = 'q';
@@ -155,11 +158,20 @@ const fixture = async (t, scenario = 'active') => {
       members: [{ id: 'm', name: 'Maya' }],
       readGeneration: 1,
     };
-    if (mode === 'session') {
+    if (mode === 'session' || mode === 'avatars') {
       window.session = true;
       state.item.title = 'Registration';
       state.eligibilityToken = 'preview';
       state.members.push({ id: 'a', name: 'Alex' }, { id: 'gone', name: null, eligible: false });
+    }
+    if (mode === 'avatars') {
+      state.members[0].avatarUrl = '/avatars/m';
+      state.members[2].avatarUrl = '/avatars/stale';
+      state.members.push(
+        { id: 'b', name: 'Bea', avatarUrl: '/avatars/b' },
+        { id: 'c', name: 'Cal' },
+        { id: 'd', name: 'Dee' },
+      );
     }
     if (mode === 'draft') {
       state.item.status = 'draft';
@@ -224,6 +236,59 @@ test('workspace header tolerates a deleted account and Review remains accessible
   await expect(button(page, 'Members').getByTitle('Unavailable member')).toHaveText('?');
   await actions(page).click();
   await expect(button(page, 'Change respondents')).toBeVisible();
+});
+
+test('Members button shows four roster slots in order and the remaining count', async (t) => {
+  const page = await fixture(t, 'avatars');
+  await page.addStyleTag({ content: compile(`${dir}../../_appearance.scss`).css });
+  const stack = page.locator('button[aria-label="Members"]');
+  await page.setViewportSize({ width: 1020, height: 900 });
+  await expect(stack).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(button(page, 'Members')).toBeVisible();
+  const slots = stack.locator(':scope > span');
+  await expect(slots).toHaveCount(5);
+  await expect(slots.first()).toHaveCSS('width', '28px');
+  await expect(slots.first()).toHaveCSS('height', '28px');
+  await expect(slots.first()).not.toHaveCSS('box-shadow', 'none');
+  await expect(slots.nth(1).locator('span')).toHaveCSS('display', 'inline');
+  await expect(stack.getByTitle('Maya').locator('img')).toBeVisible();
+  await expect(slots.nth(1)).toHaveText('Al');
+  await expect(slots.nth(2)).toHaveText('?');
+  await expect(slots.nth(3).locator('img')).toHaveAttribute('src', '/avatars/b');
+  await expect(stack.locator('img')).toHaveCount(2);
+  await expect(slots.last()).toHaveText('+2');
+  await actions(page).click();
+  await expect(button(page, 'Change respondents')).toBeVisible();
+});
+
+test('Review preserves evidence identity for namesakes and removed authors', async (t) => {
+  const page = await fixture(t);
+  await page.evaluate(() => {
+    const { members, answers } = window.provider.state;
+    members[0].avatarUrl = '/avatars/m';
+    members.push({ id: answers[0].userId, name: 'Maya', avatarUrl: '/avatars/other' });
+    window.render();
+  });
+  const labels = page.locator('label[for^="cite-"]');
+  const checks = page.getByRole('checkbox', { name: 'Maya', exact: true });
+  await expect(checks).toHaveCount(2);
+  await expect(labels.first().locator('img')).toHaveAttribute('src', '/avatars/other');
+  await expect(labels.last().locator('img')).toHaveAttribute('src', '/avatars/m');
+  await expect(labels.first().locator('img')).toHaveCSS('width', '32px');
+  await labels.first().locator('img').click();
+  await expect(checks.first()).toBeChecked();
+  await expect(checks.last()).not.toBeChecked();
+  await page.evaluate(() => {
+    window.provider.state.members.pop();
+    window.render();
+  });
+  await expect(labels.first().locator('img')).toHaveCount(0);
+  await expect(labels.first().locator('span[aria-hidden]')).toHaveText('?');
+  const removed = page.getByRole('checkbox', { name: 'Unavailable contributor' });
+  await expect(removed).toBeChecked();
+  await removed.press('Space');
+  await expect(removed).not.toBeChecked();
 });
 
 const stayOnReview = async (page) => {

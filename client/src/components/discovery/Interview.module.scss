@@ -218,16 +218,9 @@
       display: flex;
       margin-left: auto;
     }
-    .people span {
-      background: var(--selection);
-      border: 2px solid var(--canvas);
-      border-radius: 50%;
-      color: var(--selection-text);
-      font-size: 14px;
-      line-height: 24px;
+    .people > span {
+      box-shadow: 0 0 0 2px var(--canvas);
       margin-left: -6px;
-      text-align: center;
-      width: 28px;
     }
   }
   .answer {
@@ -255,7 +248,7 @@
         padding-inline: 7px;
       }
     }
-    .discussion .people span {
+    .discussion .people > span {
       display: none;
     }
   }

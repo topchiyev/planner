@@ -1,0 +1,25 @@
+:global(#app) {
+  .circle {
+    box-sizing: border-box;
+    flex: none;
+    font-weight: 600;
+    overflow: hidden;
+
+    > img {
+      height: 100%;
+      inset: 0;
+      object-fit: cover;
+      position: absolute;
+      width: 100%;
+    }
+
+    > img:not([hidden]) + span {
+      visibility: hidden;
+    }
+  }
+
+  .circle.unknown {
+    background: var(--column);
+    color: var(--text-muted);
+  }
+}

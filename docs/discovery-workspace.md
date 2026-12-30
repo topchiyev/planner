@@ -39,6 +39,12 @@ For direct links use `tab=overview&panel=brief`, `people`, `links` or `settings`
 
 To permanently delete a Discovery, open **Settings → Delete Discovery** and type the displayed title (or the displayed ID for a long title). This removes its files, snapshots and history, not linked cards. Archiving is not deletion: even an archived Discovery prevents project deletion.
 
+## Participant photos
+
+Discovery uses the photo from your Planner profile in the participant stack, Members list, Answer discussion summary and Review responses. Change it in your Planner account, not in each Discovery. Refresh the workspace to see a replacement or removal. Members keeps the configured Gravatar fallback for people already available to you. Otherwise, a missing or failed image shows initials, or a neutral mark if the name is unknown.
+
+The live `GET /api/discoveries/:id` roster can include `members[].avatarUrl` for an active participant with an uploaded photo. It points to Planner’s existing session-protected thumbnail. Discovery-only readers do not need board or directory access. Photos are not copied into history, snapshots or MCP records.
+
 ## Describe your role
 
 In **More options → Members**, use the pencil next to your name. Write what people can ask you about, for example “I confirm late registration requests and decide when to reopen entries.” Choose **Save**, or clear the text and save to remove it. **Cancel** leaves the saved description unchanged.

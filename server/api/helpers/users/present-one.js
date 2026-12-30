@@ -3,6 +3,8 @@
  * Licensed under the Fair Use License: https://github.com/plankanban/planka/blob/master/LICENSE.md
  */
 
+const avatarThumbnailUrl = require('../../../utils/avatar-thumbnail-url');
+
 module.exports = {
   sync: true,
 
@@ -34,7 +36,7 @@ module.exports = {
       avatar: inputs.record.avatar && {
         url: `${sails.config.custom.baseUrl}/user-avatars/${inputs.record.avatar.uploadedFileId}/original.${inputs.record.avatar.extension}`,
         thumbnailUrls: {
-          cover180: `${sails.config.custom.baseUrl}/user-avatars/${inputs.record.avatar.uploadedFileId}/cover-180.${inputs.record.avatar.extension}`,
+          cover180: avatarThumbnailUrl(inputs.record.avatar),
         },
       },
       language: inputs.record.language || sails.config.i18n.defaultLocale,
